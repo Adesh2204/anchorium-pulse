@@ -1,0 +1,179 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { ImageResponse } from "next/og";
+import type { NextRequest } from "next/server";
+import { getAppConfig } from "@/lib/config.server";
+import { formatDateTime, shortHash } from "@/lib/format";
+import {
+  loadReceipt,
+  MODE_HEADLINE,
+  MODE_LABEL,
+  receiptAmountText,
+  receiptTokenText,
+  type ReceiptData,
+} from "@/lib/receipt.server";
+
+export const dynamic = "force-dynamic";
+
+type FontWeight = 400 | 500 | 600 | 700 | 800;
+type LoadedFont = { name: string; data: ArrayBuffer; weight: FontWeight; style: "normal" };
+
+const FONT_FILES: [string, FontWeight][] = [
+  ["Regular", 400],
+  ["Medium", 500],
+  ["SemiBold", 600],
+  ["Bold", 700],
+  ["ExtraBold", 800],
+];
+
+let fontsPromise: Promise<LoadedFont[]> | null = null;
+
+function loadFonts(): Promise<LoadedFont[]> {
+  fontsPromise ??= Promise.all(
+    FONT_FILES.map(async ([file, weight]) => {
+      const buf = await readFile(path.join(process.cwd(), "assets", "fonts", `Inter-${file}.ttf`));
+      const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+      return { name: "Inter", data, weight, style: "normal" as const };
+    }),
+  ).catch((error) => {
+    fontsPromise = null;
+    throw error;
+  });
+  return fontsPromise;
+}
+
+const C = {
+  bg: "#060A13",
+  text: "#EAF1FB",
+  muted: "#8EA2C0",
+  faint: "#6B7C99",
+  pulse: "#34E5A8",
+  amber: "#FBBF24",
+  line: "rgba(148, 163, 184, 0.18)",
+};
+
+function Mark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48">
+      <defs>
+        <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#5EF2C0" />
+          <stop offset="1" stopColor="#38BDF8" />
+        </linearGradient>
+      </defs>
+      <rect width="48" height="48" rx="14" fill="url(#g)" />
+      <path
+        d="M8 26h8l3.5-9 6 18 4.5-13 3 4h7"
+        fill="none"
+        stroke="#05130E"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function ReceiptCard({ r }: { r: ReceiptData }) {
+  const amount = receiptAmountText(r);
+  const tokenText = receiptTokenText(r);
+  const amountSize = amount.length > 12 ? 104 : amount.length > 8 ? 128 : 150;
+  const sub = [tokenText, r.detail].filter(Boolean).join("  ·  ");
+  return (
+    <div
+      style={{
+        width: "100%",
+        height: "100%",
+        display: "flex",
+        flexDirection: "column",
+        backgroundColor: C.bg,
+        backgroundImage:
+          "radial-gradient(circle at 88% 0%, rgba(52,229,168,0.30), rgba(6,10,19,0) 55%), radial-gradient(circle at 0% 100%, rgba(56,189,248,0.20), rgba(6,10,19,0) 50%)",
+        padding: "52px 64px",
+        color: C.text,
+        fontFamily: "Inter",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center" }}>
+          <Mark size={58} />
+          <div style={{ display: "flex", flexDirection: "column", marginLeft: 18 }}>
+            <div style={{ display: "flex", fontSize: 32, fontWeight: 700, letterSpacing: -0.5 }}>Anchorium Pulse</div>
+            <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: C.muted }}>{`${MODE_LABEL[r.mode]} receipt`}</div>
+          </div>
+        </div>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            padding: "12px 22px",
+            borderRadius: 999,
+            fontSize: 22,
+            fontWeight: 600,
+            color: r.verified ? C.pulse : C.amber,
+            backgroundColor: r.verified ? "rgba(52,229,168,0.12)" : "rgba(251,191,36,0.12)",
+            border: `2px solid ${r.verified ? "rgba(52,229,168,0.45)" : "rgba(251,191,36,0.45)"}`,
+          }}
+        >
+          {r.verified ? "✓ Verified on-chain" : "Unverified preview"}
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", marginTop: 54 }}>
+        <div style={{ display: "flex", fontSize: amountSize, fontWeight: 800, letterSpacing: -5, lineHeight: 1 }}>{amount}</div>
+        <div style={{ display: "flex", alignItems: "center", fontSize: 40, fontWeight: 600, marginTop: 22 }}>
+          <span>{r.verified ? MODE_HEADLINE[r.mode] : "receipt preview"}</span>
+          <span style={{ color: C.pulse, margin: "0 18px" }}>•</span>
+          <span>{r.verified ? "Verified Agent ID" : "not yet verified"}</span>
+        </div>
+      </div>
+
+      <div
+        style={{
+          display: "flex",
+          marginTop: "auto",
+          paddingTop: 26,
+          borderTop: `2px solid ${C.line}`,
+          alignItems: "flex-end",
+          justifyContent: "space-between",
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", maxWidth: 760 }}>
+          <div style={{ display: "flex", alignItems: "center", fontSize: 30, fontWeight: 600 }}>
+            <span>{r.fromLabel ?? "Sender"}</span>
+            <span style={{ color: C.pulse, margin: "0 16px" }}>→</span>
+            <span>{r.toLabel ?? "Recipient"}</span>
+          </div>
+          {sub || r.memo ? (
+            <div style={{ display: "flex", fontSize: 22, color: C.muted, marginTop: 10 }}>
+              {[sub, r.memo ? `“${r.memo}”` : ""].filter(Boolean).join("  ·  ")}
+            </div>
+          ) : null}
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", fontSize: 20, color: C.faint }}>
+          <span>{r.chainLabel}</span>
+          {r.txHash ? <span>{`tx ${shortHash(r.txHash)}`}</span> : null}
+          {r.timestamp ? <span>{`${formatDateTime(r.timestamp)} UTC`}</span> : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * GET /api/receipt?tx=&fiat=&amount=&to=&from=&mode=instant|escrow|split&memo=
+ * PNG receipt (1200×630). With a mined hub tx it renders the verified on-chain values; otherwise a clearly
+ * marked unverified preview built from the query parameters.
+ */
+export async function GET(request: NextRequest) {
+  const receipt = await loadReceipt(getAppConfig(), request.nextUrl.searchParams);
+  const fonts = await loadFonts();
+  return new ImageResponse(<ReceiptCard r={receipt} />, {
+    width: 1200,
+    height: 630,
+    fonts,
+    headers: {
+      "Cache-Control": receipt.verified ? "public, max-age=300, s-maxage=86400" : "no-store",
+    },
+  });
+}

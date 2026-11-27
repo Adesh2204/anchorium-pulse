@@ -1,0 +1,18 @@
+{
+  "name": "anchorium-pulse-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agent skill for Anchorium Pulse: encode AgentPayHub calls for the Agentic Wallet CLI (baw) and dry-run them on Anvil.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "encode": "node scripts/encode.mjs",
+    "dry-run": "node scripts/test-dry-run.mjs"
+  },
+  "dependencies": {
+    "viem": "2.57.19"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "anchorium-pulse-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Anchorium Pulse: Layers 2 & 3 (API routes + consumer web app) for the AgentPayHub contract.",
+  "license": "MIT",
+  "scripts": {
+    "sync-abi": "node scripts/sync-abi.mjs",
+    "predev": "node scripts/sync-abi.mjs",
+    "dev": "next dev",
+    "prebuild": "node scripts/sync-abi.mjs",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.107.1",
+    "lucide-react": "1.72.0",
+    "next": "16.4.6",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "viem": "2.57.19",
+    "wagmi": "3.7.11"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=20.9.0"
+  }
+}

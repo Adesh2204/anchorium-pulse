@@ -1,0 +1,23 @@
+import type { Address } from "viem";
+
+export type ChainMode = "local" | "mainnet";
+
+/** A pre-funded Anvil account with a mock Agent ID (local mode only). */
+export type TestAccount = { index: number; address: Address; handle: string };
+
+/** Public, serialisable app configuration resolved on the server at request time. */
+export type AppConfig = {
+  mode: ChainMode;
+  chainId: number;
+  chainName: string;
+  rpcUrl: string;
+  hub: Address | null;
+  agentId: Address | null;
+  usdt: Address | null;
+  /** Decimal string; lower bound for event (memo) lookups. */
+  deployBlock: string;
+  testAccounts: TestAccount[];
+  siteUrl: string | null;
+  explorerTxBase: string | null;
+  configSource: "env" | "deployments-file" | "missing";
+};

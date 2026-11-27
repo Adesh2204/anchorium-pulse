@@ -1,0 +1,135 @@
+"use client";
+
+import { Send, Terminal } from "lucide-react";
+import { useState } from "react";
+import type { Address } from "viem";
+import { cliClipboardText } from "@/lib/cli-copy";
+import { describeTxError } from "@/lib/errors";
+import { formatFiatMinor, parseFiatMinor } from "@/lib/fiat";
+import { utf8Bytes } from "@/lib/format";
+import {
+  fetchQuote,
+  readUsdtAllowance,
+  txPhaseLabel,
+  useMe,
+  useQuote,
+  useRecipient,
+  useTxRunner,
+  type Quote,
+  type RecipientState,
+} from "@/lib/hooks";
+import { hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
+import { useApp } from "./app-context";
+import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
+import { usePrefs } from "./prefs";
+import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
+import { useToast } from "./toast";
+import { Button, useCopy } from "./ui";
+
+/** Instant Pay. With `fixedRecipient` (the /pay/[target] page) the recipient field is hidden. */
+export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address: Address; handle: string | null; trust: number } }) {
+  const { cfg, publicClient } = useApp();
+  const { fiat, asset } = usePrefs();
+  const me = useMe();
+  const toast = useToast();
+  const { copy } = useCopy();
+  const [to, setTo] = useState("");
+  const [amount, setAmount] = useState("");
+  const [memo, setMemo] = useState("");
+  const [receipt, setReceipt] = useState<ReceiptInfo | null>(null);
+  const looked = useRecipient(fixedRecipient ? "" : to);
+  const recipient: RecipientState = fixedRecipient
+    ? { status: "ok", address: fixedRecipient.address, handle: fixedRecipient.handle, active: true, trust: fixedRecipient.trust, escrowsCompleted: 0 }
+    : looked;
+  const minor = parseFiatMinor(amount);
+  const quote = useQuote(minor ? { fiat, amount, token: asset, action: "pay" } : null);
+  const tx = useTxRunner();
+  const ready = recipient.status === "ok" && minor !== null && utf8Bytes(memo) <= 64;
+
+  async function build(from: Address | null): Promise<{ steps: TxStep[]; q: Quote } | null> {
+    if (recipient.status !== "ok" || !cfg.hub) return null;
+    const q = await fetchQuote({ fiat, amount, token: asset, action: "pay" });
+    const amountWei = BigInt(q.tokenAmountWei);
+    const token = asset === "NATIVE" ? NATIVE_TOKEN : cfg.usdt;
+    if (!token) throw new Error("USDT address not configured");
+    const call: TxStep = {
+      label: "Instant pay",
+      to: cfg.hub,
+      data: hubCalldata.payInstant({
+        recipient: recipient.address,
+        token,
+        amount: amountWei,
+        fiatCurrency: q.fiatCurrencyHex,
+        fiatAmountMinor: BigInt(q.fiatAmountMinor),
+        memo,
+      }),
+      value: valueFor(asset, amountWei),
+    };
+    const allowance = from && asset === "USDT" ? await readUsdtAllowance(publicClient, cfg, from) : null;
+    return { q, steps: withApproval({ token: asset, usdt: cfg.usdt, hub: cfg.hub, amount: amountWei, allowance, call }) };
+  }
+
+  async function pay() {
+    if (!me.address || recipient.status !== "ok") return;
+    try {
+      const built = await build(me.address);
+      if (!built) return;
+      const result = await tx.run(built.steps);
+      if (!result) return;
+      setReceipt({
+        hash: result.hash,
+        mode: "instant",
+        fiat,
+        fiatMinor: BigInt(built.q.fiatAmountMinor),
+        from: me.address,
+        to: recipient.address,
+        memo,
+        tokenText: built.q.tokenAmountFormatted,
+      });
+      setAmount("");
+      setMemo("");
+    } catch (error) {
+      toast({ kind: "error", title: "Couldn't prepare the payment", body: describeTxError(error) });
+    }
+  }
+
+  async function copyCli() {
+    try {
+      const built = await build(me.address ?? null);
+      if (!built) return;
+      await copy(cliClipboardText(cfg, built.steps, me.address));
+      toast({
+        kind: "success",
+        title: "baw CLI copied",
+        body: built.steps.length > 1 ? "Two calls: approve, then pay. Preview each and execute only after checking." : "Run the preview, check it, then execute.",
+      });
+    } catch (error) {
+      toast({ kind: "error", title: "Couldn't build the command", body: describeTxError(error) });
+    }
+  }
+
+  const payLabel = minor ? `Pay ${formatFiatMinor(minor, fiat)} now` : "Pay now";
+  return (
+    <div className="space-y-5">
+      {fixedRecipient ? null : <RecipientField id="pay-to" value={to} onChange={setTo} state={recipient} />}
+      <AmountField id="pay-amount" value={amount} onChange={setAmount} fiat={fiat}>
+        <QuoteLine quote={minor ? quote.data : undefined} isFetching={quote.isFetching} error={minor ? quote.error : null} />
+      </AmountField>
+      <MemoField id="pay-memo" value={memo} onChange={setMemo} />
+      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+        <ActionGate>
+          <Button size="lg" className="w-full" onClick={() => void pay()} disabled={!ready} loading={tx.busy}>
+            {tx.busy ? txPhaseLabel(tx.state) : (<><Send className="size-5" aria-hidden /> {payLabel}</>)}
+          </Button>
+        </ActionGate>
+        <Button variant="secondary" size="lg" onClick={() => void copyCli()} disabled={!ready}>
+          <Terminal className="size-5" aria-hidden /> Copy baw CLI
+        </Button>
+      </div>
+      {asset === "USDT" ? (
+        <p className="text-xs text-mist-500">USDT is two transactions: an exact-amount approval, then the payment.</p>
+      ) : null}
+      <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
+    </div>
+  );
+}

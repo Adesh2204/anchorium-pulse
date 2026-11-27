@@ -1,0 +1,121 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { getAddress, isAddress, type Address } from "viem";
+import type { AppConfig, TestAccount } from "./config-types";
+
+/** Official BSC mainnet contracts (verified on-chain, see contracts/docs/DESIGN_NOTES.md). */
+export const MAINNET_AGENT_ID: Address = "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F";
+export const MAINNET_USDT: Address = "0x55d398326f99059fF775485246999027B3197955";
+const DEFAULT_MAINNET_RPC = "https://bsc-rpc.publicnode.com";
+const DEFAULT_LOCAL_RPC = "http://127.0.0.1:8545";
+
+/** Runtime env read. Dynamic key access keeps Next.js from inlining build-time values. */
+function env(name: string): string | undefined {
+  const value = process.env[name];
+  return value !== undefined && value.trim() !== "" ? value.trim() : undefined;
+}
+
+function toAddress(value: unknown): Address | null {
+  return typeof value === "string" && isAddress(value) ? getAddress(value) : null;
+}
+
+/** "0xabc…:alice,0xdef…:chai" → TestAccount[] */
+function parseTestAccounts(raw: string | undefined): TestAccount[] {
+  if (!raw) return [];
+  const accounts: TestAccount[] = [];
+  raw.split(",").forEach((entry, index) => {
+    const [address, handle = ""] = entry.split(":");
+    const parsed = toAddress(address?.trim());
+    if (parsed) accounts.push({ index, address: parsed, handle: handle.trim() });
+  });
+  return accounts;
+}
+
+type LocalDeployments = {
+  AgentPayHub?: string;
+  agentId?: string;
+  usdt?: string;
+  deployBlock?: number | string;
+  rpcUrl?: string;
+  testAccounts?: { index?: number; address?: string; handle?: string }[];
+};
+
+function readLocalDeployments(): LocalDeployments | null {
+  const file =
+    env("LOCAL_DEPLOYMENTS_FILE") ?? path.join(process.cwd(), "..", "contracts", "deployments", "31337.json");
+  try {
+    // Dev-only fallback outside the app folder; keep it out of output file tracing.
+    return JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as LocalDeployments;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolves the app configuration for this request.
+ * - `NEXT_PUBLIC_CHAIN_MODE=mainnet` → BSC mainnet (56) with the official Agent ID + USDT and NEXT_PUBLIC_HUB_ADDRESS.
+ * - otherwise local Anvil (31337): NEXT_PUBLIC_* values written by local-dev.sh, falling back to
+ *   ../contracts/deployments/31337.json.
+ */
+export function getAppConfig(): AppConfig {
+  const mode = env("NEXT_PUBLIC_CHAIN_MODE") === "mainnet" ? "mainnet" : "local";
+  const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
+
+  if (mode === "mainnet") {
+    const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
+    return {
+      mode,
+      chainId: 56,
+      chainName: "BSC Mainnet",
+      rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_MAINNET_RPC,
+      hub,
+      agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")) ?? MAINNET_AGENT_ID,
+      usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT,
+      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
+      testAccounts: [],
+      siteUrl,
+      explorerTxBase: "https://bscscan.com/tx/",
+      configSource: hub ? "env" : "missing",
+    };
+  }
+
+  const envHub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
+  if (envHub) {
+    return {
+      mode,
+      chainId: 31337,
+      chainName: "Anvil Local",
+      rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
+      hub: envHub,
+      agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")),
+      usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")),
+      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
+      testAccounts: parseTestAccounts(env("NEXT_PUBLIC_TEST_ACCOUNTS")),
+      siteUrl,
+      explorerTxBase: null,
+      configSource: "env",
+    };
+  }
+
+  const file = readLocalDeployments();
+  const testAccounts: TestAccount[] = [];
+  (file?.testAccounts ?? []).forEach((t, i) => {
+    const address = toAddress(t.address);
+    if (address) testAccounts.push({ index: t.index ?? i, address, handle: t.handle ?? "" });
+  });
+  const hub = toAddress(file?.AgentPayHub);
+  return {
+    mode,
+    chainId: 31337,
+    chainName: "Anvil Local",
+    rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? file?.rpcUrl ?? DEFAULT_LOCAL_RPC,
+    hub,
+    agentId: toAddress(file?.agentId),
+    usdt: toAddress(file?.usdt),
+    deployBlock: file?.deployBlock !== undefined ? String(file.deployBlock) : "0",
+    testAccounts,
+    siteUrl,
+    explorerTxBase: null,
+    configSource: hub ? "deployments-file" : "missing",
+  };
+}
