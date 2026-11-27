@@ -5,7 +5,7 @@ import type { AppConfig } from "./config-types";
 import { formatFiatMinor, hexToFiat, isFiat, parseFiatMinor, type Fiat } from "./fiat";
 import { formatTokenAmount, sameAddress, shortAddress, tokenLabel } from "./format";
 import { NATIVE_TOKEN } from "./hub-calls";
-import { readOrders } from "./orderStore";
+import { findOrderByEscrow } from "./orderStore";
 import { ORDER_MEMO_PREFIX } from "./orders-shared";
 import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
 
@@ -77,9 +77,8 @@ async function escrowMemo(cfg: AppConfig, hub: Address, id: bigint, toBlock: big
     }
   }
   try {
-    for (const o of (await readOrders()).values()) {
-      if (o.escrow?.id === id.toString() && sameAddress(o.hub, hub) && o.chainId === cfg.chainId) return `${ORDER_MEMO_PREFIX}${o.id}`;
-    }
+    const o = await findOrderByEscrow(cfg.chainId, hub, id.toString());
+    if (o) return `${ORDER_MEMO_PREFIX}${o.id}`;
   } catch {
     /* no order store */
   }

@@ -10,6 +10,7 @@
 // Flags:  --base URL          web app origin (default http://localhost:3000)
 //         --skip-forge        skip `forge test`        --skip-build    skip `npm run build` + tsc
 //         --skip-browser      skip the headless Chrome page sweep
+//         --expect-storage S  require GET /api/config orderStorage to be S (mongodb | local-file)
 //         --no-time-travel    skip the refund path (it advances Anvil's clock by ~2 hours)
 //         --sponsor priya     sponsor the E2E order as priya.ai (by default a spare Anvil account gets a mock
 //                             Agent ID, so priya.ai's first release to chai.ai stays fresh for the browser demo)
@@ -244,6 +245,18 @@ check(
   serverCfg.status === 200 && same(serverCfg.json?.hub, HUB) && serverCfg.json?.configSource === "deployments-file",
   `${BASE} · configSource ${serverCfg.json?.configSource}`,
 );
+{
+  // --expect-storage mongodb|local-file pins the backend; without it either label passes.
+  const want = opt("--expect-storage", process.env.ANCHORIUM_EXPECT_STORAGE ?? "");
+  const got = serverCfg.json?.orderStorage;
+  const leaks = /mongodb(\+srv)?:\/\//i.test(JSON.stringify(serverCfg.json ?? {}));
+  check(
+    NODES.pre,
+    `GET /api/config reports orderStorage${want ? ` = ${want}` : ""} (label only, no connection string)`,
+    (want ? got === want : got === "mongodb" || got === "local-file") && !leaks,
+    `orderStorage ${got}${leaks ? " · LEAKS A CONNECTION STRING" : ""}`,
+  );
+}
 const [chaiActive, priyaHolder, raviProfile] = await Promise.all([read("getProfile", [chai]), read("isAgentHolder", [priya]), read("getProfile", [ravi])]);
 check(NODES.pre, "Roles: chai.ai active merchant, priya.ai holder, ravi.ai never opted in", chaiActive.active && priyaHolder && !raviProfile.active);
 

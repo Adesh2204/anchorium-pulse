@@ -8,7 +8,17 @@ import type { AppConfig } from "./config-types";
 import { FIATS, fiatToHex, formatFiatMinor, formatUsd, isFiat, usdE8ToNumber, usdE8ToTokenWei } from "./fiat";
 import { formatTokenAmount, sameAddress, shortAddress, shortHash, tokenLabel } from "./format";
 import { NATIVE_TOKEN } from "./hub-calls";
-import { mutateOrders, readOrders, type OrderRecord } from "./orderStore";
+import {
+  countOrderRecords,
+  DuplicateEscrowError,
+  getOrderRecord,
+  insertOrderRecord,
+  listOrderRecords,
+  purgeStaleOrders,
+  updateOrderRecord,
+  type OrderRecord,
+  type OrderScope,
+} from "./orderStore";
 import {
   BUYER_NAME_MAX,
   BUYER_REF_MAX,
@@ -59,6 +69,9 @@ function deployBlock(cfg: AppConfig): bigint {
 function isExpired(o: OrderRecord, now = Date.now()): boolean {
   return o.status === "OPEN" && now - o.createdAt > OPEN_ORDER_TTL_MS;
 }
+
+const LOCKED_STATUSES = ["ESCROW_LOCKED", "PAYMENT_REPORTED"] as const;
+const scopeOf = (r: OrderRecord): OrderScope => ({ chainId: r.chainId, instance: r.instance });
 
 // ───────────────────────────── chain identity ─────────────────────────────
 
@@ -114,15 +127,12 @@ function newUnlockCode(): string {
   return `PULSE-${chars.slice(0, 4).join("")}-${chars.slice(4, 8).join("")}-${chars.slice(8).join("")}`;
 }
 
-function newOrderId(orders: Map<string, OrderRecord>): string {
-  for (const digits of [4, 5, 6]) {
+/** Random "AP-1234" candidates, widening to 5 and 6 digits if shorter ids keep colliding. */
+function candidateOrderIds(): string[] {
+  return [4, 5, 6].flatMap((digits) => {
     const lo = 10 ** (digits - 1);
-    for (let i = 0; i < 25; i++) {
-      const id = `AP-${randomInt(lo, lo * 10)}`;
-      if (!orders.has(id)) return id;
-    }
-  }
-  throw new Error("order id space exhausted");
+    return Array.from({ length: 25 }, () => `AP-${randomInt(lo, lo * 10)}`);
+  });
 }
 
 const verifiedAccess = new Map<string, number>();
@@ -367,14 +377,14 @@ async function syncOrder(cfg: AppConfig, record: OrderRecord, force = false): Pr
   // A release changes the sponsor's fulfillment count: drop the cached value so this response is already current.
   if (patch.status) forgetFulfillments(cfg, sponsor);
 
-  return mutateOrders((orders) => {
-    const cur = orders.get(record.id);
-    if (!cur || cur.instance !== record.instance || !cur.escrow) return cur ?? record;
-    if (activeChanged) cur.escrow.sponsorProfileActive = sponsorProfile.active;
-    if (patch.status && isLocked(cur.status)) Object.assign(cur, patch);
-    cur.updatedAt = Date.now();
-    return cur;
-  });
+  const scope = scopeOf(record);
+  const escrow = activeChanged ? { escrow: { ...record.escrow, sponsorProfileActive: sponsorProfile.active } } : {};
+  // The close is applied only while the order is still locked, so a concurrent sync can't apply it twice.
+  let updated = patch.status
+    ? await updateOrderRecord(scope, record.id, LOCKED_STATUSES, { ...patch, ...escrow, updatedAt: Date.now() })
+    : null;
+  if (!updated && activeChanged) updated = await updateOrderRecord(scope, record.id, undefined, { ...escrow, updatedAt: Date.now() });
+  return updated ?? (await getOrderRecord(scope, record.id)) ?? record;
 }
 
 const fulfillmentCache = new Map<string, { at: number; value: number }>();
@@ -440,8 +450,8 @@ async function loadCurrent(cfg: AppConfig, id: string): Promise<{ record: OrderR
   } catch {
     return { error: fail(503, chainDown(cfg)) };
   }
-  const record = (await readOrders()).get(id);
-  if (!record || record.instance !== instance) return { error: fail(404, "Order not found.") };
+  const record = await getOrderRecord({ chainId: cfg.chainId, instance }, id);
+  if (!record) return { error: fail(404, "Order not found.") };
   return { record, instance };
 }
 
@@ -496,13 +506,13 @@ export async function createOrder(cfg: AppConfig, raw: unknown): Promise<ApiResu
 
   const merchant = shop.merchant;
   const buyerKey = newKey();
-  const created = await mutateOrders((orders) => {
-    for (const [key, o] of orders) if (o.instance !== instance) orders.delete(key); // a reset chain's orders can never settle
-    const openCount = [...orders.values()].filter((o) => o.status === "OPEN" && !isExpired(o)).length;
-    if (openCount >= MAX_OPEN_ORDERS) return null;
-    const now = Date.now();
-    const record: OrderRecord = {
-      id: newOrderId(orders),
+  const scope: OrderScope = { chainId: cfg.chainId, instance };
+  await purgeStaleOrders(scope); // a reset local chain's orders can never settle
+  const now = Date.now();
+  const openCount = await countOrderRecords(scope, { status: "OPEN", createdSince: now - OPEN_ORDER_TTL_MS });
+  if (openCount >= MAX_OPEN_ORDERS) return fail(429, "Too many open orders right now. Please try again later.");
+  const created = await insertOrderRecord(
+    {
       instance,
       createdAt: now,
       updatedAt: now,
@@ -524,11 +534,9 @@ export async function createOrder(cfg: AppConfig, raw: unknown): Promise<ApiResu
       merchantHandle: merchantLabel(merchant),
       status: "OPEN",
       unlockCode: newUnlockCode(),
-    };
-    orders.set(record.id, record);
-    return record;
-  });
-  if (!created) return fail(429, "Too many open orders right now. Please try again later.");
+    },
+    candidateOrderIds(),
+  );
   return ok({ order: toView(created, "buyer", { fulfillments: null, chainChecked: true }), buyerKey }, 201);
 }
 
@@ -655,32 +663,38 @@ export async function bindEscrow(cfg: AppConfig, id: string, raw: unknown): Prom
     client.readContract({ address: hub, abi: agentPayHubAbi, functionName: "getProfile", args: [sponsor] }).catch(() => null),
   ]);
 
-  const result = await mutateOrders((orders): { record: OrderRecord } | { error: ApiResult } => {
-    const cur = orders.get(id);
-    if (!cur || cur.instance !== instance) return { error: fail(404, "Order not found.") };
-    if (cur.status !== "OPEN") return { error: fail(409, "This order already has a sponsor.") };
-    for (const o of orders.values()) {
-      if (o.instance === instance && o.escrow?.id === escrowIdText) return { error: fail(409, `Escrow #${escrowIdText} is already bound to an order.`) };
-    }
-    const now = Date.now();
-    cur.status = "ESCROW_LOCKED";
-    cur.escrow = {
-      id: escrowIdText,
-      txHash,
-      lockBlock: receipt.blockNumber.toString(),
-      deadline: Number(e.deadline),
-      amountWei: e.amount.toString(),
-      lockedAt: now,
-      sponsorAddress: sponsor,
-      sponsorHandle: handle,
-      sponsorProfileActive: !!profile?.active,
-    };
-    cur.payoutNote = payoutNote || null;
-    cur.updatedAt = now;
-    return { record: cur };
-  });
-  if ("error" in result) return result.error;
-  return viewResult(cfg, result.record, "sponsor", true);
+  const scope: OrderScope = { chainId: cfg.chainId, instance };
+  const now = Date.now();
+  let bound: OrderRecord | null;
+  try {
+    // Conditional on status OPEN: of two sponsors racing for one order, exactly one binds.
+    bound = await updateOrderRecord(scope, id, ["OPEN"], {
+      status: "ESCROW_LOCKED",
+      escrow: {
+        id: escrowIdText,
+        txHash,
+        lockBlock: receipt.blockNumber.toString(),
+        deadline: Number(e.deadline),
+        amountWei: e.amount.toString(),
+        lockedAt: now,
+        sponsorAddress: sponsor,
+        sponsorHandle: handle,
+        sponsorProfileActive: !!profile?.active,
+      },
+      payoutNote: payoutNote || null,
+      updatedAt: now,
+    });
+  } catch (error) {
+    if (error instanceof DuplicateEscrowError) return fail(409, `Escrow #${escrowIdText} is already bound to an order.`);
+    throw error;
+  }
+  if (!bound) {
+    const cur = await getOrderRecord(scope, id);
+    if (!cur) return fail(404, "Order not found.");
+    if (cur.escrow?.id === escrowIdText && sameAddress(cur.escrow.sponsorAddress, sponsor)) return viewResult(cfg, cur, "sponsor", true);
+    return fail(409, "This order already has a sponsor.");
+  }
+  return viewResult(cfg, bound, "sponsor", true);
 }
 
 /** POST /api/orders/[id]/mark-paid {buyerRef?} + x-buyer-key: ESCROW_LOCKED → PAYMENT_REPORTED (buyer only). */
@@ -705,18 +719,15 @@ export async function markPaid(cfg: AppConfig, id: string, raw: unknown, h: Head
   }
   if (record.status !== "ESCROW_LOCKED") return fail(409, `The escrow is no longer locked (order is ${record.status}).`);
 
-  const result = await mutateOrders((orders): { record: OrderRecord } | { error: ApiResult } => {
-    const cur = orders.get(id);
-    if (!cur || cur.instance !== loaded.instance) return { error: fail(404, "Order not found.") };
-    if (cur.status !== "ESCROW_LOCKED") return { error: fail(409, `Payment can only be reported while the escrow is locked (order is ${cur.status}).`) };
-    const now = Date.now();
-    cur.status = "PAYMENT_REPORTED";
-    cur.payment = { reportedAt: now, buyerRef };
-    cur.updatedAt = now;
-    return { record: cur };
-  });
-  if ("error" in result) return result.error;
-  return viewResult(cfg, result.record, "buyer", true);
+  const now = Date.now();
+  const scope = scopeOf(record);
+  const paid = await updateOrderRecord(scope, id, ["ESCROW_LOCKED"], { status: "PAYMENT_REPORTED", payment: { reportedAt: now, buyerRef }, updatedAt: now });
+  if (!paid) {
+    const cur = await getOrderRecord(scope, id);
+    if (!cur) return fail(404, "Order not found.");
+    return fail(409, `Payment can only be reported while the escrow is locked (order is ${cur.status}).`);
+  }
+  return viewResult(cfg, paid, "buyer", true);
 }
 
 /**
@@ -791,8 +802,7 @@ export async function listDesk(cfg: AppConfig, h: Headers, params: URLSearchPara
     return fail(503, chainDown(cfg));
   }
   const now = Date.now();
-  const all = [...(await readOrders()).values()].filter((o) => o.instance === instance);
-  const recent = (o: OrderRecord) => !isTerminal(o.status) || now - o.updatedAt < RECENT_MS;
+  const scope: OrderScope = { chainId: cfg.chainId, instance };
   const addressParam = (name: string) => {
     const v = params.get(name);
     return v && isAddress(v) ? getAddress(v) : null;
@@ -802,12 +812,13 @@ export async function listDesk(cfg: AppConfig, h: Headers, params: URLSearchPara
   const authed = sponsorAddr ? await verifySponsorAuth(cfg, h) : null;
   const authorized = !!authed && !!sponsorAddr && sameAddress(authed, sponsorAddr);
 
-  const open = all
-    .filter((o) => o.status === "OPEN" && !isExpired(o, now))
-    .sort((a, b) => b.createdAt - a.createdAt)
-    .slice(0, 50);
-  const mineRecords = sponsorAddr ? all.filter((o) => o.escrow && sameAddress(o.escrow.sponsorAddress, sponsorAddr) && recent(o)) : [];
-  const merchantRecords = merchantAddr ? all.filter((o) => o.escrow && sameAddress(o.merchantAddress, merchantAddr) && recent(o)) : [];
+  // Active orders, plus finished ones from the last RECENT_MS.
+  const recentSince = now - RECENT_MS;
+  const [open, mineRecords, merchantRecords] = await Promise.all([
+    listOrderRecords(scope, { status: "OPEN", createdSince: now - OPEN_ORDER_TTL_MS, limit: 50 }),
+    sponsorAddr ? listOrderRecords(scope, { sponsor: sponsorAddr, activeOrUpdatedAfter: recentSince, limit: 100 }) : [],
+    merchantAddr ? listOrderRecords(scope, { merchant: merchantAddr, hasEscrow: true, activeOrUpdatedAfter: recentSince, limit: 100 }) : [],
+  ]);
 
   const synced = new Map<string, OrderRecord>();
   let chainChecked = true;

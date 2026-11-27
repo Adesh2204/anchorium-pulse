@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAppConfig } from "@/lib/config.server";
+import { orderStorage } from "@/lib/orderStore";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,8 @@ export async function GET() {
       native: "0x0000000000000000000000000000000000000000",
       deployBlock: cfg.deployBlock,
       configSource: cfg.configSource,
+      // Backend label only ("mongodb" | "local-file"); connection details never leave the server.
+      orderStorage: orderStorage(),
       ...(cfg.mode === "local" ? { rpcUrl: cfg.rpcUrl, testAccounts: cfg.testAccounts } : {}),
     },
     { headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } },

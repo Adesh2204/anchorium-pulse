@@ -157,8 +157,10 @@ the order follows only after an on-chain check.
   - Buyer names, payout notes and payment references are visible only to that order's buyer and sponsor. The buyer
     proves it with a key in their private link, and the sponsor with a signed desk session.
   - A sponsor's handle is public only if their profile is active.
-- **Simple storage.** Orders live in `web/.data/orders.json`, which is gitignored, with an in-memory fallback. There is
-  no external database.
+- **Simple storage.** With `MONGODB_URI` set, orders live in MongoDB Atlas (collection `guest_orders`), which works on
+  Vercel and other serverless hosts. Without it they live in `web/.data/orders.json`, which is gitignored, so local dev
+  and CI need no external service. Every order is tagged with its chain, so local Anvil orders never show up on a
+  mainnet Sponsor Desk that shares the same database. `GET /api/config` reports `orderStorage: "mongodb" | "local-file"`.
 
 ## For AI agents
 
@@ -206,9 +208,15 @@ Only do this when you're ready to spend real gas. Until then, everything above c
    NEXT_PUBLIC_DEMO_MERCHANT=yourhandle.ai   # the Guest Checkout merchant; must have an active profile
    # Optional: NEXT_PUBLIC_RPC_URL (defaults to a public BSC RPC)
    ```
-   Guest Checkout orders are written to `web/.data/orders.json` (set `ORDERS_FILE` to move it). Run the app on one
-   server with a writable disk, for example `next start` on a VM or container. On a read-only or serverless host the
-   store falls back to memory, so orders live only as long as that process.
+   For Guest Checkout orders on Vercel (or any serverless host), also set the order store:
+   ```bash
+   MONGODB_URI=mongodb+srv://...        # MongoDB Atlas connection string (secret: host env settings only)
+   MONGODB_DB_NAME=anchorium_pulse      # optional, this is the default
+   ```
+   Without `MONGODB_URI`, orders are written to `web/.data/orders.json` (set `ORDERS_FILE` to move it), which needs one
+   server with a writable disk. On a read-only host that store falls back to memory, so orders live only as long as
+   that process. To remove local Anvil test orders from Atlas, run `cd web && npm run db:clean-local` (it only deletes
+   `chainId: 31337` orders).
    Agent ID (`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`) and USDT (`0x55d398326f99059fF775485246999027B3197955`)
    default to the official mainnet contracts.
 3. **Restart or redeploy the web app.** The mode is read at runtime, so no code changes. Check that:

@@ -8,11 +8,18 @@ next-env.d.ts
 
 # Guest Checkout order store (local JSON, may hold buyer names and payout notes)
 .data/
+web/.data/
 
-# Secrets and local config stay on this machine
+# Secrets and local config stay on this machine (MONGODB_URI lives in web/.env.local)
 .env
 .env.*
+.env.local
+web/.env*
 !.env.example
+!web/.env.example
+
+# Written and re-added by `next dev`
+web/AGENTS.md
 
 # OS / editor / logs
 .DS_Store
