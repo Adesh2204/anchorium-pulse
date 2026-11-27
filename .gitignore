@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Next.js build output
+.next/
+next-env.d.ts
+
+# Secrets and local config stay on this machine
+.env
+.env.*
+!.env.example
+
+# OS / editor / logs
+.DS_Store
+*.log
+npm-debug.log*
