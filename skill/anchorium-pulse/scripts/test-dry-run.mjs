@@ -105,34 +105,34 @@ async function main() {
   let priceE8 = await read("quoteUsdValueE8", [NATIVE, 10n ** 18n]);
   if (priceE8 === 0n) priceE8 = 600n * 100_000_000n;
 
-  // 1. Activate #0 (calldata from the encode.mjs CLI itself) and #1.
-  await step("#0 and #1 activate their profiles", async () => {
+  // 1. #0 (chai.ai, the Demo Merchant) is opted in. local-dev.sh pre-activates it; the encode.mjs CLI's calldata
+  //    must match the lib encoder, and is sent here only if the profile is somehow inactive.
+  await step("#0 chai.ai profile active (encode.mjs calldata)", async () => {
     const cli = JSON.parse(execFileSync(process.execPath, [ENCODE_CLI, "activateProfile", "--chain", "local", "--json"], { encoding: "utf8" }));
     const data = cli.steps[0].data;
     if (data !== encode.activateProfile()) throw new Error("encode.mjs output differs from lib encoder");
-    for (const who of [A0, A1]) {
-      if (!(await read("getProfile", [who])).active) await send(who, { to: hub, data });
-    }
-    const [p0, p1] = await Promise.all([read("getProfile", [A0]), read("getProfile", [A1])]);
-    record("#0 and #1 activate their profiles", p0.active && p1.active, "both active", `#0 ${p0.active ? "active" : "inactive"}, #1 ${p1.active ? "active" : "inactive"}`);
+    if (!(await read("getProfile", [A0])).active) await send(A0, { to: hub, data });
+    const p0 = await read("getProfile", [A0]);
+    record("#0 chai.ai profile active (encode.mjs calldata)", p0.active, "active", p0.active ? "active" : "inactive");
   });
 
-  // 2. Instant pay ₹50 in native, #0 → #1.
-  await step("Instant pay ₹50 native #0 → #1", async () => {
+  // 2. The AI agent flow: #1 pays chai.ai ₹50 in native (Instant Pay).
+  await step("Instant pay ₹50 native #1 → chai.ai", async () => {
     const amount = usdE8ToWei(fiatMinorToUsdE8(5000n, fx), "NATIVE", priceE8);
-    const before = await pub.getBalance({ address: A1 });
-    const receipt = await send(A0, {
+    const before = await pub.getBalance({ address: A0 });
+    const receipt = await send(A1, {
       to: hub,
-      data: encode.payInstant({ recipient: A1, token: NATIVE, amount, fiat: "INR", fiatMinor: 5000, memo: "Dry run: chai" }),
+      data: encode.payInstant({ recipient: A0, token: NATIVE, amount, fiat: "INR", fiatMinor: 5000, memo: "Dry run: chai" }),
       value: amount,
     });
-    const after = await pub.getBalance({ address: A1 });
+    const after = await pub.getBalance({ address: A0 });
     const ev = parseEventLogs({ abi: hubAbi, logs: receipt.logs, eventName: "PaymentSent" })[0];
     txs.instant = receipt.transactionHash;
-    record("Instant pay ₹50 native #0 → #1", after - before === amount && ev?.args.amount === amount, `+${fmt(amount)} native`, `+${fmt(after - before)} native`);
+    record("Instant pay ₹50 native #1 → chai.ai", after - before === amount && ev?.args.amount === amount, `+${fmt(amount)} native`, `+${fmt(after - before)} native`);
   });
 
-  // 3. Escrow 5 USDT #0 → #1 (approve + create), then release: trust score +1.
+  // 3. Escrow 5 USDT #0 → #1 (approve + create), then release: #1's trust score +1. (Direction #0 → #1 on purpose:
+  //    it leaves the #1 → #0 "first release" free for the Guest Checkout demo, where chai.ai gains its trust.)
   await step("Escrow 5 USDT #0 → #1 → release", async () => {
     const amount = usdE8ToWei(500_000_000n, "USDT", priceE8);
     const trustBefore = await read("trustScore", [A1]);
@@ -141,7 +141,7 @@ async function main() {
     const deadline = BigInt((await chainNow()) + 24 * 3600);
     const created = await send(A0, {
       to: hub,
-      data: encode.createEscrow({ payee: A1, token: usdt, amount, deadline, fiat: "USD", fiatMinor: 500, memo: "Dry run: logo design" }),
+      data: encode.createEscrow({ payee: A1, token: usdt, amount, deadline, fiat: "USD", fiatMinor: 500, memo: "Dry run: escrow" }),
     });
     const ev = parseEventLogs({ abi: hubAbi, logs: created.logs, eventName: "EscrowCreated" })[0];
     const id = ev.args.id;

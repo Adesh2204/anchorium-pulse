@@ -4,7 +4,8 @@ import { Card, Pill } from "@/components/ui";
 import { getBaseUrl } from "@/lib/base-url.server";
 import { getAppConfig } from "@/lib/config.server";
 import { minorToDecimalString } from "@/lib/fiat";
-import { formatDateTime, shortHash } from "@/lib/format";
+import { formatDateTimeUtc, shortHash } from "@/lib/format";
+import { SHAREABLE_MODES } from "@/lib/receipt-shared";
 import { loadReceipt, MODE_HEADLINE, receiptAmountText, receiptQuery, receiptTokenText } from "@/lib/receipt.server";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -26,7 +27,7 @@ async function load(sp: Props["searchParams"]) {
         amount: receipt.fiatMinor !== null ? minorToDecimalString(receipt.fiatMinor) : null,
         to: receipt.to,
         from: receipt.from,
-        mode: receipt.mode === "release" || receipt.mode === "escrow" || receipt.mode === "split" ? receipt.mode : "instant",
+        mode: SHAREABLE_MODES.includes(receipt.mode) ? receipt.mode : "instant",
         memo: receipt.memo,
       })
     : params.toString();
@@ -83,7 +84,7 @@ export default async function ReceiptPage({ searchParams }: Props) {
           {receipt.timestamp ? (
             <div>
               <dt className="text-xs text-mist-500">Time</dt>
-              <dd className="font-semibold text-mist-100">{formatDateTime(receipt.timestamp)} UTC</dd>
+              <dd className="font-semibold text-mist-100">{formatDateTimeUtc(receipt.timestamp)} UTC</dd>
             </div>
           ) : null}
           {receipt.txHash ? (

@@ -10,8 +10,9 @@ import {MockAggregator} from "../test/mocks/MockAggregator.sol";
 /// @title LocalDev
 /// @notice LOCAL ANVIL ONLY (chainId 31337). Deploys MockAgentID, an 18-decimal mock USDT, MockAggregator and
 ///         AgentPayHub; mints one Agent ID (with a handle) and 10,000 mock USDT to Anvil accounts #0, #1 and #2;
-///         writes deployments/31337.json.
-/// @dev Run it through script/local-dev.sh, which checks the chain id and syncs web/.env.local.
+///         writes deployments/31337.json. Demo roles: #0 chai.ai is the pre-activated Demo Merchant, #1 priya.ai is
+///         the Peer Sponsor (holder, not activated), #2 ravi.ai stays unactivated so the opt-in privacy check holds.
+/// @dev Run it through script/local-dev.sh, which checks the chain id and broadcasts as account #0.
 contract LocalDev is Script {
     uint256 internal constant MOCK_USDT_PER_ACCOUNT = 10_000 ether;
     uint256 internal constant LOCAL_STALENESS = 24 hours;
@@ -25,9 +26,9 @@ contract LocalDev is Script {
         accounts[1] = 0x70997970C51812dc3A010C7d01b50e0d17dc79C8;
         accounts[2] = 0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC;
         string[] memory handles = new string[](3);
-        handles[0] = "alice";
-        handles[1] = "chai";
-        handles[2] = "ravi";
+        handles[0] = "chai"; // Demo Merchant (pre-activated below)
+        handles[1] = "priya"; // Peer Sponsor for Guest Checkout
+        handles[2] = "ravi"; // holder that never opts in
 
         int256 priceE8 = vm.envOr("LOCAL_NATIVE_USD_PRICE_E8", int256(600e8));
         uint256 startBlock = block.number;
@@ -41,7 +42,10 @@ contract LocalDev is Script {
             agent.mint(accounts[i], handles[i]);
             usdt.mint(accounts[i], MOCK_USDT_PER_ACCOUNT);
         }
+        // The broadcaster is account #0 (see local-dev.sh), so this opts chai.ai in as the Demo Merchant.
+        hub.activateProfile();
         vm.stopBroadcast();
+        require(hub.getProfile(accounts[0]).active, "LocalDev: broadcast as Anvil account #0");
 
         console2.log("AgentPayHub:", address(hub));
 
@@ -56,6 +60,8 @@ contract LocalDev is Script {
         vm.serializeAddress(k, "owner", hub.owner());
         vm.serializeUint(k, "deployBlock", startBlock);
         vm.serializeUint(k, "mockUsdtPerAccount", MOCK_USDT_PER_ACCOUNT);
+        vm.serializeString(k, "demoMerchant", handles[0]);
+        vm.serializeString(k, "demoSponsor", handles[1]);
         vm.serializeAddress(k, "testAccountAddresses", accounts);
         string memory json = vm.serializeString(k, "testAccountHandles", handles);
         vm.writeJson(json, "deployments/31337.json");

@@ -20,4 +20,8 @@ export type AppConfig = {
   siteUrl: string | null;
   explorerTxBase: string | null;
   configSource: "env" | "deployments-file" | "missing";
+  /** Guest Checkout demo merchant: an Agent ID handle without ".ai" (or an address). Must be opted in to sell. */
+  demoMerchant: string | null;
+  /** Local demo only: the Anvil test handle that plays the Peer Sponsor in the role switcher. */
+  demoSponsor: string | null;
 };

@@ -15,7 +15,7 @@ export function HealthBanner() {
         ? "No local deployment found. Start `anvil`, then run ./contracts/script/local-dev.sh"
         : "NEXT_PUBLIC_HUB_ADDRESS is not set for mainnet mode.";
   } else if (health.data && !health.data.reachable) {
-    message = cfg.mode === "local" ? "Local chain offline. Start it with `anvil` (http://127.0.0.1:8545)." : "Can't reach the BSC RPC right now.";
+    message = cfg.mode === "local" ? `Local chain offline. Start it with \`anvil\` (${cfg.rpcUrl}).` : "Can't reach the BSC RPC right now.";
   } else if (health.data && !health.data.hubDeployed) {
     message =
       cfg.mode === "local"

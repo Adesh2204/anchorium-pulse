@@ -44,6 +44,11 @@ export function formatDateTime(sec: number): string {
   return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(sec * 1000));
 }
 
+/** Pinned to UTC, for every place that labels the time "UTC" (receipts render on servers in any time zone). */
+export function formatDateTimeUtc(sec: number): string {
+  return new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(sec * 1000));
+}
+
 export function utf8Bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }

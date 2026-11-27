@@ -5,7 +5,9 @@ import type { AppConfig } from "./config-types";
 import { formatFiatMinor, hexToFiat, isFiat, parseFiatMinor, type Fiat } from "./fiat";
 import { formatTokenAmount, sameAddress, shortAddress, tokenLabel } from "./format";
 import { NATIVE_TOKEN } from "./hub-calls";
-import type { ReceiptMode } from "./receipt-shared";
+import { readOrders } from "./orderStore";
+import { ORDER_MEMO_PREFIX } from "./orders-shared";
+import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
 
 export { MODE_HEADLINE, MODE_LABEL, receiptQuery, type ReceiptMode } from "./receipt-shared";
 
@@ -59,8 +61,29 @@ async function labelFor(cfg: AppConfig, address: Address | null): Promise<string
 }
 
 function modeParam(raw: string | null): ReceiptMode {
-  if (raw === "escrow" || raw === "split" || raw === "release" || raw === "instant") return raw;
-  return "instant";
+  return SHAREABLE_MODES.find((m) => m === raw) ?? "instant";
+}
+
+/** Memo of escrow `id` (from its EscrowCreated event, else a Guest Checkout order that bound it). */
+async function escrowMemo(cfg: AppConfig, hub: Address, id: bigint, toBlock: bigint): Promise<string> {
+  const client = getPublicClient(cfg);
+  const fromDeploy = /^\d+$/.test(cfg.deployBlock) ? BigInt(cfg.deployBlock) : 0n;
+  for (const fromBlock of [fromDeploy, toBlock > 49_999n ? toBlock - 49_999n : 0n]) {
+    try {
+      const [log] = await client.getContractEvents({ address: hub, abi: agentPayHubAbi, eventName: "EscrowCreated", args: { id }, fromBlock, toBlock });
+      if (log) return log.args.memo ?? "";
+    } catch {
+      /* range-limited RPC: retry with the recent window */
+    }
+  }
+  try {
+    for (const o of (await readOrders()).values()) {
+      if (o.escrow?.id === id.toString() && sameAddress(o.hub, hub) && o.chainId === cfg.chainId) return `${ORDER_MEMO_PREFIX}${o.id}`;
+    }
+  } catch {
+    /* no order store */
+  }
+  return "";
 }
 
 /** Reads the hub event(s) of `tx` and returns verified receipt data, or an unverified preview from the params. */
@@ -159,18 +182,23 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
 
   const released = logs.find((l) => l.eventName === "EscrowReleased");
   if (released && released.eventName === "EscrowReleased") {
-    const e = await client.readContract({ address: hub, abi: agentPayHubAbi, functionName: "getEscrow", args: [released.args.id] });
+    const id = released.args.id;
+    const [e, memo] = await Promise.all([
+      client.readContract({ address: hub, abi: agentPayHubAbi, functionName: "getEscrow", args: [id] }),
+      escrowMemo(cfg, hub, id, receipt.blockNumber),
+    ]);
+    const orderId = memo.startsWith(ORDER_MEMO_PREFIX) ? memo.slice(ORDER_MEMO_PREFIX.length) : null;
     return {
       ...base,
-      mode: "release",
+      mode: orderId ? "checkout" : "release",
       fiat: hexToFiat(e.fiatCurrency),
       fiatMinor: e.fiatAmountMinor,
       isNative: sameAddress(e.token, NATIVE_TOKEN),
       amountWei: e.amount,
       from: e.payer,
       to: released.args.payee,
-      memo: "",
-      detail: `Escrow #${released.args.id} · payee trust score ${released.args.newTrustScore}`,
+      memo: receiptSafeText(orderId ? `Order ${orderId} · sponsored by a verified peer` : memo),
+      detail: `Escrow #${id} · payee trust score ${released.args.newTrustScore}`,
     };
   }
 

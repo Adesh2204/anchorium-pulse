@@ -1,12 +1,13 @@
 "use client";
 
-import { Activity, FlaskConical, Globe, Terminal, UserRound, Zap } from "lucide-react";
+import { Activity, FlaskConical, Globe, HeartHandshake, ShoppingBag, Terminal, UserRound, Zap } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useStats } from "@/lib/hooks";
 import { useApp } from "./app-context";
 import { LogoMark } from "./logo";
 import { useUi } from "./providers";
+import { RoleSwitcher } from "./role-switcher";
 import { Pill, cx } from "./ui";
 import { WalletButton } from "./wallet-button";
 
@@ -57,23 +58,29 @@ export function NetworkBadge({ className }: { className?: string }) {
 }
 
 const LINKS = [
-  { href: "/", label: "Pay", icon: Zap },
-  { href: "/profile", label: "Profile", icon: UserRound },
+  { href: "/", label: "Pay", icon: Zap, match: ["/"] },
+  { href: "/checkout", label: "Demo Shop", icon: ShoppingBag, match: ["/checkout", "/order"] },
+  { href: "/sponsor", label: "Sponsor", icon: HeartHandshake, match: ["/sponsor"] },
+  { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
 ];
+
+function isActive(pathname: string, match: string[]): boolean {
+  return match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`)));
+}
 
 /** Phone navigation: a fixed bottom tab bar, so no destination hides behind a sideways scroll. */
 function MobileTabBar() {
   const { openGuide } = useUi();
   const pathname = usePathname();
-  const item = "flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl py-2 text-[11px] font-semibold transition";
+  const item = "flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 whitespace-nowrap rounded-2xl py-2 text-[11px] font-semibold transition";
   return (
     <nav
       aria-label="Main mobile"
       className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.06] bg-ink-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden"
     >
-      <div className="mx-auto flex max-w-md gap-1 px-3 py-1">
-        {LINKS.map(({ href, label, icon: Icon }) => {
-          const active = pathname === href;
+      <div className="mx-auto flex max-w-md gap-0.5 px-2 py-1">
+        {LINKS.map(({ href, label, icon: Icon, match }) => {
+          const active = isActive(pathname, match);
           return (
             <Link
               key={href}
@@ -88,7 +95,7 @@ function MobileTabBar() {
         })}
         <button type="button" onClick={openGuide} className={cx(item, "text-mist-400 hover:text-mist-100")}>
           <Terminal className="size-5" aria-hidden />
-          CLI Guide
+          CLI
         </button>
       </div>
     </nav>
@@ -111,10 +118,10 @@ export function Navbar() {
               <Link
                 key={l.href}
                 href={l.href}
-                aria-current={pathname === l.href ? "page" : undefined}
+                aria-current={isActive(pathname, l.match) ? "page" : undefined}
                 className={cx(
-                  "rounded-xl px-3 py-2 text-sm font-medium transition",
-                  pathname === l.href ? "bg-white/[0.06] text-mist-50" : "text-mist-400 hover:text-mist-50",
+                  "whitespace-nowrap rounded-xl px-3 py-2 text-sm font-medium transition",
+                  isActive(pathname, l.match) ? "bg-white/[0.06] text-mist-50" : "text-mist-400 hover:text-mist-50",
                 )}
               >
                 {l.label}
@@ -129,6 +136,7 @@ export function Navbar() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2 px-4 pb-3">
           <StatsPill />
           <NetworkBadge className="lg:hidden" />
+          <RoleSwitcher />
           <button
             type="button"
             onClick={openGuide}

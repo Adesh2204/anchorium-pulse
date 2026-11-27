@@ -1,5 +1,5 @@
 /** Receipt helpers shared by server routes and client components (no server-only imports). */
-export type ReceiptMode = "instant" | "escrow" | "release" | "split" | "split-created" | "refund" | "cancel";
+export type ReceiptMode = "instant" | "escrow" | "release" | "split" | "split-created" | "refund" | "cancel" | "checkout";
 
 export const MODE_HEADLINE: Record<ReceiptMode, string> = {
   instant: "settled on-chain",
@@ -9,6 +9,7 @@ export const MODE_HEADLINE: Record<ReceiptMode, string> = {
   "split-created": "split bill created",
   refund: "refunded to payer",
   cancel: "returned to payer",
+  checkout: "paid via Guest Checkout",
 };
 
 export const MODE_LABEL: Record<ReceiptMode, string> = {
@@ -19,7 +20,11 @@ export const MODE_LABEL: Record<ReceiptMode, string> = {
   "split-created": "Split Bill",
   refund: "Escrow Refund",
   cancel: "Escrow Cancelled",
+  checkout: "Guest Checkout",
 };
+
+/** Modes a share link can name explicitly (others are re-derived from the transaction). */
+export const SHAREABLE_MODES: readonly ReceiptMode[] = ["instant", "escrow", "release", "split", "checkout"];
 
 export const SHARE_HASHTAG = "BinanceWalletHackathon";
 

@@ -34,7 +34,7 @@ export function DevModeDrawer({ open, onClose }: { open: boolean; onClose: () =>
         </Step>
         <Step n={2} title="Enable it if it's off">
           <p>
-            In the Binance App: <span className="text-mist-100">Agentic Wallet management page → Settings → Developer Mode → Enable</span>.
+            In the app that holds your Agentic Wallet: <span className="text-mist-100">Agentic Wallet management page → Settings → Developer Mode → Enable</span>.
             Then run step 1 again.
           </p>
         </Step>

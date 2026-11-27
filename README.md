@@ -17,10 +17,12 @@ BSC mainnet (chain ID 56).
             ┌──────────────────────────────┐          ┌──────────────────────────────────┐
   People ──▶│ web/   Next.js app           │          │ skill/anchorium-pulse/           │◀── AI agents
             │  Instant Pay · Escrow · Split│          │  SKILL.md  (5-step confirm flow) │
-            │  /profile · /pay · /split    │◀─────────│  encode.mjs → baw preview cmds   │
-            │  /api/quote   /api/stats     │  quotes  └────────────────┬─────────────────┘
-            │  /api/receipt /api/config    │                           │ baw contract-call
-            └──────────────┬───────────────┘                           │ preview → "yes" → execute
+            │  Guest Checkout: /checkout   │◀─────────│  encode.mjs → baw preview cmds   │
+            │   /sponsor · /order/[id]     │  quotes  └────────────────┬─────────────────┘
+            │  /profile · /pay · /split    │                           │ baw contract-call
+            │  /api/quote   /api/orders    │                           │ preview → "yes" → execute
+            │  /api/stats   /api/receipt   │                           │
+            └──────────────┬───────────────┘                           │
                            │ the user's own browser wallet signs       │
                            ▼                                           ▼
             ┌──────────────────────────────────────────────────────────────────────────┐
@@ -32,7 +34,7 @@ BSC mainnet (chain ID 56).
 | Part | Path | Stack | Role |
 | --- | --- | --- | --- |
 | Contract | [`contracts/`](contracts/) | Solidity 0.8.24, Foundry, OpenZeppelin v5 | The only place funds move. No proxy, no fees, no owner access to funds. 89 tests. |
-| Web app + API | [`web/`](web/) | Next.js 16, React 19, wagmi 3, viem, Tailwind 4 | Mobile-first UI plus quote, stats, receipt and config routes. It never signs or holds funds. |
+| Web app + API | [`web/`](web/) | Next.js 16, React 19, wagmi 3, viem, Tailwind 4 | Mobile-first UI, Sponsored Guest Checkout, plus quote, order, stats, receipt and config routes. It never signs or holds funds. |
 | Agent skill | [`skill/anchorium-pulse/`](skill/anchorium-pulse/) | Node.js, viem | Agent instructions, plus an encoder that prints copy-ready `baw contract-call` previews. It never needs a key. |
 
 How a payment flows:
@@ -56,8 +58,9 @@ anvil
 ./contracts/script/local-dev.sh && cd web && npm install && npm run dev
 ```
 
-Open <http://localhost:3000>, tap **Connect Wallet** and pick **Anvil #0 · alice.ai**. Anvil signs with its unlocked
-dev accounts, so no key or seed phrase is involved anywhere.
+Open <http://localhost:3000>. In local mode the **Switch Local Anvil Role** pill in the top bar plays each part of the
+demo in one tap: **Guest Rohan** (no wallet), **Sponsor priya.ai** and **Merchant chai.ai**. Anvil signs with its
+unlocked dev accounts, so no key or seed phrase is involved anywhere.
 
 `local-dev.sh` refuses to run against any chain except 31337. It deploys:
 - a mock Agent ID
@@ -65,20 +68,42 @@ dev accounts, so no key or seed phrase is involved anywhere.
 - a price feed, seeded from a live price when one is reachable
 - the hub
 
-It then writes `contracts/deployments/31337.json` and `web/.env.local`. Anvil keeps its state in memory, so re-run the
-script every time you restart Anvil.
+It then writes `contracts/deployments/31337.json`, which the web app reads directly in local mode. It no longer touches
+`web/.env.local`. Anvil keeps its state in memory, so re-run the script every time you restart Anvil.
 
-| Account | Handle | Starts with |
-| --- | --- | --- |
-| #0 | `alice.ai` | 1 mock Agent ID, 10,000 mock USDT, 10,000 test coins |
-| #1 | `chai.ai` | same |
-| #2 | `ravi.ai` | same |
+| Account | Handle | Demo role | Starts with |
+| --- | --- | --- | --- |
+| #0 | `chai.ai` | Demo Merchant, profile pre-activated | 1 mock Agent ID, 10,000 mock USDT, 10,000 test coins |
+| #1 | `priya.ai` | Peer Sponsor (holder, profile inactive) | same |
+| #2 | `ravi.ai` | Holder who never opts in | same |
 
-Profiles start inactive. To pay between alice and chai, activate both on **/profile**. The test helper there switches
-accounts in one tap. Leave ravi inactive to see the opt-in rule: `/pay/ravi.ai` answers *"This Agent ID has not
-activated an Anchorium Pulse profile."*
+ravi.ai shows the opt-in rule: `/pay/ravi.ai` answers *"This Agent ID has not activated an Anchorium Pulse profile."*
+
+> Older versions of `local-dev.sh` appended an `anchorium-pulse local-dev` block to `web/.env.local`. Local mode ignores
+> it now. Delete that block before you set `NEXT_PUBLIC_CHAIN_MODE=mainnet`.
 
 ### Verify the stack
+
+With `anvil`, `local-dev.sh` and `npm run dev` running, one command checks every part of the architecture for ₹0:
+
+```bash
+node scripts/test-full-architecture.mjs
+```
+
+It runs:
+- `forge test` (89 tests) and the skill dry run (8 checks)
+- a check that the web app's quote and `encode.mjs` build byte-identical calldata and `baw` commands
+- privacy and bad-input probes
+- a full ₹850 guest order (OPEN → ESCROW_LOCKED → PAYMENT_REPORTED → COMPLETED), plus the cancel and refund paths
+- all four receipt types, `tsc` and `npm run build`
+- a headless Chrome sweep of seven pages at 390 px and 1280 px for console errors and overflow
+
+It ends with a pass/fail table per node. The flags are:
+- `--skip-forge`, `--skip-build` and `--skip-browser` skip those stages.
+- `--no-time-travel` skips the refund path, which moves Anvil's clock forward about two hours.
+- `--base <url>` points it at another server, for example `next start`.
+
+To run the pieces on their own:
 
 ```bash
 cd contracts && forge test                                   # 89 contract tests
@@ -86,14 +111,54 @@ cd skill/anchorium-pulse && npm install && npm run dry-run   # 8 on-chain checks
 cd web && npm run build                                      # type-check + production build
 ```
 
-The dry run covers the core flows on Anvil:
-1. Two profiles activate.
-2. A ₹50 instant payment goes through.
-3. A 5 USDT escrow is created and released, adding +1 to the payee's trust score.
-4. A ₹200 split is paid by two people and closes itself.
-5. `uniqueUsers` comes out to 3.
+The dry run covers the agent flows on Anvil:
+1. chai.ai's profile is active, and the `encode.mjs` CLI emits the same calldata as the encoder library.
+2. priya.ai pays chai.ai ₹50 in Native (Instant Pay).
+3. A 5 USDT escrow from chai.ai to priya.ai is created and released, adding +1 to priya's trust score. The release
+   goes this direction so that priya's first release to chai.ai stays fresh for the Guest Checkout demo.
+4. A ₹200 split for chai.ai is paid by two people and closes itself.
+5. `stats().uniqueUsers` grows by the expected amount.
 
 Add `--revert` to roll the chain back afterwards.
+
+## Sponsored Guest Checkout
+
+A buyer with no crypto wallet can still buy from a verified Agent ID. A verified peer sponsor pays the merchant on-chain
+through AgentPayHub escrow. The buyer then settles with the sponsor privately, off-chain. Only the existing
+`createEscrow`, `releaseEscrow`, `refundExpiredEscrow` and `cancelEscrowByPayee` functions are used, and the contract
+is unchanged.
+
+1. **Rohan orders, with no wallet.** On `/checkout` he picks the ₹850 AI Prompt Engineering Pack.
+   - `POST /api/orders` creates order `AP-4821`, priced live at 10 USDT for chai.ai.
+   - Rohan gets a private order link.
+2. **priya.ai locks the escrow.** On `/sponsor`, open only to Agent ID holders, she taps **Accept & Lock Escrow**.
+   - This approves the exact USDT amount, then calls
+     `createEscrow(chai.ai, USDT, 10 USDT, 2 h, "INR", 85000, "ORDER:AP-4821")`.
+   - She then signs a free message that binds the escrow and her private payout note to the order.
+   - The server reads `getEscrow` on-chain and checks the status, payer, payee, token, amount and memo. Only then does
+     it mark the order `ESCROW_LOCKED`.
+3. **Rohan pays off-chain.** His page shows **On-Chain Escrow Verified** with the escrow number, sponsor and tx hash.
+   - He pays priya ₹850 off-chain, quoting the order reference.
+   - He taps **I've Sent ₹850 — Notify Sponsor**.
+4. **priya.ai releases.** She sees **Payment Reported (Ref: …)**, confirms the money arrived and releases the escrow.
+   - The server checks that the escrow shows Released on-chain, then completes the order.
+   - Rohan's item unlocks.
+   - chai.ai receives 10 USDT and +1 soulbound trust score.
+   - priya earns a Verified Sponsored Fulfillment, counted live from `ORDER:` escrow events.
+
+If the buyer never pays, the sponsor refunds after the 2-hour deadline. The merchant can cancel at any time. Either way,
+the order follows only after an on-chain check.
+
+- **Zero fiat custody.** Anchorium Pulse never collects, holds, converts or processes ₹, $ or €. The checkout and order
+  pages say so, and they use copyable references and links, never QR codes.
+- **The chain is the source of truth.** Every lock, release, refund and cancel is read back from `getEscrow` with viem.
+  Status updates sent by a client are never trusted.
+- **Private by default.**
+  - Buyer names, payout notes and payment references are visible only to that order's buyer and sponsor. The buyer
+    proves it with a key in their private link, and the sponsor with a signed desk session.
+  - A sponsor's handle is public only if their profile is active.
+- **Simple storage.** Orders live in `web/.data/orders.json`, which is gitignored, with an in-memory fallback. There is
+  no external database.
 
 ## For AI agents
 
@@ -138,8 +203,12 @@ Only do this when you're ready to spend real gas. Until then, everything above c
    NEXT_PUBLIC_HUB_ADDRESS=0x...        # "AgentPayHub" in contracts/deployments/56.json
    NEXT_PUBLIC_DEPLOY_BLOCK=12345678    # "deployBlock" in the same file
    NEXT_PUBLIC_SITE_URL=https://your-domain.example
+   NEXT_PUBLIC_DEMO_MERCHANT=yourhandle.ai   # the Guest Checkout merchant; must have an active profile
    # Optional: NEXT_PUBLIC_RPC_URL (defaults to a public BSC RPC)
    ```
+   Guest Checkout orders are written to `web/.data/orders.json` (set `ORDERS_FILE` to move it). Run the app on one
+   server with a writable disk, for example `next start` on a VM or container. On a read-only or serverless host the
+   store falls back to memory, so orders live only as long as that process.
    Agent ID (`0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F`) and USDT (`0x55d398326f99059fF775485246999027B3197955`)
    default to the official mainnet contracts.
 3. **Restart or redeploy the web app.** The mode is read at runtime, so no code changes. Check that:
@@ -160,6 +229,8 @@ Only do this when you're ready to spend real gas. Until then, everything above c
   Everyone else gets the same neutral message, and there is no directory or search.
 - **No keys.** The web app uses your own browser wallet, and the skill only prints `baw` commands. Neither ever asks
   for a seed phrase or a private key.
+- **Zero fiat custody.** Guest Checkout never touches ₹, $ or €: buyer and sponsor settle off-chain, and only the
+  sponsor's crypto moves, through the hub's escrow.
 - **No fees, no yield.**
   - The hub takes nothing and promises nothing.
   - The owner cannot move user funds, and there is no proxy.
@@ -173,6 +244,14 @@ Only do this when you're ready to spend real gas. Until then, everything above c
 | `GET /api/stats` | `{ uniqueUsers, totalActions, totalUsdVolume }`, read live from the hub's `stats()`. |
 | `GET /api/receipt?tx=0x…` | A 1200×630 PNG receipt, checked against the hub's events. Without `tx` it renders a preview labelled unverified. |
 | `GET /api/config` | Public chain config: chain ID, hub, Agent ID and USDT addresses. |
+| `GET /api/checkout` | Demo Shop catalog with live on-chain amounts and the opted-in merchant. |
+| `POST /api/orders` | Creates a guest order (`itemId`, `fiat`, `token`, optional `buyerName`). Returns the order and a one-time buyer key. |
+| `GET /api/orders` | Sponsor Desk: open orders, plus your sponsorships (`sponsor=0x…`) and orders paying you (`merchant=0x…`). |
+| `GET /api/orders/[id]` | One order, synced with `getEscrow`. Private fields need the `x-buyer-key` or a signed sponsor session. |
+| `POST /api/orders/[id]/bind-escrow` | Binds an on-chain escrow to an order after checking it against `getEscrow` and the transaction's events. |
+| `POST /api/orders/[id]/mark-paid` | The buyer reports the off-chain payment. Needs the buyer key, and works only from `ESCROW_LOCKED`. |
+| `POST /api/orders/[id]/confirm-release` | Completes the order once the escrow shows Released on-chain. |
+| `POST /api/orders/[id]/sync` | Re-reads the escrow, for example after a refund or cancel. |
 
 `/api/quote` parameters:
 - **Required:** `fiat` (INR, USD or EUR), `amount`, `token` (NATIVE or USDT) and `action` (pay, escrow, split or share).
@@ -188,6 +267,7 @@ The response includes `tokenAmountWei`, `fiatCurrencyHex`, `fiatAmountMinor`, `u
 contracts/              Foundry project: src/AgentPayHub.sol, test/, script/ (Deploy, LocalDev, local-dev.sh), docs/
 web/                    Next.js app: src/app (pages + API routes), src/components, src/lib
 skill/anchorium-pulse/  SKILL.md, scripts/ (encode.mjs, test-dry-run.mjs, lib.mjs), abi/
+scripts/                test-full-architecture.mjs: end-to-end check of every node on local Anvil
 ```
 
 `npm run dev` and `npm run build` sync `contracts/abi/AgentPayHub.json` into the web app and the skill. Contract

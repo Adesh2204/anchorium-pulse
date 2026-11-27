@@ -19,7 +19,7 @@ function toAddress(value: unknown): Address | null {
   return typeof value === "string" && isAddress(value) ? getAddress(value) : null;
 }
 
-/** "0xabc…:alice,0xdef…:chai" → TestAccount[] */
+/** "0xabc…:chai,0xdef…:priya" → TestAccount[] */
 function parseTestAccounts(raw: string | undefined): TestAccount[] {
   if (!raw) return [];
   const accounts: TestAccount[] = [];
@@ -38,7 +38,18 @@ type LocalDeployments = {
   deployBlock?: number | string;
   rpcUrl?: string;
   testAccounts?: { index?: number; address?: string; handle?: string }[];
+  demoMerchant?: string;
+  demoSponsor?: string;
 };
+
+/** "chai.ai", "@chai" or an address → "chai" / checksummed address; anything else → null. */
+function normaliseMerchant(value: string | undefined): string | null {
+  const v = value?.trim().replace(/^@/, "") ?? "";
+  if (!v) return null;
+  if (isAddress(v)) return getAddress(v);
+  const handle = v.replace(/\.ai$/i, "");
+  return /^[a-z0-9-]{1,63}$/i.test(handle) ? handle.toLowerCase() : null;
+}
 
 function readLocalDeployments(): LocalDeployments | null {
   const file =
@@ -54,12 +65,15 @@ function readLocalDeployments(): LocalDeployments | null {
 /**
  * Resolves the app configuration for this request.
  * - `NEXT_PUBLIC_CHAIN_MODE=mainnet` → BSC mainnet (56) with the official Agent ID + USDT and NEXT_PUBLIC_HUB_ADDRESS.
- * - otherwise local Anvil (31337): NEXT_PUBLIC_* values written by local-dev.sh, falling back to
- *   ../contracts/deployments/31337.json.
+ * - otherwise local Anvil (31337): ../contracts/deployments/31337.json (written by local-dev.sh) is the source of
+ *   truth, so a fresh `local-dev.sh` run always wins over stale env values; NEXT_PUBLIC_* only fill in when the
+ *   file is missing.
+ * NEXT_PUBLIC_DEMO_MERCHANT (handle or address) picks the Guest Checkout merchant in either mode.
  */
 export function getAppConfig(): AppConfig {
   const mode = env("NEXT_PUBLIC_CHAIN_MODE") === "mainnet" ? "mainnet" : "local";
   const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
+  const merchantOverride = normaliseMerchant(env("NEXT_PUBLIC_DEMO_MERCHANT"));
 
   if (mode === "mainnet") {
     const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
@@ -76,11 +90,15 @@ export function getAppConfig(): AppConfig {
       siteUrl,
       explorerTxBase: "https://bscscan.com/tx/",
       configSource: hub ? "env" : "missing",
+      demoMerchant: merchantOverride,
+      demoSponsor: null,
     };
   }
 
+  const file = readLocalDeployments();
+  const fileHub = toAddress(file?.AgentPayHub);
   const envHub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
-  if (envHub) {
+  if (!fileHub && envHub) {
     return {
       mode,
       chainId: 31337,
@@ -94,21 +112,22 @@ export function getAppConfig(): AppConfig {
       siteUrl,
       explorerTxBase: null,
       configSource: "env",
+      demoMerchant: merchantOverride,
+      demoSponsor: null,
     };
   }
 
-  const file = readLocalDeployments();
   const testAccounts: TestAccount[] = [];
   (file?.testAccounts ?? []).forEach((t, i) => {
     const address = toAddress(t.address);
     if (address) testAccounts.push({ index: t.index ?? i, address, handle: t.handle ?? "" });
   });
-  const hub = toAddress(file?.AgentPayHub);
+  const hub = fileHub;
   return {
     mode,
     chainId: 31337,
     chainName: "Anvil Local",
-    rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? file?.rpcUrl ?? DEFAULT_LOCAL_RPC,
+    rpcUrl: file?.rpcUrl ?? env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
     hub,
     agentId: toAddress(file?.agentId),
     usdt: toAddress(file?.usdt),
@@ -117,5 +136,7 @@ export function getAppConfig(): AppConfig {
     siteUrl,
     explorerTxBase: null,
     configSource: hub ? "deployments-file" : "missing",
+    demoMerchant: merchantOverride ?? normaliseMerchant(file?.demoMerchant),
+    demoSponsor: normaliseMerchant(file?.demoSponsor),
   };
 }

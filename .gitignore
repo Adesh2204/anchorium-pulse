@@ -6,6 +6,9 @@ node_modules/
 next-env.d.ts
 *.tsbuildinfo
 
+# Guest Checkout order store (local JSON, may hold buyer names and payout notes)
+.data/
+
 # Secrets and local config stay on this machine
 .env
 .env.*

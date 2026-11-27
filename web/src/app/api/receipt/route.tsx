@@ -3,7 +3,7 @@ import path from "node:path";
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { getAppConfig } from "@/lib/config.server";
-import { formatDateTime, shortHash } from "@/lib/format";
+import { formatDateTimeUtc, shortHash } from "@/lib/format";
 import {
   loadReceipt,
   MODE_HEADLINE,
@@ -153,7 +153,7 @@ function ReceiptCard({ r }: { r: ReceiptData }) {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", fontSize: 20, color: C.faint }}>
           <span>{r.chainLabel}</span>
           {r.txHash ? <span>{`tx ${shortHash(r.txHash)}`}</span> : null}
-          {r.timestamp ? <span>{`${formatDateTime(r.timestamp)} UTC`}</span> : null}
+          {r.timestamp ? <span>{`${formatDateTimeUtc(r.timestamp)} UTC`}</span> : null}
         </div>
       </div>
     </div>
@@ -161,7 +161,7 @@ function ReceiptCard({ r }: { r: ReceiptData }) {
 }
 
 /**
- * GET /api/receipt?tx=&fiat=&amount=&to=&from=&mode=instant|escrow|split&memo=
+ * GET /api/receipt?tx=&fiat=&amount=&to=&from=&mode=instant|escrow|release|split|checkout&memo=
  * PNG receipt (1200×630). With a mined hub tx it renders the verified on-chain values; otherwise a clearly
  * marked unverified preview built from the query parameters.
  */

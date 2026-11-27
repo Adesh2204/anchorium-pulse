@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { zeroAddress } from "viem";
 import { SplitView } from "@/components/split-view";
-import { Card } from "@/components/ui";
+import { agentPayHubAbi } from "@/lib/abi";
+import { getPublicClient } from "@/lib/chain.server";
+import { getAppConfig } from "@/lib/config.server";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -9,15 +13,20 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Split bill #${id}`, description: "Pay your share of this split bill on Anchorium Pulse." };
 }
 
+/** true / false from getSplit on-chain; null when the chain can't be read (the client view then reports it). */
+async function splitExists(id: bigint): Promise<boolean | null> {
+  const cfg = getAppConfig();
+  if (!cfg.hub) return null;
+  try {
+    const s = await getPublicClient(cfg).readContract({ address: cfg.hub, abi: agentPayHubAbi, functionName: "getSplit", args: [id] });
+    return s.creator !== zeroAddress;
+  } catch {
+    return null;
+  }
+}
+
 export default async function SplitPage({ params }: Props) {
   const { id } = await params;
-  if (!/^\d{1,30}$/.test(id)) {
-    return (
-      <Card className="mx-auto max-w-xl text-center">
-        <h1 className="text-xl font-bold text-mist-50">Invalid split link</h1>
-        <p className="mt-1 text-sm text-mist-400">Split links look like /split/0.</p>
-      </Card>
-    );
-  }
+  if (!/^\d{1,30}$/.test(id) || (await splitExists(BigInt(id))) === false) notFound();
   return <SplitView id={BigInt(id)} />;
 }

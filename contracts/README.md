@@ -100,9 +100,10 @@ anvil                                   # terminal 1
 
 `local-dev.sh` refuses to run against anything except chainId 31337. It deploys `MockAgentID`, a mock 18-decimal
 USDT, `MockAggregator` (seeded with a live price when online, $600 otherwise) and `AgentPayHub`, using Anvil's
-**public** account #0 test key. It then mints Agent IDs `alice`, `chai` and `ravi` plus 10,000 mock USDT to Anvil
-accounts #0, #1 and #2, writes `deployments/31337.json`, and syncs `../web/.env.local` when the web app exists.
-Fresh Anvil runs always produce the same addresses.
+**public** account #0 test key. It then mints Agent IDs `chai`, `priya` and `ravi` plus 10,000 mock USDT to Anvil
+accounts #0, #1 and #2, and activates chai.ai's profile as the Guest Checkout Demo Merchant. priya.ai is the peer
+sponsor and ravi.ai never opts in. It writes `deployments/31337.json`, which the web app reads directly, and leaves
+`../web/.env.local` alone. Fresh Anvil runs always produce the same addresses.
 
 ## Deploy
 

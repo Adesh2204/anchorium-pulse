@@ -4,6 +4,7 @@ import { HandCoins, Lock, ShieldCheck, Split as SplitIcon, Zap } from "lucide-re
 import { useEffect, useState } from "react";
 import { EscrowForm } from "./escrow-form";
 import { FiatAssetBar } from "./form-parts";
+import { HowItWorks } from "./how-it-works";
 import { InstantPayForm } from "./instant-pay-form";
 import { MyEscrows } from "./my-escrows";
 import { SplitForm } from "./split-form";
@@ -85,6 +86,8 @@ export function HomeView() {
           </div>
         ))}
       </section>
+
+      <HowItWorks />
     </div>
   );
 }
