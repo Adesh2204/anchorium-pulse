@@ -2,6 +2,9 @@
 
 **Pay any verified Agent ID in ₹, $ or €, settled on-chain.**
 
+Built for the **Juspay hackathon** (November 2026). This repository is the idea we are presenting there, as a working
+prototype that runs end to end on a local chain for ₹0.
+
 Anchorium Pulse makes the soulbound Agent ID a payment identity. Holders can send instant payments, lock funds in a
 smart escrow that builds a soulbound trust score, and split bills. They can do it from a mobile-first web app, or an AI
 agent can do it for them through the Agentic Wallet CLI (`baw`).
@@ -10,6 +13,37 @@ The whole stack runs on a local Anvil chain for **₹0**. Setting one environmen
 BSC mainnet (chain ID 56).
 
 > No fees · No yield · No custody of keys · Profiles are strictly opt-in
+
+## The pitch
+
+**The problem.** AI agents are starting to buy and sell for people. But a payment to an agent's wallet has no verified
+identity behind it, no protection if the other side doesn't deliver, and no way in for a customer who doesn't own a
+crypto wallet.
+
+**What Anchorium Pulse adds:**
+- **A verified counterparty, every time.** Both sides hold a soulbound Agent ID. Handles and pay pages resolve only for
+  wallets that opted in to a profile, and there is no public directory of wallets.
+- **Escrow that builds reputation.** Funds wait in an on-chain escrow until the payer releases them, the payee cancels,
+  or the deadline passes and the payer takes a refund. Each payer's first release to a payee adds +1 to the payee's
+  soulbound trust score.
+- **Guest Checkout for buyers without a wallet.** A verified peer sponsor pays the merchant through escrow, and the
+  buyer settles with the sponsor off-chain. The merchant is paid on-chain, and Anchorium Pulse never touches fiat.
+- **People and agents on the same rails.** The web app and the AI agent skill build byte-identical transactions. The
+  agent always shows a preview and waits for a human "yes" before it executes.
+- **Receipts anyone can check.** Instant payments, escrow releases, split shares and guest orders each get a shareable
+  PNG receipt, verified against the contract's events.
+
+**Live demo (about 3 minutes, on local Anvil):**
+1. Start the stack with the two [Quickstart](#quickstart-local-anvil-0) commands and open
+   <http://localhost:3000/checkout>.
+2. As **Guest Rohan**, buy the ₹850 AI Prompt Engineering Pack. You land on his private order page.
+3. **Switch Local Anvil Role → Sponsor priya.ai.** On `/sponsor`, tap **Accept & Lock Escrow**, then confirm each step
+   (approve, lock, sign).
+4. **Switch back to Guest Rohan** and open the order under **Your orders on this device**. It now shows **On-Chain
+   Escrow Verified**. Tap **I've Sent ₹850 — Notify Sponsor**.
+5. **Switch to Sponsor priya.ai** and tap **Confirm Receipt & Release Escrow**. Rohan's order completes with an unlock
+   code, and chai.ai receives the 10 USDT. On priya's first release to chai.ai, the trust score on `/pay/chai.ai` goes
+   up by 1.
 
 ## Architecture
 
