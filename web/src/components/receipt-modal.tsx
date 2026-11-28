@@ -54,7 +54,7 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
           <span className="grid size-14 place-items-center rounded-full bg-pulse-400/15 ring-1 ring-pulse-400/40">
             <CircleCheck className="size-8 text-pulse-300" aria-hidden />
           </span>
-          <p className="tabular mt-3 text-4xl font-extrabold tracking-tight text-mist-50">{amount}</p>
+          <p className="tabular mt-3 text-4xl font-semibold tracking-tight text-mist-50">{amount}</p>
           <p className="mt-1 text-sm font-medium text-mist-200">
             {headline} <span className="text-pulse-400">•</span> Verified Agent ID
           </p>
@@ -63,9 +63,9 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
         <img
           src={imageUrl}
           alt={`Receipt: ${amount} ${headline}`}
-          className="aspect-[1200/630] w-full rounded-2xl border border-white/10 bg-ink-950 object-cover"
+          className="aspect-[1200/630] w-full rounded-xl border border-white/10 bg-ink-950 object-cover"
         />
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.07] bg-ink-950/60 px-3 py-2 text-xs text-mist-300">
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-ink-950 px-3 py-2 text-xs text-mist-300">
           <span className="truncate font-mono">tx {shortHash(receipt.hash)}</span>
           <span className="flex items-center gap-1">
             {cfg.explorerTxBase ? (
@@ -86,7 +86,7 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
           href={xIntentUrl(postText, shareUrl)}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-mist-50 px-4 py-2 text-center text-sm font-bold leading-tight text-ink-950 transition hover:bg-white"
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-mist-50 px-4 py-2 text-center text-sm font-medium leading-tight text-ink-950 transition-colors hover:bg-white"
         >
           <svg viewBox="0 0 24 24" className="size-4 shrink-0" aria-hidden>
             <path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -98,7 +98,7 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
           <a
             href={imageUrl}
             download="anchorium-pulse-receipt.png"
-            className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+            className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
           >
             <Download className="size-4" aria-hidden /> Download PNG
           </a>

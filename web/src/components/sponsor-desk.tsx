@@ -68,7 +68,7 @@ function DeskGate({ children }: { children: ReactNode }) {
   const { openConnect } = useUi();
   const hint =
     cfg.mode === "local" && cfg.demoSponsor ? (
-      <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-xs leading-relaxed text-ember-100">
+      <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-xs leading-relaxed text-ember-100">
         Local demo: use <b>Switch Local Anvil Role</b> → Sponsor {cfg.demoSponsor}.ai in the top bar. Anvil signs for its test accounts, so no key is
         involved.
       </p>
@@ -104,7 +104,7 @@ function DeskGate({ children }: { children: ReactNode }) {
       </GateCard>
     );
   }
-  if (self.isPending) return <Skeleton className="h-40 w-full rounded-3xl" />;
+  if (self.isPending) return <Skeleton className="h-40 w-full rounded-2xl" />;
   if (self.isError || !self.data) {
     return (
       <GateCard title="Couldn't read your Agent ID">
@@ -169,7 +169,7 @@ function AcceptSheet({
       description="You lock crypto for the merchant; the buyer pays you privately off-chain."
     >
       <div className="space-y-5">
-        <dl className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-ink-950/50 text-sm">
+        <dl className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink-950 text-sm">
           {[
             ["Item", order.item.name],
             ["Buyer pays you (off-chain)", order.fiatAmountFormatted],
@@ -209,7 +209,7 @@ function AcceptSheet({
         <ol className="space-y-1.5 text-xs text-mist-400">
           {steps.map((s, i) => (
             <li key={s} className="flex items-center gap-2">
-              <span className="tabular grid size-5 place-items-center rounded-full bg-white/[0.06] text-[10px] font-bold text-mist-200">{i + 1}</span>
+              <span className="tabular grid size-5 place-items-center rounded-full bg-white/[0.06] text-[10px] font-semibold text-mist-200">{i + 1}</span>
               {s}
             </li>
           ))}
@@ -430,7 +430,7 @@ function DeskBody() {
     <div className="space-y-5">
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-bronze-400 to-pulse-400 text-xl font-extrabold text-ink-950">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-pulse-400/[0.14] text-xl font-semibold text-pulse-200">
             {handle.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
@@ -438,12 +438,12 @@ function DeskBody() {
             <VerifiedAgentId />
           </div>
           <div className="ml-auto text-right">
-            <p className="tabular text-2xl font-bold text-mist-50">{data?.sponsor?.fulfillments ?? "–"}</p>
+            <p className="tabular text-2xl font-semibold text-mist-50">{data?.sponsor?.fulfillments ?? "–"}</p>
             <p className="text-xs text-mist-400">Verified Sponsored Fulfillments</p>
           </div>
         </div>
         {!authorized ? (
-          <div className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-ink-950 p-4 sm:flex-row sm:items-center">
             <KeyRound className="hidden size-5 shrink-0 text-pulse-300 sm:block" aria-hidden />
             <p className="flex-1 text-xs leading-relaxed text-mist-400">
               Buyer names, payment references and your payout notes stay private. Sign once (free, no gas) to see them in this browser.
@@ -456,8 +456,8 @@ function DeskBody() {
       </Card>
 
       {reported.map((o) => (
-        <div key={o.id} role="alert" className="rounded-3xl border border-ember-300/40 bg-ember-300/10 p-4 sm:p-5">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ember-100">
+        <div key={o.id} role="alert" className="rounded-2xl border border-ember-300/30 bg-ember-300/[0.08] p-4 sm:p-5">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-ember-100">
             <TriangleExclamationPoint className="size-5" aria-hidden /> Payment Reported
             {o.buyerRef ? <span className="font-mono">(Ref: {o.buyerRef})</span> : authorized ? <span>(no reference given)</span> : <span>(unlock to see the reference)</span>}
           </p>
@@ -480,7 +480,7 @@ function DeskBody() {
               const expired = !!o.escrow && now > o.escrow.deadline;
               const locked = isLocked(o.status);
               return (
-                <li key={o.id} className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+                <li key={o.id} className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-mono text-sm font-semibold text-mist-50">{o.id}</span>
                     <Pill tone={STATUS_META[o.status].tone}>{STATUS_META[o.status].label}</Pill>
@@ -532,7 +532,7 @@ function DeskBody() {
           <p className="text-xs text-mist-400">These escrows are tagged for an order but the order doesn&apos;t know yet. Sign to bind them.</p>
           <ul className="space-y-2">
             {unbound.map(({ escrow, order }) => (
-              <li key={escrow.id.toString()} className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/[0.07] bg-ink-950/50 p-3">
+              <li key={escrow.id.toString()} className="flex flex-wrap items-center gap-3 rounded-xl border border-white/[0.08] bg-ink-950 p-3">
                 <span className="font-mono text-sm text-mist-50">{order.id}</span>
                 <span className="text-xs text-mist-400">Escrow #{escrow.id.toString()}</span>
                 <Button size="sm" className="ml-auto" disabled={!!busyOrder} onClick={() => setTarget({ order, escrowId: escrow.id })}>
@@ -554,7 +554,7 @@ function DeskBody() {
         {desk.isError ? <p className="text-sm text-rose-300">{desk.error instanceof Error ? desk.error.message : "Couldn't load orders."}</p> : null}
         {!data && desk.isPending ? <Skeleton className="h-24 w-full" /> : null}
         {data && !open.length ? (
-          <p className="rounded-2xl border border-dashed border-white/10 p-5 text-center text-sm text-mist-400">
+          <p className="rounded-xl border border-dashed border-white/[0.12] p-5 text-center text-sm text-mist-400">
             No open orders right now. New guest orders from the{" "}
             <Link href="/checkout" className="underline underline-offset-2">
               Demo Shop
@@ -564,7 +564,7 @@ function DeskBody() {
         ) : null}
         <ul className="space-y-2">
           {open.map((o) => (
-            <li key={o.id} className="flex flex-col gap-3 rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4 sm:flex-row sm:items-center">
+            <li key={o.id} className="flex flex-col gap-3 rounded-xl border border-white/[0.08] bg-ink-950 p-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm font-semibold text-mist-50">{o.id}</span>
@@ -601,7 +601,7 @@ function DeskBody() {
           {!merchantOrders.length ? <p className="text-sm text-mist-500">No sponsored orders for you yet.</p> : null}
           <ul className="space-y-2">
             {merchantOrders.map((o) => (
-              <li key={o.id} className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+              <li key={o.id} className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm font-semibold text-mist-50">{o.id}</span>
                   <Pill tone={STATUS_META[o.status].tone}>{STATUS_META[o.status].label}</Pill>
@@ -649,11 +649,11 @@ export function SponsorDesk() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <section className="pt-2">
-        <Pill tone="sky">
-          <HeartHandshake className="size-3.5" aria-hidden /> Sponsor Desk
-        </Pill>
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-mist-50">Sponsor a guest checkout</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist-300">
+        <p className="flex items-center gap-2 text-[13px] text-mist-400">
+          <HeartHandshake className="size-4" aria-hidden /> Sponsor Desk
+        </p>
+        <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-mist-50">Sponsor a guest checkout</h1>
+        <p className="mt-3 max-w-2xl text-pretty text-[15px] leading-relaxed text-mist-300">
           Lock crypto in AgentPayHub escrow for the merchant, let the buyer pay you privately off-chain, then release. Every escrow is verified
           on-chain before the buyer is told to pay. Zero protocol fees.
         </p>

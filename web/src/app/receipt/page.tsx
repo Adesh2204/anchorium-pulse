@@ -56,12 +56,12 @@ export default async function ReceiptPage({ searchParams }: Props) {
     <div className="mx-auto max-w-2xl space-y-5">
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-lg font-bold text-mist-50">
+          <h1 className="text-lg font-semibold text-mist-50">
             {amount} {headline}
           </h1>
           {receipt.verified ? <Pill tone="pulse">✓ Verified on-chain</Pill> : <Pill tone="amber">Unverified preview</Pill>}
         </div>
-        <img src={imageUrl} alt={`${amount} ${headline}`} className="aspect-[1200/630] w-full rounded-2xl border border-white/10 bg-ink-950" />
+        <img src={imageUrl} alt={`${amount} ${headline}`} className="aspect-[1200/630] w-full rounded-xl border border-white/10 bg-ink-950" />
         <dl className="grid gap-2 text-sm sm:grid-cols-2">
           {receipt.fromLabel ? (
             <div>

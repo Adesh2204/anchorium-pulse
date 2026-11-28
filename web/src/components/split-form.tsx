@@ -124,7 +124,7 @@ export function SplitForm() {
       </Field>
       {collect === "me" ? (
         me.isConnected && self.data && !myProfileActive ? (
-          <p className="rounded-2xl border border-ember-300/30 bg-ember-300/10 p-3 text-sm text-ember-100">
+          <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-sm text-ember-100">
             To collect split shares, activate your profile first on the{" "}
             <Link href="/profile" className="font-semibold underline underline-offset-2">
               Profile
@@ -147,7 +147,7 @@ export function SplitForm() {
           <Button variant="secondary" className="w-11 px-0!" onClick={() => setPeople((n) => Math.max(2, n - 1))} aria-label="Fewer people" disabled={people <= 2}>
             <Minus className="size-4" aria-hidden />
           </Button>
-          <span className="tabular w-12 text-center text-2xl font-bold text-mist-50" aria-live="polite">
+          <span className="tabular w-12 text-center text-2xl font-semibold text-mist-50" aria-live="polite">
             {people}
           </span>
           <Button variant="secondary" className="w-11 px-0!" onClick={() => setPeople((n) => Math.min(50, n + 1))} aria-label="More people" disabled={people >= 50}>
@@ -175,12 +175,12 @@ export function SplitForm() {
       <Sheet open={!!created} onClose={() => setCreated(null)} title={`Split #${created?.id ?? ""} created`} description={created?.summary}>
         <div className="space-y-3">
           <p className="text-sm text-mist-300">Send this link to everyone who owes a share. They pay in one tap from their own Agent ID wallet.</p>
-          <div className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 font-mono text-sm break-all text-mist-100">{splitUrl}</div>
+          <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{splitUrl}</div>
           <div className="grid grid-cols-2 gap-2">
             <CopyButton text={splitUrl} label="Copy Split Link" size="md" variant="primary" />
             <Link
               href={created ? `/split/${created.id}` : "/"}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
             >
               Open split <ExternalLink className="size-4" aria-hidden />
             </Link>

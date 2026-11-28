@@ -7,21 +7,21 @@ export function TrustBadge({ score, size = "md" }: { score: number; size?: "sm" 
     <span
       className={
         size === "sm"
-          ? "inline-flex items-center gap-1 rounded-full border border-pulse-400/30 bg-pulse-400/10 px-2 py-0.5 text-xs font-semibold text-pulse-200"
-          : "inline-flex items-center gap-2 rounded-2xl border border-pulse-400/30 bg-pulse-400/10 px-3 py-2 text-sm font-semibold text-pulse-100"
+          ? "inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-pulse-400/[0.12] px-1.5 py-0.5 text-xs font-medium text-pulse-200"
+          : "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-pulse-400/[0.1] px-2.5 py-1.5 text-sm font-medium text-pulse-100"
       }
       title="Unique payers who released an escrow to this Agent ID. Soulbound: it can't be bought or transferred."
     >
       <ShieldCheck className={size === "sm" ? "size-3.5" : "size-4"} aria-hidden />
       <span className="tabular">Trust {score}</span>
-      <span className="font-medium text-pulse-300/80">· {tier}</span>
+      <span className="text-pulse-300/75">· {tier}</span>
     </span>
   );
 }
 
 export function VerifiedAgentId() {
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-bronze-200">
+    <span className="inline-flex items-center gap-1 text-xs font-medium text-bronze-200">
       <BadgeCheck className="size-4 text-bronze-300" aria-hidden /> Verified Agent ID
     </span>
   );

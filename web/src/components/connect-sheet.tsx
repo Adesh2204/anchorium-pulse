@@ -39,7 +39,7 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
           onClick={() => void connect(c)}
           disabled={isPending}
           className={cx(
-            "flex w-full items-center gap-3 rounded-2xl border border-white/[0.07] bg-ink-950/50 px-4 py-3 text-left transition hover:border-pulse-400/40 hover:bg-ink-800 disabled:opacity-60",
+            "flex w-full items-center gap-3 rounded-xl border border-white/[0.08] px-3.5 py-3 text-left transition-colors hover:border-white/20 hover:bg-white/[0.03] disabled:opacity-60",
             busy && "border-pulse-400/50",
           )}
         >
@@ -58,7 +58,7 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
       <div className="space-y-5">
         {cfg.mode === "local" && anvil.length ? (
           <div>
-            <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-pulse-300">Local Anvil test accounts · ₹0</p>
+            <p className="mb-2 text-[13px] font-medium text-mist-300">Local Anvil test accounts · ₹0</p>
             <ul className="space-y-2">
               {anvil.map((c) =>
                 row(c, <FlaskConical className="size-5 text-pulse-300" aria-hidden />, "Pre-funded, holds a mock Agent ID. Signed by Anvil."),
@@ -67,7 +67,7 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
           </div>
         ) : null}
         <div>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-mist-400">Browser wallet</p>
+          <p className="mb-2 text-[13px] font-medium text-mist-300">Browser wallet</p>
           {browser.length ? (
             <ul className="space-y-2">
               {browser.map((c) =>
@@ -83,7 +83,7 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
               )}
             </ul>
           ) : (
-            <p className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4 text-sm text-mist-300">
+            <p className="rounded-xl border border-white/[0.08] bg-ink-950 p-4 text-sm text-mist-300">
               No browser wallet detected. Install a wallet extension such as MetaMask, or use Brave Wallet.
             </p>
           )}

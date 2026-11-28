@@ -30,7 +30,7 @@ const ICONS = { sparkles: Sparkles, key: KeyRound, ticket: Ticket } as const;
 /** Shown wherever a guest is about to deal with a sponsor. */
 export function NonCustodialNotice({ className }: { className?: string }) {
   return (
-    <div className={cx("flex gap-3 rounded-2xl border border-bronze-400/25 bg-bronze-400/[0.06] p-4 text-sm leading-relaxed text-bronze-100", className)}>
+    <div className={cx("flex gap-3 rounded-xl border border-bronze-400/25 bg-bronze-400/[0.06] p-4 text-sm leading-relaxed text-bronze-100", className)}>
       <ShieldCheck className="mt-0.5 size-5 shrink-0 text-bronze-300" aria-hidden />
       <p>
         <b className="font-semibold text-mist-50">Non-custodial.</b> Anchorium Pulse never collects, holds, converts or processes fiat money.
@@ -45,14 +45,14 @@ function MerchantStrip({ info }: { info: CheckoutInfo | undefined }) {
   if (!info) return <Skeleton className="h-14 w-full" />;
   if (!info.merchant) {
     return (
-      <div className="rounded-2xl border border-ember-300/30 bg-ember-300/10 p-4 text-sm text-ember-100">
+      <div className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-4 text-sm text-ember-100">
         {info.unavailable ?? "The Demo Shop is unavailable right now."}
       </div>
     );
   }
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/[0.07] bg-ink-950/50 px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-base font-extrabold text-ink-950">
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/[0.08] bg-ink-950 px-4 py-3">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-pulse-400/[0.14] text-base font-semibold text-pulse-200">
         {info.merchant.handle.slice(0, 1).toUpperCase()}
       </span>
       <div className="min-w-0">
@@ -83,16 +83,16 @@ function ItemCard({
   const Icon = ICONS[item.icon];
   const onChain = item.tokenAmounts[token];
   return (
-    <li className="flex flex-col rounded-3xl border border-white/[0.07] bg-ink-900/85 p-5">
+    <li className="flex flex-col rounded-2xl border border-white/[0.08] bg-ink-900 p-5">
       <div className="flex items-start justify-between gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-pulse-400/10 text-pulse-300">
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-white/[0.05] text-mist-300">
           <Icon className="size-5" aria-hidden />
         </span>
         <Pill>{item.deliverable}</Pill>
       </div>
       <h3 className="mt-3 text-base font-semibold text-mist-50">{item.name}</h3>
       <p className="mt-1 flex-1 text-sm leading-relaxed text-mist-400">{item.tagline}</p>
-      <p className="tabular mt-4 text-3xl font-extrabold tracking-tight text-mist-50">{item.price[fiat].formatted}</p>
+      <p className="tabular mt-4 text-[28px] font-semibold tracking-tight text-mist-50">{item.price[fiat].formatted}</p>
       <p className="tabular mt-0.5 text-xs text-mist-400">
         {onChain ? `${onChain.formatted} on-chain` : `${token === "NATIVE" ? "Native" : "USDT"} price unavailable`} · {item.usdValueFormatted}
       </p>
@@ -146,7 +146,7 @@ function GuestCheckoutSheet({
     <Sheet open={!!item} onClose={onClose} title="Guest Checkout" description="No crypto wallet needed. A verified peer sponsor pays the merchant on-chain.">
       {item ? (
         <div className="space-y-5">
-          <dl className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-ink-950/50 text-sm">
+          <dl className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink-950 text-sm">
             {[
               ["Item", item.name],
               ["You pay your sponsor", item.price[fiat].formatted],
@@ -175,8 +175,8 @@ function GuestCheckoutSheet({
               autoComplete="nickname"
             />
           </Field>
-          <div className="rounded-2xl border border-white/[0.07] bg-ink-950/40 p-4">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-mist-400">What happens next</p>
+          <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
+            <p className="mb-3 text-[13px] font-medium text-mist-300">What happens next</p>
             <GuestFlowSteps
               order={{
                 item: item.name,
@@ -225,7 +225,7 @@ function MyOrders() {
           <li key={e.id}>
             <Link
               href={`/order/${e.id}`}
-              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-white/[0.07] bg-ink-950/50 px-4 py-3 transition hover:border-pulse-400/40"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/[0.08] bg-ink-950 px-4 py-3 transition-colors hover:border-white/20"
             >
               <span className="font-mono text-sm font-semibold text-mist-50">{e.id}</span>
               <span className="min-w-0 flex-1 truncate text-sm text-mist-300">
@@ -251,14 +251,13 @@ export function CheckoutView() {
   return (
     <div className="space-y-6">
       <section className="pt-2">
-        <Pill tone="sky">
-          <ShoppingBag className="size-3.5" aria-hidden /> Demo Shop · Guest Checkout
-        </Pill>
-        <h1 className="mt-3 max-w-2xl text-3xl font-extrabold tracking-tight text-mist-50 sm:text-4xl">
-          Buy from a verified Agent ID,{" "}
-          <span className="bg-gradient-to-r from-pulse-300 to-bronze-300 bg-clip-text text-transparent">no crypto wallet needed</span>
+        <p className="flex items-center gap-2 text-[13px] text-mist-400">
+          <ShoppingBag className="size-4" aria-hidden /> Demo Shop · Guest Checkout
+        </p>
+        <h1 className="mt-2 max-w-2xl text-balance text-3xl font-semibold tracking-tight text-mist-50 sm:text-[34px] sm:leading-tight">
+          Buy from a verified Agent ID, no crypto wallet needed
         </h1>
-        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist-300 sm:text-base">
+        <p className="mt-3 max-w-2xl text-pretty text-[15px] leading-relaxed text-mist-300">
           A verified peer sponsor locks the payment in on-chain escrow for the merchant. You settle with the sponsor privately, and your item
           unlocks the moment the escrow is released.
         </p>
@@ -297,7 +296,7 @@ export function CheckoutView() {
         ) : (
           <div className="grid gap-3 md:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-72 w-full rounded-3xl" />
+              <Skeleton key={i} className="h-72 w-full rounded-2xl" />
             ))}
           </div>
         )}

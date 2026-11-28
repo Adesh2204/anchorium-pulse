@@ -12,7 +12,7 @@ import { MyEscrows } from "./my-escrows";
 import { useToast } from "./toast";
 
 const TAB_IDS: readonly ComposerTab[] = ["pay", "escrow", "split"];
-const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 0.08}s` });
+const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 0.06}s` });
 
 /**
  * The dashboard. Phones read it top to bottom (overview, composer, rails, escrows, agent session, notes, how it
@@ -35,7 +35,7 @@ export function HomeView() {
         const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         document.getElementById("composer")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
       }
-      if (opts.announce) toast({ kind: "success", title: `Composer → ${TAB_LABEL[next]}` });
+      if (opts.announce) toast({ kind: "info", title: `${TAB_LABEL[next]} is open in the composer` });
     },
     [toast],
   );
@@ -43,23 +43,19 @@ export function HomeView() {
 
   return (
     <DashboardContext.Provider value={value}>
-      <div className="flex flex-col gap-9 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
-        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-10">
-          <section aria-label="Overview" className="order-1 min-w-0 animate-rise space-y-5" style={rise(0)}>
-            <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
-                <Wordmark />
-                <NewMenu />
-              </div>
-              <LiveStats />
+      <div className="flex flex-col gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-12">
+          <section aria-label="Overview" className="order-1 min-w-0 animate-rise" style={rise(0)}>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+              <Wordmark />
+              <NewMenu />
             </div>
-            <div className="max-w-2xl">
-              <h1 className="text-xl font-normal leading-snug tracking-tight text-mist-200 sm:text-2xl">
-                Pay any <span className="font-serif-accent text-gold text-[1.2em]">verified</span> Agent ID in ₹, $ or €
-              </h1>
-              <p className="mt-1.5 text-sm leading-relaxed text-mist-400">
-                Instant payments, smart escrow and split bills, settled on-chain. Every sender and recipient holds a soulbound Agent ID.
-              </p>
+            <h1 className="mt-5 text-lg font-normal text-mist-100 sm:text-xl">Pay any verified Agent ID in ₹, $ or €.</h1>
+            <p className="mt-1.5 max-w-2xl text-pretty text-sm leading-relaxed text-mist-400 sm:text-[15px]">
+              Instant payments, smart escrow and split bills, settled on-chain. Every sender and recipient holds a soulbound Agent ID.
+            </p>
+            <div className="mt-6 border-t border-white/[0.06] pt-5">
+              <LiveStats />
             </div>
           </section>
           <div className="order-3 min-w-0 animate-rise" style={rise(2)}>
@@ -72,10 +68,10 @@ export function HomeView() {
             <HowItWorks />
           </div>
         </div>
-        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
-          <Composer className="order-2 animate-rise" />
-          <AgentConsole className="order-5 animate-rise [animation-delay:0.32s]" />
-          <PulseNotes className="order-6 animate-rise [animation-delay:0.4s]" />
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-6">
+          <Composer className="order-2 animate-rise [animation-delay:0.06s]" />
+          <AgentConsole className="order-5 animate-rise [animation-delay:0.24s]" />
+          <PulseNotes className="order-6 animate-rise [animation-delay:0.3s]" />
         </div>
       </div>
     </DashboardContext.Provider>

@@ -23,12 +23,12 @@ export function PayTargetView({ target }: { target: PayTarget }) {
     <div className="mx-auto max-w-xl space-y-5">
       <Card>
         <div className="flex items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-3xl font-extrabold text-ink-950">
+          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-pulse-400/[0.14] text-3xl font-semibold text-pulse-200">
             {(target.handle ?? "#").slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wider text-mist-400">Pay</p>
-            <h1 className="truncate text-2xl font-bold tracking-tight text-mist-50">{name}</h1>
+            <p className="text-[13px] font-medium text-mist-400">Pay</p>
+            <h1 className="truncate text-2xl font-semibold tracking-tight text-mist-50">{name}</h1>
             <div className="mt-1 flex items-center gap-2">
               <VerifiedAgentId />
               <CopyButton text={target.address} label="Copy wallet address" iconOnly variant="ghost" />

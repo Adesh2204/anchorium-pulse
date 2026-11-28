@@ -73,15 +73,15 @@ export function RoleSwitcher() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Switch Local Anvil Role (now: ${current?.label ?? "custom wallet"})`}
-        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ember-300/30 bg-ember-300/10 px-2.5 py-1 text-xs font-medium text-ember-100 transition hover:bg-ember-300/20"
+        className="-mx-2 inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-[13px] text-mist-300 transition-colors hover:bg-white/[0.05] hover:text-mist-50"
       >
-        <UserRound className="size-3.5" aria-hidden />
+        <UserRound className="size-4 text-mist-400" aria-hidden />
         Switch Local Anvil Role
         {/* The current role fits from 420px up; on narrower phones the sheet marks it "Current". */}
         <span className="hidden min-[420px]:inline" aria-hidden>
-          · <b className="font-semibold">{current?.label ?? "Custom wallet"}</b>
+          · <span className="font-medium text-mist-50">{current?.label ?? "Custom wallet"}</span>
         </span>
-        <ChevronDown className="size-3.5" aria-hidden />
+        <ChevronDown className="size-4 text-mist-500" aria-hidden />
       </button>
       <Sheet open={open} onClose={() => setOpen(false)} title="Switch Local Anvil Role" description="Play each side of the Guest Checkout demo on local Anvil (₹0).">
         <ul className="space-y-2">
@@ -95,24 +95,24 @@ export function RoleSwitcher() {
                   disabled={!!busy}
                   onClick={() => void choose(r)}
                   className={cx(
-                    "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition disabled:opacity-60",
-                    active ? "border-pulse-400/50 bg-pulse-400/[0.07]" : "border-white/[0.07] bg-ink-950/50 hover:border-pulse-400/40 hover:bg-ink-800",
+                    "flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors disabled:opacity-60",
+                    active ? "border-pulse-400/50 bg-pulse-400/[0.05]" : "border-white/[0.08] hover:border-white/20 hover:bg-white/[0.03]",
                   )}
                 >
-                  <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-ink-800">
-                    <Icon className="size-5 text-pulse-300" aria-hidden />
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-white/[0.05]">
+                    <Icon className={cx("size-[18px]", active ? "text-pulse-300" : "text-mist-300")} aria-hidden />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-mist-50">{r.label}</span>
-                    <span className="block truncate text-xs text-mist-400">{busy === r.id ? "Switching…" : r.sub}</span>
+                    <span className="block truncate text-sm font-medium text-mist-50">{r.label}</span>
+                    <span className="block truncate text-[13px] text-mist-400">{busy === r.id ? "Switching…" : r.sub}</span>
                   </span>
-                  {active ? <span className="text-xs font-semibold text-pulse-300">Current</span> : null}
+                  {active ? <span className="text-xs font-medium text-pulse-300">Current</span> : null}
                 </button>
               </li>
             );
           })}
         </ul>
-        <p className="mt-4 text-xs leading-relaxed text-mist-500">
+        <p className="mt-4 text-[13px] leading-relaxed text-mist-400">
           Tip: open the guest&apos;s order in one tab and the Sponsor Desk in another to watch it update live.
         </p>
       </Sheet>

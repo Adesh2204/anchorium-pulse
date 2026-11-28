@@ -22,21 +22,12 @@ const inter = localFont({
   display: "swap",
 });
 
-/** Display and UI face (variable, 100–900). */
+/** The one text face (variable, 100–900). Inter above is only for tabular numbers. */
 const outfit = localFont({
   src: "./fonts/Outfit-Variable.woff2",
   weight: "100 900",
   style: "normal",
   variable: "--font-outfit",
-  display: "swap",
-});
-
-/** Italic serif for the occasional gold accent word. */
-const instrumentSerif = localFont({
-  src: "./fonts/InstrumentSerif-Italic.woff2",
-  weight: "400",
-  style: "italic",
-  variable: "--font-serif-italic",
   display: "swap",
 });
 
@@ -54,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#050505",
+  themeColor: "#0a0a0a",
   width: "device-width",
   initialScale: 1,
   colorScheme: "dark",
@@ -63,7 +54,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const config = getAppConfig();
   return (
-    <html lang="en" className={`${inter.variable} ${outfit.variable} ${instrumentSerif.variable}`}>
+    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
       <body className="min-h-dvh font-sans text-mist-50">
         <Providers config={config}>
           <AppShell>{children}</AppShell>

@@ -50,9 +50,9 @@ function LocalTestHelper() {
             const connector = connectors.find((c) => isAnvilConnector(c.id) && c.id === `anvil-${a.index}`);
             const active = me.address?.toLowerCase() === a.address.toLowerCase();
             return (
-              <li key={a.address} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/[0.07] bg-ink-950/50 p-3">
+              <li key={a.address} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-white/[0.08] bg-ink-950 p-3">
                 <div className="flex min-w-48 flex-1 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-sm font-bold text-ember-200">#{a.index}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-sm font-semibold text-ember-200">#{a.index}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-mist-50">{a.handle ? `${a.handle}.ai` : `Account #${a.index}`}</p>
                     <p className="truncate font-mono text-xs text-mist-400">{a.address}</p>
@@ -64,7 +64,7 @@ function LocalTestHelper() {
                   {connector ? (
                     <Button
                       size="sm"
-                      variant={active ? "secondary" : "primary"}
+                      variant={active ? "ghost" : "secondary"}
                       disabled={active || isPending}
                       onClick={async () => {
                         try {
@@ -110,12 +110,12 @@ export function ProfileView() {
       <div className="space-y-6">
         <Card className="text-center">
           <UserRound className="mx-auto size-10 text-mist-400" aria-hidden />
-          <h1 className="mt-3 text-xl font-bold text-mist-50">Your Anchorium Pulse profile</h1>
+          <h1 className="mt-3 text-xl font-semibold text-mist-50">Your Anchorium Pulse profile</h1>
           <p className="mx-auto mt-1 max-w-sm text-sm text-mist-400">
             Connect the wallet that holds your Agent ID to see your trust score and activate payments.
           </p>
           <Button className="mt-5" onClick={openConnect}>
-            Connect Wallet
+            Connect wallet
           </Button>
         </Card>
         <LocalTestHelper />
@@ -140,11 +140,11 @@ export function ProfileView() {
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap items-start gap-4">
-              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-2xl font-extrabold text-ink-950">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-pulse-400/[0.14] text-2xl font-semibold text-pulse-200">
                 {(data.handle ?? me.address.slice(2, 3)).slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">
-                <h1 className="truncate text-2xl font-bold tracking-tight text-mist-50">{handle ?? shortAddress(me.address)}</h1>
+                <h1 className="truncate text-2xl font-semibold tracking-tight text-mist-50">{handle ?? shortAddress(me.address)}</h1>
                 <p className="truncate font-mono text-xs text-mist-400">{me.address}</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {data.holder ? <VerifiedAgentId /> : <Pill tone="rose">No Agent ID on this wallet</Pill>}
@@ -161,7 +161,7 @@ export function ProfileView() {
               <Stat label="Escrows completed" value={data.profile.escrowsCompleted} />
             </div>
 
-            <div className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+            <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
               <p className="text-sm font-semibold text-mist-50">{active ? "You're receiving payments" : "Activate to receive payments"}</p>
               <p className="mt-1 text-sm text-mist-400">
                 {active
@@ -201,12 +201,12 @@ export function ProfileView() {
             <h2 className="text-base font-semibold text-mist-50">Your payment link</h2>
           </div>
           <p className="mt-1 text-sm text-mist-400">Anyone with an Agent ID can pay you in ₹, $ or € from this page.</p>
-          <div className="mt-3 rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
+          <div className="mt-3 rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             <CopyButton text={payLink} label="Copy link" size="md" variant="primary" />
             <Link
               href={`/pay/${target}`}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
             >
               Open page <ExternalLink className="size-4" aria-hidden />
             </Link>
@@ -214,7 +214,7 @@ export function ProfileView() {
               href={xIntentUrl(`Pay me on Anchorium Pulse: ${handle ?? "my Agent ID"} • Verified Agent ID`, payLink)}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
             >
               Share on X
             </a>

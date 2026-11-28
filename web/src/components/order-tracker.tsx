@@ -82,7 +82,7 @@ function EscrowVerified({ o, now }: { o: OrderView; now: number }) {
   if (!o.escrow || !o.sponsor) return null;
   const live = o.status === "ESCROW_LOCKED" || o.status === "PAYMENT_REPORTED";
   return (
-    <div className="rounded-2xl border border-pulse-400/30 bg-pulse-400/[0.07] p-4">
+    <div className="rounded-xl border border-pulse-400/30 bg-pulse-400/[0.08] p-4">
       <p className="flex items-center gap-2 text-sm font-semibold text-pulse-200">
         <ShieldCheck className="size-5" aria-hidden /> On-Chain Escrow Verified
       </p>
@@ -144,23 +144,23 @@ function PaySponsor({ o, buyerKey, onDone }: { o: OrderView; buyerKey: string; o
 
   return (
     <Card className="space-y-4">
-      <h2 className="text-lg font-bold text-mist-50">
+      <h2 className="text-lg font-semibold text-mist-50">
         Pay {sponsorName(o)} {o.fiatAmountFormatted} privately
       </h2>
-      <div className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-mist-400">Sponsor&apos;s payout note</p>
+      <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
+        <p className="text-[13px] font-medium text-mist-400">Sponsor&apos;s payout note</p>
         <p className="mt-1.5 break-words text-sm leading-relaxed text-mist-50">
           {o.payoutNote || "Your sponsor didn't add payout details. Use the private bank or off-chain transfer method you agreed on."}
         </p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-ink-950/60 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-ink-950 px-4 py-3">
         <div>
           <p className="text-xs text-mist-400">Payment reference</p>
-          <p className="font-mono text-lg font-bold tracking-wide text-mist-50">{o.id}</p>
+          <p className="font-mono text-lg font-semibold tracking-wide text-mist-50">{o.id}</p>
         </div>
         <CopyButton text={o.id} label="Copy reference" />
       </div>
-      <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-sm leading-relaxed text-ember-100">
+      <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-sm leading-relaxed text-ember-100">
         Anchorium Pulse never holds fiat funds. Your sponsor has locked crypto in an immutable smart-contract escrow; settle directly with your
         sponsor off-chain.
       </p>
@@ -190,7 +190,7 @@ function Settled({ o }: { o: OrderView }) {
       <div className="flex items-center gap-3">
         <CircleCheckBig className="size-9 shrink-0 text-pulse-300" aria-hidden />
         <div>
-          <h2 className="text-xl font-bold text-mist-50">Settled On-Chain ✅</h2>
+          <h2 className="text-xl font-semibold text-mist-50">Settled On-Chain ✅</h2>
           <p className="text-sm text-mist-400">
             Escrow #{o.escrow?.id} released to {o.merchant.handle}
             {o.completedAt ? ` · ${formatDateTimeUtc(Math.floor(o.completedAt / 1000))} UTC` : ""}
@@ -199,11 +199,11 @@ function Settled({ o }: { o: OrderView }) {
       </div>
       {o.access === "buyer" ? (
         unlock ? (
-          <div className="rounded-2xl border border-pulse-400/30 bg-ink-950/70 p-4">
-            <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-pulse-300">
+          <div className="rounded-xl border border-pulse-400/30 bg-ink-950 p-4">
+            <p className="flex items-center gap-1.5 text-[13px] font-medium text-pulse-300">
               <LockOpen className="size-3.5" aria-hidden /> Unlocked · {o.item.deliverable}
             </p>
-            <p className="mt-2 break-all font-mono text-lg font-bold tracking-wider text-mist-50">{unlock}</p>
+            <p className="mt-2 break-all font-mono text-lg font-semibold tracking-wider text-mist-50">{unlock}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               <CopyButton text={unlock} label="Copy key" />
               <Button
@@ -231,9 +231,9 @@ function Settled({ o }: { o: OrderView }) {
         <p className="text-sm text-mist-400">The unlock code is shown only on the device that placed this order.</p>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        <div className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+        <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
           <p className="text-xs text-mist-400">{o.merchant.handle} received</p>
-          <p className="tabular mt-1 text-2xl font-bold text-mist-50">{o.tokenAmountFormatted}</p>
+          <p className="tabular mt-1 text-2xl font-semibold text-mist-50">{o.tokenAmountFormatted}</p>
           <p className="text-xs text-mist-400">{o.usdValueFormatted} · merchant</p>
           <p className={cx("mt-2 text-sm font-semibold", trust ? "text-pulse-200" : "text-mist-300")}>
             {trust === true
@@ -244,9 +244,9 @@ function Settled({ o }: { o: OrderView }) {
             {o.release?.merchantTrustScore !== null && o.release?.merchantTrustScore !== undefined ? ` · now ${o.release.merchantTrustScore}` : ""}
           </p>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+        <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
           <p className="text-xs text-mist-400">{sponsorName(o)} earned</p>
-          <p className="mt-1 text-base font-bold text-mist-50">+1 Verified Sponsored Fulfillment</p>
+          <p className="mt-1 text-base font-semibold text-mist-50">+1 Verified Sponsored Fulfillment</p>
           <p className="mt-2 text-xs leading-relaxed text-mist-400">
             {o.sponsor?.fulfillments !== null && o.sponsor?.fulfillments !== undefined ? `${o.sponsor.fulfillments} in total, ` : ""}
             counted live from on-chain ORDER escrows.
@@ -256,7 +256,7 @@ function Settled({ o }: { o: OrderView }) {
       {o.release?.txHash ? (
         <Link
           href={`/receipt?tx=${o.release.txHash}`}
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
         >
           <ReceiptText className="size-4" aria-hidden /> View receipt card
         </Link>
@@ -269,7 +269,7 @@ function Closed({ o }: { o: OrderView }) {
   const refunded = o.status === "REFUNDED";
   return (
     <Card className="space-y-2 border-rose-400/30!">
-      <p className="flex items-center gap-2 text-base font-bold text-rose-100">
+      <p className="flex items-center gap-2 text-base font-semibold text-rose-100">
         <Undo2 className="size-5" aria-hidden /> {refunded ? "Escrow refunded to the sponsor" : "Merchant cancelled this order"}
       </p>
       <p className="text-sm leading-relaxed text-mist-300">
@@ -315,8 +315,8 @@ export function OrderTracker({ id }: { id: string }) {
   if (!ready || (q.isPending && !o)) {
     return (
       <div className="mx-auto max-w-2xl space-y-4">
-        <Skeleton className="h-40 w-full rounded-3xl" />
-        <Skeleton className="h-56 w-full rounded-3xl" />
+        <Skeleton className="h-40 w-full rounded-2xl" />
+        <Skeleton className="h-56 w-full rounded-2xl" />
       </div>
     );
   }
@@ -324,11 +324,11 @@ export function OrderTracker({ id }: { id: string }) {
     const notFound = q.error instanceof ApiError && q.error.status === 404;
     return (
       <Card className="mx-auto max-w-xl text-center">
-        <h1 className="text-lg font-bold text-mist-50">{notFound ? "Order not found" : "Order unavailable"}</h1>
+        <h1 className="text-lg font-semibold text-mist-50">{notFound ? "Order not found" : "Order unavailable"}</h1>
         <p className="mt-1 text-sm text-mist-400">{q.error instanceof Error ? q.error.message : "Please try again."}</p>
         <Link
           href="/checkout"
-          className="mt-5 inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+          className="mt-5 inline-flex h-11 items-center justify-center rounded-xl border border-white/[0.12] px-4 text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
         >
           Back to the Demo Shop
         </Link>
@@ -343,15 +343,15 @@ export function OrderTracker({ id }: { id: string }) {
       <Card className="space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-mist-400">Guest Checkout order</p>
-            <h1 className="font-mono text-2xl font-bold tracking-tight text-mist-50">{o.id}</h1>
+            <p className="text-[13px] font-medium text-mist-400">Guest Checkout order</p>
+            <h1 className="font-mono text-2xl font-semibold tracking-tight text-mist-50">{o.id}</h1>
           </div>
           <Pill tone={o.expired ? "rose" : meta.tone}>
             {o.status === "OPEN" && !o.expired ? <LoaderCircle className="size-3 animate-spin" aria-hidden /> : null}
             {o.expired ? "Expired" : meta.label}
           </Pill>
         </div>
-        <div className="rounded-2xl border border-white/[0.07] bg-ink-950/50 p-4">
+        <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
           <p className="text-sm font-semibold text-mist-50">{o.item.name}</p>
           <p className="tabular mt-1 text-xs text-mist-400">
             {o.fiatAmountFormatted} to your sponsor · {o.tokenAmountFormatted} on-chain to {o.merchant.handle}
@@ -371,7 +371,7 @@ export function OrderTracker({ id }: { id: string }) {
           <Card className="space-y-3 text-center">
             <p className="text-base font-semibold text-mist-50">This order expired before a sponsor picked it up.</p>
             <p className="text-sm text-mist-400">Nothing was locked and no money moved. You can place a new order any time.</p>
-            <Link href="/checkout" className="inline-flex h-11 items-center justify-center rounded-2xl bg-gradient-to-r from-pulse-400 to-bronze-400 px-5 text-sm font-semibold text-ink-950">
+            <Link href="/checkout" className="inline-flex h-11 items-center justify-center rounded-xl bg-pulse-400 px-5 text-sm font-medium text-ink-950 transition-colors hover:bg-pulse-300">
               Start a new order
             </Link>
           </Card>
@@ -385,7 +385,7 @@ export function OrderTracker({ id }: { id: string }) {
               {o.merchant.handle}, this page turns green and shows how to pay them. Don&apos;t send any money before that.
             </p>
             {cfg.mode === "local" ? (
-              <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-xs leading-relaxed text-ember-100">
+              <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-xs leading-relaxed text-ember-100">
                 Local demo: use <b>Switch Local Anvil Role</b> → Sponsor in the top bar, then accept {o.id} on the Sponsor Desk.
               </p>
             ) : null}
@@ -415,13 +415,13 @@ export function OrderTracker({ id }: { id: string }) {
 
       {isBuyer ? (
         privateLink ? (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/[0.07] bg-ink-900/60 px-4 py-3 text-xs text-mist-400">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-ink-900 px-4 py-3 text-xs text-mist-400">
             <span>This order is tied to this browser. Open it elsewhere with your private link.</span>
             <CopyButton text={privateLink} label="Copy private link" />
           </div>
         ) : null
       ) : (
-        <p className="rounded-2xl border border-white/[0.07] bg-ink-900/60 px-4 py-3 text-xs leading-relaxed text-mist-400">
+        <p className="rounded-xl border border-white/[0.08] bg-ink-900 px-4 py-3 text-xs leading-relaxed text-mist-400">
           You&apos;re viewing the public status of {o.id}. Payment details and the unlock code appear only on the device that placed the order.
         </p>
       )}

@@ -12,7 +12,7 @@ const PREVIEW_TEMPLATE =
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="relative pl-11">
-      <span className="absolute left-0 top-0 grid size-8 place-items-center rounded-full bg-gradient-to-br from-pulse-400 to-bronze-400 text-sm font-bold text-ink-950">
+      <span className="absolute left-0 top-0 grid size-8 place-items-center rounded-full border border-white/[0.12] text-sm font-medium text-mist-200">
         {n}
       </span>
       <h3 className="pt-1 text-sm font-semibold text-mist-50">{title}</h3>
@@ -49,7 +49,7 @@ export function DevModeDrawer({ open, onClose }: { open: boolean; onClose: () =>
           </p>
         </Step>
       </ol>
-      <div className="mt-6 space-y-3 rounded-2xl border border-white/[0.07] bg-ink-950/60 p-4 text-xs text-mist-300">
+      <div className="mt-6 space-y-3 rounded-xl border border-white/[0.08] bg-ink-950 p-4 text-xs text-mist-300">
         <p className="flex items-center gap-2 font-semibold text-mist-100">
           <ShieldCheck className="size-4 text-pulse-300" aria-hidden /> Safety
         </p>

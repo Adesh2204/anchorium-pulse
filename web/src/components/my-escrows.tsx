@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowDownLeft, ArrowUpRight, CalendarDays, HeartHandshake, Lock, RefreshCw, ShieldCheck, Terminal, Undo2, Wallet, X } from "lucide-react";
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Lock, RefreshCw, ShieldCheck, Terminal, Undo2, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { cliClipboardText } from "@/lib/cli-copy";
@@ -12,11 +12,11 @@ import { hubCalldata, NATIVE_TOKEN, type TxStep } from "@/lib/hub-calls";
 import { apiJson } from "@/lib/orders-client";
 import type { DeskResponse } from "@/lib/orders-shared";
 import { useApp } from "./app-context";
-import { useDashboard, useFlip, SectionHeader } from "./dashboard/shared";
+import { SectionHeader, useDashboard } from "./dashboard/shared";
 import { useUi } from "./providers";
 import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
 import { useToast } from "./toast";
-import { FilterPills, IconButton, Skeleton, cx, useCopy } from "./ui";
+import { Button, FilterPills, IconButton, Skeleton, cx, useCopy } from "./ui";
 
 type Filter = "all" | "pay" | "receive" | "soon" | "expired";
 const SOON_SEC = 3600;
@@ -36,7 +36,6 @@ function useCounterpartyLabel(row: EscrowRow): string {
 function EscrowCard({
   row,
   now,
-  gold,
   busy,
   disabled,
   phase,
@@ -45,7 +44,6 @@ function EscrowCard({
 }: {
   row: EscrowRow;
   now: number;
-  gold: boolean;
   busy: (kind: "release" | "cancel" | "refund") => boolean;
   disabled: boolean;
   phase: string | null;
@@ -57,121 +55,68 @@ function EscrowCard({
   const expired = now > row.deadline;
   const soon = !expired && row.deadline - now <= SOON_SEC;
   const amount = row.fiat ? formatFiatMinor(row.fiatMinor, row.fiat) : `${formatTokenAmount(row.amount)} ${tokenLabel(isNative)}`;
-  const sub = gold ? "text-ink-950/65" : "text-mist-400";
-  const RoleIcon = row.role === "payer" ? ArrowUpRight : ArrowDownLeft;
-  const primary =
-    row.role === "payer"
-      ? { kind: "release" as const, label: row.firstRelease ? "Release (+1 Soulbound Trust Score)" : "Release", icon: ShieldCheck }
-      : { kind: "cancel" as const, label: "Cancel (Payee)", icon: X };
+  const payer = row.role === "payer";
+  const spin = <RefreshCw className="size-4 animate-spin" aria-hidden />;
   return (
-    <li data-flip={row.id.toString()} className="relative w-[262px] shrink-0 snap-start">
-      <div
-        className={cx(
-          "bite-card flex h-full flex-col rounded-[26px] p-4 transition-colors duration-500",
-          gold ? "bg-gold text-ink-950" : "border border-white/[0.07] bg-ink-900/90 text-mist-50",
-        )}
-      >
-        <div className="flex items-center gap-3 pr-10">
-          <span className={cx("grid size-11 shrink-0 place-items-center rounded-full text-base font-bold", gold ? "bg-ink-950 text-pulse-300" : "bg-gold text-ink-950")}>
-            {name.replace(/^0x/, "").slice(0, 1).toUpperCase()}
-          </span>
+    <li className="w-[17rem] shrink-0 snap-start lg:w-auto">
+      <div className="flex h-full flex-col rounded-2xl border border-white/[0.08] bg-ink-900 p-4">
+        <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{name}</p>
-            <p className={cx("truncate text-xs", sub)}>
-              {row.role === "payer" ? "Payee · you pay" : "Payer · you receive"} · #{row.id.toString()}
+            <p className="truncate text-[15px] font-medium text-mist-50">{name}</p>
+            <p className="mt-0.5 flex items-center gap-1 text-[13px] text-mist-400">
+              {payer ? <ArrowUpRight className="size-3.5" aria-hidden /> : <ArrowDownLeft className="size-3.5" aria-hidden />}
+              {payer ? "You pay" : "You receive"}
             </p>
           </div>
+          <span className="tabular shrink-0 text-xs text-mist-500">#{row.id.toString()}</span>
         </div>
-        <p className="mt-4 flex items-center gap-2 text-[22px] font-semibold leading-none tracking-tight">
-          <Lock className={cx("size-5 shrink-0", gold ? "text-ink-950" : "text-pulse-300")} aria-hidden />
-          <span className="tabular truncate">{amount}</span>
-        </p>
-        <p className={cx("mt-1.5 truncate text-sm", gold ? "text-ink-950/75" : "text-mist-300")}>
+        <p className="tabular mt-4 truncate text-2xl font-semibold tracking-tight text-mist-50">{amount}</p>
+        <p className="mt-1 truncate text-[13px] text-mist-300">
           {row.memo ? `“${row.memo}”` : `${formatTokenAmount(row.amount)} ${tokenLabel(isNative)} locked`}
         </p>
-        <p className={cx("mt-2 flex items-center gap-1.5 text-xs", sub)}>
-          <CalendarDays className="size-3.5" aria-hidden /> Deadline {deadlineText(row.deadline)}
-        </p>
-        <p className={cx("mt-3 text-[11px] font-medium", gold ? "text-ink-950/55" : "text-mist-500")}>Status</p>
-        <div className="mt-1.5 flex items-center gap-2">
-          <span
-            className={cx(
-              "tabular flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full px-3 text-xs font-semibold",
-              gold ? "bg-ink-950/10" : "bg-white/[0.05]",
-            )}
-          >
-            <span
-              className={cx("size-2 shrink-0 rounded-full", expired ? "bg-rose-400" : soon ? "bg-ember-400" : gold ? "bg-ink-950" : "bg-pulse-400")}
-              aria-hidden
-            />
-            <span className="truncate">{timeLeft(row.deadline, now)}</span>
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+          <span className={cx("inline-flex items-center gap-1.5 font-medium", expired ? "text-rose-300" : soon ? "text-ember-200" : "text-mist-100")}>
+            <span className={cx("size-1.5 rounded-full", expired ? "bg-rose-400" : soon ? "bg-ember-400" : "bg-pulse-400")} aria-hidden />
+            <span className="tabular">{timeLeft(row.deadline, now)}</span>
           </span>
-          <IconButton label="Copy baw CLI" size="sm" tone={gold ? "dark" : "glass"} onClick={onCopy}>
+          <span className="text-mist-500">· {deadlineText(row.deadline)}</span>
+        </p>
+        <div className="mt-auto flex items-center gap-2 pt-4">
+          {payer ? (
+            <Button size="sm" className="flex-1" onClick={() => onAct("release")} disabled={disabled}>
+              {busy("release") ? spin : <ShieldCheck className="size-4" aria-hidden />} Release
+            </Button>
+          ) : (
+            <Button size="sm" variant="secondary" className="flex-1" onClick={() => onAct("cancel")} disabled={disabled}>
+              {busy("cancel") ? spin : <X className="size-4" aria-hidden />} Cancel escrow
+            </Button>
+          )}
+          {expired ? (
+            <Button size="sm" variant="secondary" onClick={() => onAct("refund")} disabled={disabled} title="Refund Expired">
+              {busy("refund") ? spin : <Undo2 className="size-4" aria-hidden />} Refund
+            </Button>
+          ) : null}
+          <IconButton label="Copy baw CLI" size="sm" onClick={onCopy}>
             <Terminal className="size-4" aria-hidden />
           </IconButton>
-          {expired ? (
-            <IconButton label="Refund Expired" size="sm" tone={gold ? "dark" : "light"} onClick={() => onAct("refund")} disabled={disabled}>
-              {busy("refund") ? <RefreshCw className="size-4 animate-spin" aria-hidden /> : <Undo2 className="size-4" aria-hidden />}
-            </IconButton>
-          ) : null}
-          <IconButton label={primary.label} size="sm" tone={gold ? "dark" : "gold"} onClick={() => onAct(primary.kind)} disabled={disabled}>
-            {busy(primary.kind) ? <RefreshCw className="size-4 animate-spin" aria-hidden /> : <primary.icon className="size-4" aria-hidden />}
-          </IconButton>
         </div>
-        {phase ? <p className={cx("mt-2 text-xs", sub)}>{phase}</p> : null}
+        {phase ? (
+          <p className="mt-2 text-xs text-mist-400">{phase}</p>
+        ) : payer && row.firstRelease ? (
+          <p className="mt-2 text-xs text-mist-500">Your first release to them adds +1 trust to their profile.</p>
+        ) : null}
       </div>
-      <span
-        className={cx(
-          "absolute right-[6px] top-[6px] grid size-10 place-items-center rounded-full border",
-          gold ? "border-pulse-400/50 bg-ink-950 text-pulse-200" : "border-white/[0.08] bg-ink-900 text-mist-200",
-        )}
-        title={row.role === "payer" ? "You pay" : "You receive"}
-      >
-        <RoleIcon className="size-4" aria-hidden />
-        <span className="sr-only">{row.role === "payer" ? "You pay" : "You receive"}</span>
-      </span>
     </li>
   );
 }
 
-function PromptCard({
-  icon: Icon,
-  title,
-  body,
-  action,
-  gold,
-}: {
-  icon: typeof Lock;
-  title: string;
-  body: string;
-  action: ReactNode;
-  gold?: boolean;
-}) {
+/** A plain message panel for the empty, signed-out and error states. */
+function Notice({ children, actions }: { children: ReactNode; actions?: ReactNode }) {
   return (
-    <li className="relative w-[262px] shrink-0 snap-start">
-      <div
-        className={cx(
-          "bite-card flex h-full min-h-[232px] flex-col rounded-[26px] p-5",
-          gold ? "bg-gold text-ink-950" : "border border-white/[0.07] bg-ink-900/90 text-mist-50",
-        )}
-      >
-        <span className={cx("grid size-11 place-items-center rounded-full", gold ? "bg-ink-950 text-pulse-300" : "bg-gold text-ink-950")}>
-          <Icon className="size-5" aria-hidden />
-        </span>
-        <p className="mt-4 text-lg font-semibold leading-tight tracking-tight">{title}</p>
-        <p className={cx("mt-1.5 flex-1 text-sm leading-relaxed", gold ? "text-ink-950/70" : "text-mist-400")}>{body}</p>
-        <div className="mt-4">{action}</div>
-      </div>
-      <span
-        className={cx(
-          "absolute right-[6px] top-[6px] grid size-10 place-items-center rounded-full border",
-          gold ? "border-pulse-400/50 bg-ink-950 text-pulse-200" : "border-white/[0.08] bg-ink-900 text-mist-300",
-        )}
-        aria-hidden
-      >
-        <ArrowUpRight className="size-4" />
-      </span>
-    </li>
+    <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <p className="max-w-md text-sm leading-relaxed text-mist-300">{children}</p>
+      {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
+    </div>
   );
 }
 
@@ -185,10 +130,7 @@ function useOpenGuestOrders() {
   });
 }
 
-const pillDark = "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-ink-950 px-4 text-sm font-semibold text-mist-50 transition hover:bg-ink-800";
-const pillGold = "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-gold px-4 text-sm font-semibold text-ink-950 transition hover:brightness-110";
-
-/** "Your escrows": open escrows where the connected wallet pays or receives, as session cards with one-tap actions. */
+/** "Your escrows": open escrows where the connected wallet pays or receives, with their deadlines and one-tap actions. */
 export function MyEscrows() {
   const { cfg } = useApp();
   const me = useMe();
@@ -203,7 +145,6 @@ export function MyEscrows() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ReceiptInfo | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
-  const [query, setQuery] = useState("");
 
   const rows = escrows.data ?? [];
   const counts = {
@@ -213,21 +154,18 @@ export function MyEscrows() {
     soon: rows.filter((r) => r.deadline >= now && r.deadline - now <= SOON_SEC).length,
     expired: rows.filter((r) => r.deadline < now).length,
   };
-  const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return rows.filter((r) => {
-      const byFilter =
-        filter === "all" ||
-        (filter === "pay" && r.role === "payer") ||
-        (filter === "receive" && r.role === "payee") ||
-        (filter === "soon" && r.deadline >= now && r.deadline - now <= SOON_SEC) ||
-        (filter === "expired" && r.deadline < now);
-      const text = `${r.memo} #${r.id} ${r.payer} ${r.payee}`.toLowerCase();
-      return byFilter && (!q || text.includes(q));
-    });
-  }, [rows, filter, query, now]);
-  const urgent = shown.find((r) => r.role === "payer" && r.deadline >= now)?.id ?? null;
-  const listRef = useFlip<HTMLUListElement>(`${me.isConnected}:${shown.map((r) => r.id.toString()).join()}`);
+  const shown = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          filter === "all" ||
+          (filter === "pay" && r.role === "payer") ||
+          (filter === "receive" && r.role === "payee") ||
+          (filter === "soon" && r.deadline >= now && r.deadline - now <= SOON_SEC) ||
+          (filter === "expired" && r.deadline < now),
+      ),
+    [rows, filter, now],
+  );
 
   async function act(row: EscrowRow, kind: "release" | "cancel" | "refund") {
     if (!cfg.hub || !me.address) return;
@@ -253,7 +191,7 @@ export function MyEscrows() {
         memo: row.memo,
         tokenText: `${formatTokenAmount(row.amount)} ${tokenLabel(sameAddress(row.token, NATIVE_TOKEN))}`,
         extra: row.firstRelease ? (
-          <p className="rounded-2xl border border-pulse-400/30 bg-pulse-400/10 p-3 text-center text-sm text-pulse-100">
+          <p className="rounded-xl border border-pulse-400/30 bg-pulse-400/[0.08] p-3 text-center text-sm text-pulse-100">
             +1 Soulbound Trust Score for the payee. Trust counts unique payers, so it can&apos;t be farmed.
           </p>
         ) : undefined,
@@ -261,7 +199,7 @@ export function MyEscrows() {
     } else {
       toast({
         kind: "success",
-        title: kind === "release" ? `Escrow #${row.id} released` : kind === "cancel" ? `Escrow #${row.id} → Cancelled` : `Escrow #${row.id} → Refunded`,
+        title: kind === "release" ? `Escrow #${row.id} released` : kind === "cancel" ? `Escrow #${row.id} cancelled` : `Escrow #${row.id} refunded`,
         body: kind === "release" ? "The payee has the funds." : "The funds went back to the payer.",
       });
     }
@@ -276,113 +214,105 @@ export function MyEscrows() {
     toast({ kind: "success", title: "baw CLI copied", body: `Escrow #${row.id}: preview, check, then execute.` });
   }
 
-  const guestCard = (
-    <PromptCard
-      icon={HeartHandshake}
-      title={guests.data === undefined ? "Guest orders" : `${guests.data} guest order${guests.data === 1 ? "" : "s"} waiting`}
-      body="Buyers with no crypto wallet need a verified sponsor to lock escrow for the merchant."
-      action={
-        <Link href="/sponsor" className={pillGold}>
-          Open Sponsor Desk <ArrowUpRight className="size-4" aria-hidden />
-        </Link>
-      }
-    />
+  const lockEscrow = () => select("escrow", { scroll: true, announce: true });
+  const guestLine = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-5 py-3 text-[13px]">
+      <span className="text-mist-400">
+        {guests.data === undefined
+          ? "Guest orders that need a sponsor wait on the Sponsor Desk."
+          : `${guests.data} guest order${guests.data === 1 ? " is" : "s are"} waiting for a sponsor.`}
+      </span>
+      <Link href="/sponsor" className="inline-flex items-center gap-1 font-medium text-pulse-300 hover:text-pulse-200">
+        Sponsor Desk <ArrowRight className="size-3.5" aria-hidden />
+      </Link>
+    </div>
   );
+  const panel = (children: ReactNode) => <div className="rounded-2xl border border-white/[0.08] bg-ink-900">{children}</div>;
 
   let body: ReactNode;
   if (!me.isConnected) {
-    body = (
+    body = panel(
       <>
-        <PromptCard
-          gold
-          icon={Wallet}
-          title="Connect a wallet"
-          body="Your open escrows land here with a live countdown and one-tap release."
-          action={
-            <button type="button" onClick={openConnect} className={pillDark}>
-              <Wallet className="size-4" aria-hidden /> Connect Wallet
-            </button>
+        <Notice
+          actions={
+            <>
+              <Button size="sm" variant="secondary" onClick={openConnect}>
+                <Wallet className="size-4" aria-hidden /> Connect wallet
+              </Button>
+              <Button size="sm" variant="secondary" onClick={lockEscrow}>
+                <Lock className="size-4" aria-hidden /> Lock an escrow
+              </Button>
+            </>
           }
-        />
-        <PromptCard
-          icon={Lock}
-          title="Lock your first escrow"
-          body="Funds wait in AgentPayHub until you release them. The first release from you adds +1 trust to the payee."
-          action={
-            <button type="button" onClick={() => select("escrow", { scroll: true, announce: true })} className={pillGold}>
-              <Lock className="size-4" aria-hidden /> Smart Escrow
-            </button>
-          }
-        />
-        {guestCard}
-      </>
+        >
+          Connect a wallet to see the escrows you pay or receive, each with its deadline and a one-tap release.
+        </Notice>
+        {guestLine}
+      </>,
     );
   } else if (escrows.isPending) {
-    body = [0, 1, 2].map((i) => (
-      <li key={i} className="w-[262px] shrink-0">
-        <Skeleton className="h-[232px] w-full rounded-[26px]" />
-      </li>
-    ));
-  } else if (escrows.isError) {
     body = (
-      <PromptCard
-        icon={RefreshCw}
-        title="Couldn't read your escrows"
-        body="The chain didn't answer. Try again in a moment."
-        action={
-          <button type="button" onClick={() => void escrows.refetch()} className={pillGold}>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading escrows">
+        {[0, 1, 2].map((i) => (
+          <li key={i} className={cx(i === 2 && "hidden lg:block")}>
+            <Skeleton className="h-[218px] w-full rounded-2xl" />
+          </li>
+        ))}
+      </ul>
+    );
+  } else if (escrows.isError) {
+    body = panel(
+      <Notice
+        actions={
+          <Button size="sm" variant="secondary" onClick={() => void escrows.refetch()}>
             <RefreshCw className="size-4" aria-hidden /> Retry
-          </button>
+          </Button>
         }
-      />
+      >
+        Couldn&apos;t read your escrows. The chain didn&apos;t answer; try again in a moment.
+      </Notice>,
     );
   } else if (!rows.length) {
-    body = (
+    body = panel(
       <>
-        <PromptCard
-          gold
-          icon={Lock}
-          title="No open escrows"
-          body="Lock one and it shows up here with its deadline, a countdown and one-tap release."
-          action={
-            <button type="button" onClick={() => select("escrow", { scroll: true, announce: true })} className={pillDark}>
-              <Lock className="size-4" aria-hidden /> Smart Escrow
-            </button>
+        <Notice
+          actions={
+            <Button size="sm" onClick={lockEscrow}>
+              <Lock className="size-4" aria-hidden /> Lock an escrow
+            </Button>
           }
-        />
-        {guestCard}
-      </>
+        >
+          No open escrows. Lock one and it shows up here with its deadline, a countdown and a one-tap release.
+        </Notice>
+        {guestLine}
+      </>,
     );
   } else if (!shown.length) {
     body = (
-      <li className="w-full rounded-[26px] border border-dashed border-white/10 p-8 text-center text-sm text-mist-400">
+      <p className="rounded-2xl border border-dashed border-white/[0.12] p-6 text-center text-sm text-mist-400">
         No escrow matches this filter.{" "}
-        <button
-          type="button"
-          className="font-semibold text-pulse-300 hover:text-pulse-200"
-          onClick={() => {
-            setFilter("all");
-            setQuery("");
-          }}
-        >
+        <button type="button" className="font-medium text-pulse-300 hover:text-pulse-200" onClick={() => setFilter("all")}>
           Show all
         </button>
-      </li>
+      </p>
     );
   } else {
-    body = shown.map((row) => (
-      <EscrowCard
-        key={row.id.toString()}
-        row={row}
-        now={now}
-        gold={row.id === urgent}
-        busy={(k) => busyId === `${row.id}:${k}`}
-        disabled={tx.busy}
-        phase={tx.busy && busyId?.startsWith(`${row.id}:`) ? txPhaseLabel(tx.state) : null}
-        onAct={(k) => void act(row, k)}
-        onCopy={() => void copyCli(row)}
-      />
-    ));
+    body = (
+      <ul className="scrollbar-none -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-3 lg:overflow-visible lg:px-0">
+        {shown.map((row) => (
+          <EscrowCard
+            key={row.id.toString()}
+            row={row}
+            now={now}
+            busy={(k) => busyId === `${row.id}:${k}`}
+            disabled={tx.busy}
+            phase={tx.busy && busyId?.startsWith(`${row.id}:`) ? txPhaseLabel(tx.state) : null}
+            onAct={(k) => void act(row, k)}
+            onCopy={() => void copyCli(row)}
+          />
+        ))}
+      </ul>
+    );
   }
 
   return (
@@ -390,37 +320,25 @@ export function MyEscrows() {
       <SectionHeader
         id="escrows-title"
         title="Your escrows"
-        countLabel={me.isConnected ? `${rows.length} open` : "wallet not connected"}
-        search={me.isConnected ? query : undefined}
-        onSearch={me.isConnected ? setQuery : undefined}
-        onReset={
-          me.isConnected
-            ? () => {
-                setFilter("all");
-                setQuery("");
-              }
-            : undefined
+        caption={me.isConnected ? (escrows.data ? `${rows.length} open` : undefined) : "Escrows you pay or receive, with live deadlines."}
+        aside={
+          me.isConnected && rows.length ? (
+            <FilterPills
+              label="Filter escrows"
+              value={filter}
+              onChange={setFilter}
+              options={[
+                { value: "all", label: "All", count: counts.all },
+                { value: "pay", label: "You pay", count: counts.pay },
+                { value: "receive", label: "You receive", count: counts.receive },
+                { value: "soon", label: "Expiring", count: counts.soon },
+                { value: "expired", label: "Expired", count: counts.expired },
+              ]}
+            />
+          ) : null
         }
-        resetDisabled={filter === "all" && !query}
-      >
-        {me.isConnected ? (
-          <FilterPills
-            label="Filter escrows"
-            value={filter}
-            onChange={setFilter}
-            options={[
-              { value: "all", label: "All", count: counts.all },
-              { value: "pay", label: "You pay", count: counts.pay },
-              { value: "receive", label: "You receive", count: counts.receive },
-              { value: "soon", label: "Expiring", count: counts.soon },
-              { value: "expired", label: "Expired", count: counts.expired },
-            ]}
-          />
-        ) : null}
-      </SectionHeader>
-      <ul ref={listRef} className="edge-fade scrollbar-none -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 pt-1">
-        {body}
-      </ul>
+      />
+      {body}
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </section>
   );

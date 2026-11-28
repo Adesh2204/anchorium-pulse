@@ -54,7 +54,7 @@ export default async function PayTargetPage({ params }: Props) {
   }
   return (
     <Card className="mx-auto max-w-xl text-center">
-      <h1 className="text-lg font-bold text-mist-50">{r.kind === "inactive" ? NOT_ACTIVATED_MESSAGE : "Profile unavailable"}</h1>
+      <h1 className="text-lg font-semibold text-mist-50">{r.kind === "inactive" ? NOT_ACTIVATED_MESSAGE : "Profile unavailable"}</h1>
       <p className="mt-2 text-sm text-mist-400">
         {r.kind === "inactive"
           ? "Profiles are opt-in. Ask them to activate theirs on the Profile page, then reload this link."
@@ -62,7 +62,7 @@ export default async function PayTargetPage({ params }: Props) {
       </p>
       <Link
         href="/"
-        className="mt-5 inline-flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold text-mist-50 hover:bg-white/[0.08]"
+        className="mt-5 inline-flex h-11 items-center justify-center rounded-xl border border-white/[0.12] px-4 text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
       >
         Back to Anchorium Pulse
       </Link>

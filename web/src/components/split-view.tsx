@@ -37,7 +37,7 @@ export function SplitView({ id }: { id: bigint }) {
   if (!s) {
     return (
       <Card className="mx-auto max-w-xl text-center">
-        <h1 className="text-xl font-bold text-mist-50">Split #{id.toString()} not found</h1>
+        <h1 className="text-xl font-semibold text-mist-50">Split #{id.toString()} not found</h1>
         <p className="mt-1 text-sm text-mist-400">Check the link. Split ids start at 0.</p>
       </Card>
     );
@@ -81,8 +81,8 @@ export function SplitView({ id }: { id: bigint }) {
       <Card className="space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wider text-mist-400">Split bill #{id.toString()}</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-mist-50">{s.memo || "Split bill"}</h1>
+            <p className="text-[13px] font-medium text-mist-400">Split bill #{id.toString()}</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-mist-50">{s.memo || "Split bill"}</h1>
             <p className="mt-1 text-sm text-mist-400">
               Paying <span className="font-semibold text-mist-100">{s.recipientLabel ?? shortAddress(s.recipient)}</span>
               {s.creatorLabel && !sameAddress(s.creator, s.recipient) ? <> · created by {s.creatorLabel}</> : null}
@@ -91,9 +91,9 @@ export function SplitView({ id }: { id: bigint }) {
           <Pill tone={open ? "pulse" : s.closed && full ? "sky" : "amber"}>{status}</Pill>
         </div>
 
-        <div className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-4">
+        <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
           <p className="text-xs font-medium text-mist-400">Your share</p>
-          <p className="tabular text-4xl font-extrabold tracking-tight text-mist-50">{shareText}</p>
+          <p className="tabular text-4xl font-semibold tracking-tight text-mist-50">{shareText}</p>
           <p className="mt-1 text-xs text-mist-400">
             {formatTokenAmount(s.shareAmount)} {tokenLabel(isNative)} · fixed when the split was created
             {s.fiat ? ` · total ${formatFiatMinor(s.fiatShareMinor * BigInt(s.totalShares), s.fiat)}` : ""}
@@ -118,17 +118,17 @@ export function SplitView({ id }: { id: bigint }) {
             aria-valuenow={s.sharesPaid}
             aria-label="Shares paid"
           >
-            <div className="h-full rounded-full bg-gradient-to-r from-pulse-400 to-bronze-400 transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-pulse-400 transition-all" style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1 text-xs text-mist-500">Expires {formatDateTime(s.deadline)}</p>
         </div>
 
         {s.iPaid ? (
-          <p className="flex items-center gap-2 rounded-2xl border border-pulse-400/30 bg-pulse-400/10 p-3 text-sm text-pulse-100">
+          <p className="flex items-center gap-2 rounded-xl border border-pulse-400/30 bg-pulse-400/[0.08] p-3 text-sm text-pulse-100">
             <CircleCheck className="size-5" aria-hidden /> You&apos;ve paid your share. Thank you!
           </p>
         ) : isRecipient ? (
-          <p className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 text-sm text-mist-300">You&apos;re collecting this split. Share the link with everyone who owes.</p>
+          <p className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 text-sm text-mist-300">You&apos;re collecting this split. Share the link with everyone who owes.</p>
         ) : open ? (
           <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
             <ActionGate>
@@ -148,7 +148,7 @@ export function SplitView({ id }: { id: bigint }) {
             </Button>
           </div>
         ) : (
-          <p className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 text-sm text-mist-300">This split no longer accepts payments.</p>
+          <p className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 text-sm text-mist-300">This split no longer accepts payments.</p>
         )}
         {!s.recipientActive && open ? (
           <p className="text-xs text-ember-200">The recipient has deactivated their profile, so shares can&apos;t be paid right now.</p>

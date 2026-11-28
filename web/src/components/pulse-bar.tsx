@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, ChevronRight, Hourglass, Lock, ShieldCheck, Split, Undo2, UserCheck, Users, X, Zap, type LucideIcon } from "lucide-react";
+import { ChevronRight, Hourglass, Lock, ShieldCheck, Split, Undo2, UserCheck, Users, X, Zap, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { PULSE_LABEL, RECEIPT_KINDS, usePulseActivity, type PulseKind } from "@/lib/activity";
@@ -106,23 +106,14 @@ export function PulseBar({ className }: { className?: string }) {
 
   const ready = mounted && width > 0;
   return (
-    <div
-      className={cx(
-        "flex h-[52px] items-center gap-2 rounded-full border border-white/[0.08] bg-ink-950/85 p-1.5 shadow-[0_18px_50px_-24px_rgba(0,0,0,0.95)] backdrop-blur-xl sm:h-14 sm:gap-2.5 sm:pl-4",
-        className,
-      )}
-    >
+    <div className={cx("flex h-11 items-center gap-2 rounded-2xl border border-white/[0.08] bg-ink-900 p-1 sm:h-12 sm:gap-3 sm:pl-3.5", className)}>
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
-        <span className="relative flex size-2" aria-hidden>
-          <span className="absolute inline-flex size-full animate-ping-slow rounded-full bg-pulse-400" />
-          <span className="relative inline-flex size-2 rounded-full bg-pulse-400" />
+        <span className="size-1.5 rounded-full bg-pulse-400" aria-hidden />
+        <span className="whitespace-nowrap text-[13px] font-medium text-mist-100">Live Pulse</span>
+        <span className="tabular hidden whitespace-nowrap text-[13px] text-mist-500 xl:inline">
+          {mounted ? new Date(now * 1000).toLocaleDateString([], { day: "numeric", month: "short" }) : "Today"}
         </span>
-        <span className="whitespace-nowrap text-sm font-medium text-mist-100">Live Pulse</span>
       </div>
-      <span className="hidden h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/[0.06] px-3 text-xs font-medium text-mist-200 xl:inline-flex">
-        <CalendarDays className="size-3.5 text-pulse-300" aria-hidden />
-        {mounted ? new Date(now * 1000).toLocaleDateString([], { day: "numeric", month: "short" }) : "Today"}
-      </span>
 
       <div
         ref={trackRef}
@@ -137,10 +128,10 @@ export function PulseBar({ className }: { className?: string }) {
         role="group"
         aria-label={`Live Pulse: ${beats.length} on-chain beat${beats.length === 1 ? "" : "s"} in the last ${range === "6h" ? "5 hours" : "20 hours"}`}
       >
-        <div className="absolute inset-0 overflow-hidden rounded-full bg-gold">
+        <div className="absolute inset-0 overflow-hidden rounded-[10px] bg-pulse-400">
           {ready ? (
             <div
-              className="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(135deg,rgba(5,5,5,0.12)_0_6px,transparent_6px_12px)]"
+              className="absolute inset-y-0 right-0 bg-[repeating-linear-gradient(135deg,rgba(10,10,10,0.14)_0_5px,transparent_5px_10px)]"
               style={{ left: nowX }}
               aria-hidden
             />
@@ -153,7 +144,7 @@ export function PulseBar({ className }: { className?: string }) {
           return (
             <span
               key={t}
-              className="pointer-events-none absolute top-1/2 hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] font-semibold text-ink-950/50 md:block"
+              className="tabular pointer-events-none absolute top-1/2 hidden -translate-x-1/2 -translate-y-1/2 whitespace-nowrap text-[11px] font-medium text-ink-950/60 md:block"
               style={{ left: x }}
               aria-hidden
             >
@@ -166,7 +157,7 @@ export function PulseBar({ className }: { className?: string }) {
           ? deadlines.map((e) => (
               <span
                 key={`dl-${e.id}`}
-                className="absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-ink-950 bg-pulse-100 text-ink-950"
+                className="absolute top-1/2 z-10 grid size-6 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border-2 border-ink-950 bg-mist-50 text-ink-950"
                 style={{ left: Math.min(Math.max(xOf(e.deadline), 14), width - 14) }}
                 title={`Escrow #${e.id.toString()} deadline · ${timeFmt(e.deadline, true)}`}
               >
@@ -186,19 +177,19 @@ export function PulseBar({ className }: { className?: string }) {
               const chip = (
                 <span
                   className={cx(
-                    "flex h-8 items-center gap-1.5 rounded-full p-1 shadow-[0_6px_14px_-6px_rgba(0,0,0,0.6)] transition-all duration-500 ease-[var(--ease-out-expo)]",
+                    "flex h-7 items-center gap-1 rounded-full bg-ink-950 p-[3px] transition-[padding] duration-300 ease-out",
                     flip && "flex-row-reverse",
-                    open ? "bg-mist-50 text-ink-950" : "bg-ink-950 text-pulse-300",
-                    b.mine && !open && "ring-2 ring-mist-50/80",
+                    open ? "text-mist-50" : "text-pulse-300",
+                    b.mine && "ring-2 ring-mist-50/70",
                   )}
                 >
-                  <span className={cx("grid size-6 shrink-0 place-items-center rounded-full", open ? "bg-ink-950 text-pulse-300" : "bg-white/[0.06]")}>
+                  <span className="grid size-[22px] shrink-0 place-items-center rounded-full text-pulse-300">
                     <Icon className="size-3.5" aria-hidden />
                   </span>
                   <span
                     className={cx(
-                      "overflow-hidden whitespace-nowrap text-xs font-semibold transition-all duration-500 ease-[var(--ease-out-expo)]",
-                      open ? "max-w-56 px-1 opacity-100" : "max-w-0 opacity-0",
+                      "overflow-hidden whitespace-nowrap text-xs font-medium transition-[max-width,opacity] duration-300 ease-out",
+                      open ? "max-w-56 px-1.5 opacity-100" : "max-w-0 opacity-0",
                     )}
                   >
                     {label}
@@ -208,7 +199,7 @@ export function PulseBar({ className }: { className?: string }) {
               const pos = cx(
                 "absolute top-1/2 -translate-y-1/2",
                 focusKey === b.key ? "z-30" : "z-20",
-                flip ? "-translate-x-[calc(100%-16px)]" : "-translate-x-4",
+                flip ? "-translate-x-[calc(100%-14px)]" : "-translate-x-3.5",
               );
               return b.mine && RECEIPT_KINDS.has(b.kind) ? (
                 <Link key={b.key} href={`/receipt?tx=${b.txHash}`} className={cx(pos, "rounded-full")} style={{ left: x }} aria-label={`${label}. View receipt`}>
@@ -226,12 +217,12 @@ export function PulseBar({ className }: { className?: string }) {
         {ready ? (
           <div
             className="pointer-events-none absolute -top-1 -bottom-1 z-40 w-0"
-            style={{ left: headX, transition: scrub === null ? "left 0.7s cubic-bezier(0.16, 1, 0.3, 1)" : "none" }}
+            style={{ left: headX, transition: scrub === null ? "left 0.6s cubic-bezier(0.22, 1, 0.36, 1)" : "none" }}
             aria-hidden
           >
             <span className="absolute inset-y-0 left-0 w-[2px] -translate-x-1/2 rounded-full bg-ink-950" />
             <span
-              className="absolute -top-2.5 left-0 max-w-[min(15rem,calc(100vw-2rem))] truncate whitespace-nowrap rounded-full bg-ink-950 px-2 py-0.5 text-[10px] font-semibold text-pulse-200 ring-1 ring-pulse-400/40"
+              className="tabular absolute -top-2 left-0 max-w-[min(15rem,calc(100vw-2rem))] truncate whitespace-nowrap rounded-md bg-ink-950 px-1.5 py-px text-[10px] font-medium text-mist-100"
               style={{ transform: `translateX(${-frac * 100}%)` }}
             >
               {bubble}
@@ -244,12 +235,12 @@ export function PulseBar({ className }: { className?: string }) {
       <button
         type="button"
         onClick={() => setRange(r.next)}
-        className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-ink-900 pl-3 pr-2 text-xs font-semibold text-mist-200 transition hover:border-pulse-400/40 hover:text-pulse-200 sm:h-11"
+        className="flex h-9 shrink-0 items-center gap-0.5 rounded-[10px] pl-2.5 pr-1.5 text-xs font-medium text-mist-300 transition-colors hover:bg-white/[0.05] hover:text-mist-50 sm:h-10"
         aria-label={`Showing ${range}. Switch to ${r.next}`}
         title={`Switch to ${r.next}`}
       >
         <span className="tabular">{range}</span>
-        <ChevronRight className="size-4" aria-hidden />
+        <ChevronRight className="size-3.5" aria-hidden />
       </button>
     </div>
   );

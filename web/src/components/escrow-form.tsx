@@ -95,8 +95,8 @@ export function EscrowForm() {
         memo,
         tokenText: built.q.tokenAmountFormatted,
         extra: created ? (
-          <p className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 text-center text-sm text-mist-300">
-            Escrow <b className="text-mist-50">#{created.args.id.toString()}</b> is open. Release it from “My Active Escrows” when the work is done.
+          <p className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 text-center text-sm text-mist-300">
+            Escrow <b className="text-mist-50">#{created.args.id.toString()}</b> is open. Release it from “Your escrows” when the work is done.
           </p>
         ) : undefined,
       });
