@@ -1,12 +1,14 @@
 import { encodeFunctionData, erc20Abi, zeroAddress, type Address, type Hex } from "viem";
 import { agentPayHubAbi } from "./abi";
+import { COIN_META, type Coin } from "./coins";
 
 /** The hub's sentinel for the chain's native coin. */
 export const NATIVE_TOKEN: Address = zeroAddress;
 
-export type TokenKind = "NATIVE" | "USDT";
+/** A settlement coin (NATIVE, USDT, USDC, BTC, SOL, NEAR, ETH). Kept under its old name for existing imports. */
+export type TokenKind = Coin;
 
-/** One transaction to send: an optional USDT approval first, then the hub call. */
+/** One transaction to send: an optional token approval first, then the hub call. */
 export type TxStep = { label: string; to: Address; data: Hex; value: bigint };
 
 export const ESCROW_STATUS = ["None", "Open", "Released", "Refunded", "Cancelled"] as const;
@@ -67,28 +69,28 @@ export const hubCalldata = {
     encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [spender, amount] }),
 };
 
-/** Native payments attach `amount` as msg.value; USDT payments attach 0 (the hub pulls after approval). */
+/** Native payments attach `amount` as msg.value; token payments attach 0 (the hub pulls after approval). */
 export function valueFor(token: TokenKind, amount: bigint): bigint {
   return token === "NATIVE" ? amount : 0n;
 }
 
 /**
- * Steps for a hub call that may need a USDT approval first. `allowance` is the current USDT allowance of the
- * sender for the hub; pass null when unknown (the approval step is then always included).
+ * Steps for a hub call that may need a token approval first. `tokenAddress` is the coin's ERC-20 (ignored for NATIVE);
+ * `allowance` is the sender's current allowance for the hub, or null when unknown (the approval is then included).
  */
 export function withApproval(opts: {
   token: TokenKind;
-  usdt: Address | null;
+  tokenAddress: Address | null;
   hub: Address;
   amount: bigint;
   allowance: bigint | null;
   call: TxStep;
 }): TxStep[] {
   const steps: TxStep[] = [];
-  if (opts.token === "USDT" && opts.usdt && (opts.allowance === null || opts.allowance < opts.amount)) {
+  if (opts.token !== "NATIVE" && opts.tokenAddress && (opts.allowance === null || opts.allowance < opts.amount)) {
     steps.push({
-      label: "Approve exact USDT amount",
-      to: opts.usdt,
+      label: `Approve exact ${COIN_META[opts.token].label} amount`,
+      to: opts.tokenAddress,
       data: hubCalldata.approve(opts.hub, opts.amount),
       value: 0n,
     });
@@ -118,7 +120,7 @@ export function castSendCommand(step: { to: Address; data: Hex; value: bigint },
   return `cast send ${step.to} ${step.data} --value ${step.value.toString()} --from ${from} --unlocked --rpc-url ${rpcUrl}`;
 }
 
-/** Copy-ready CLI block for one or more steps (USDT flows are two calls: approve, then the hub call). */
+/** Copy-ready CLI block for one or more steps (token flows are two calls: approve, then the hub call). */
 export function bawScript(steps: TxStep[], from?: string | null): string {
   if (steps.length === 1) return bawPreviewCommand(steps[0], from);
   return steps

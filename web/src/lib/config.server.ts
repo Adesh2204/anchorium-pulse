@@ -1,12 +1,29 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getAddress, isAddress, type Address } from "viem";
+import { COINS, type CoinAddresses } from "./coins";
 import type { AppConfig, TestAccount } from "./config-types";
 
 /** Official BSC mainnet contracts (verified on-chain, see contracts/docs/DESIGN_NOTES.md). */
 export const MAINNET_AGENT_ID: Address = "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F";
 export const MAINNET_USDT: Address = "0x55d398326f99059fF775485246999027B3197955";
+/**
+ * BSC-pegged 18-decimal tokens (symbol and decimals checked on-chain). Only NATIVE and USDT are allowlisted by the hub's
+ * constructor; the rest settle once the hub owner calls setTokenAllowed(token, true). Until then they quote fine and
+ * the UI marks them "Quote Ready (Enable on Hub)".
+ */
+export const MAINNET_TOKENS: CoinAddresses = {
+  NATIVE: "0x0000000000000000000000000000000000000000",
+  USDT: MAINNET_USDT,
+  USDC: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+  BTC: "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c",
+  SOL: "0x570A5D26f7765Ecb712C0924E4De545B89fD43dF",
+  NEAR: "0x1Fa4a73a3F0133f0025378af00236f3aBDEE5D63",
+  ETH: "0x2170Ed0880ac9A755fd29B2688956BD959F933F8",
+};
 const DEFAULT_MAINNET_RPC = "https://bsc-rpc.publicnode.com";
+/** Public mainnet RPC used for read-only reference data (the gas price behind the network-fee estimate) in local mode. */
+export const MAINNET_REFERENCE_RPC = DEFAULT_MAINNET_RPC;
 const DEFAULT_LOCAL_RPC = "http://127.0.0.1:8545";
 
 /** Runtime env read. Dynamic key access keeps Next.js from inlining build-time values. */
@@ -35,6 +52,8 @@ type LocalDeployments = {
   AgentPayHub?: string;
   agentId?: string;
   usdt?: string;
+  tokens?: Record<string, string>;
+  demoMerchants?: string[];
   deployBlock?: number | string;
   rpcUrl?: string;
   testAccounts?: { index?: number; address?: string; handle?: string }[];
@@ -49,6 +68,26 @@ function normaliseMerchant(value: string | undefined): string | null {
   if (isAddress(v)) return getAddress(v);
   const handle = v.replace(/\.ai$/i, "");
   return /^[a-z0-9-]{1,63}$/i.test(handle) ? handle.toLowerCase() : null;
+}
+
+/** Coin → address map from a deployments file (unknown keys and bad addresses dropped; USDT falls back to `usdt`). */
+function tokensFrom(raw: Record<string, string> | undefined, usdt: Address | null): CoinAddresses {
+  const out: CoinAddresses = { NATIVE: "0x0000000000000000000000000000000000000000" };
+  for (const coin of COINS) {
+    const a = toAddress(raw?.[coin]);
+    if (a) out[coin] = a;
+  }
+  if (!out.USDT && usdt) out.USDT = usdt;
+  return out;
+}
+
+/** Unique merchant handles/addresses, demo merchant first. */
+function merchantList(first: string | null, rest: (string | undefined)[]): string[] {
+  const out: string[] = [];
+  for (const m of [first, ...rest.map((r) => normaliseMerchant(r))]) {
+    if (m && !out.some((x) => x.toLowerCase() === m.toLowerCase())) out.push(m);
+  }
+  return out;
 }
 
 function readLocalDeployments(): LocalDeployments | null {
@@ -68,7 +107,8 @@ function readLocalDeployments(): LocalDeployments | null {
  * - otherwise local Anvil (31337): ../contracts/deployments/31337.json (written by local-dev.sh) is the source of
  *   truth, so a fresh `local-dev.sh` run always wins over stale env values; NEXT_PUBLIC_* only fill in when the
  *   file is missing.
- * NEXT_PUBLIC_DEMO_MERCHANT (handle or address) picks the Guest Checkout merchant in either mode.
+ * NEXT_PUBLIC_DEMO_MERCHANT (handle or address) picks the Guest Checkout merchant in either mode;
+ * NEXT_PUBLIC_DEMO_MERCHANTS (comma-separated) adds more merchants next to deployments/31337.json's demoMerchants.
  */
 export function getAppConfig(): AppConfig {
   const mode = env("NEXT_PUBLIC_CHAIN_MODE") === "mainnet" ? "mainnet" : "local";
@@ -85,12 +125,14 @@ export function getAppConfig(): AppConfig {
       hub,
       agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")) ?? MAINNET_AGENT_ID,
       usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT,
+      tokens: { ...MAINNET_TOKENS, USDT: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT },
       deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
       testAccounts: [],
       siteUrl,
       explorerTxBase: "https://bscscan.com/tx/",
       configSource: hub ? "env" : "missing",
       demoMerchant: merchantOverride,
+      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
       demoSponsor: null,
     };
   }
@@ -107,12 +149,14 @@ export function getAppConfig(): AppConfig {
       hub: envHub,
       agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")),
       usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")),
+      tokens: tokensFrom(undefined, toAddress(env("NEXT_PUBLIC_USDT_ADDRESS"))),
       deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
       testAccounts: parseTestAccounts(env("NEXT_PUBLIC_TEST_ACCOUNTS")),
       siteUrl,
       explorerTxBase: null,
       configSource: "env",
       demoMerchant: merchantOverride,
+      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
       demoSponsor: null,
     };
   }
@@ -123,6 +167,8 @@ export function getAppConfig(): AppConfig {
     if (address) testAccounts.push({ index: t.index ?? i, address, handle: t.handle ?? "" });
   });
   const hub = fileHub;
+  const usdt = toAddress(file?.usdt);
+  const demoMerchant = merchantOverride ?? normaliseMerchant(file?.demoMerchant);
   return {
     mode,
     chainId: 31337,
@@ -130,13 +176,16 @@ export function getAppConfig(): AppConfig {
     rpcUrl: file?.rpcUrl ?? env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
     hub,
     agentId: toAddress(file?.agentId),
-    usdt: toAddress(file?.usdt),
+    usdt,
+    // Older deployments files (before the multi-coin upgrade) have only `usdt`: those chains settle NATIVE + USDT.
+    tokens: tokensFrom(file?.tokens, usdt),
     deployBlock: file?.deployBlock !== undefined ? String(file.deployBlock) : "0",
     testAccounts,
     siteUrl,
     explorerTxBase: null,
     configSource: hub ? "deployments-file" : "missing",
-    demoMerchant: merchantOverride ?? normaliseMerchant(file?.demoMerchant),
+    demoMerchant,
+    merchants: merchantList(demoMerchant, [...(file?.demoMerchants ?? []), ...(env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")]),
     demoSponsor: normaliseMerchant(file?.demoSponsor),
   };
 }

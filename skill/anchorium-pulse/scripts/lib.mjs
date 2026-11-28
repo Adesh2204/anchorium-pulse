@@ -12,7 +12,18 @@ export const MAINNET = {
   rpcUrl: "https://bsc-rpc.publicnode.com",
   agentId: "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F",
   usdt: "0x55d398326f99059fF775485246999027B3197955",
+  /** 18-decimal BSC-pegged coins. The hub settles one only after its owner calls setTokenAllowed(token, true). */
+  tokens: {
+    USDT: "0x55d398326f99059fF775485246999027B3197955",
+    USDC: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
+    BTC: "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c",
+    SOL: "0x570A5D26f7765Ecb712C0924E4De545B89fD43dF",
+    NEAR: "0x1Fa4a73a3F0133f0025378af00236f3aBDEE5D63",
+    ETH: "0x2170Ed0880ac9A755fd29B2688956BD959F933F8",
+  },
 };
+/** Settlement coins besides NATIVE (the zero address), in the web app's picker order. */
+export const TOKEN_COINS = ["USDT", "USDC", "BTC", "SOL", "NEAR", "ETH"];
 export const FIATS = ["INR", "USD", "EUR"];
 export const MAX_MEMO_BYTES = 64;
 
@@ -38,6 +49,8 @@ export function loadConfig({ chain = "mainnet", hub, rpc } = {}) {
     rpcUrl: rpc ?? process.env.ANCHORIUM_RPC_URL ?? dep?.rpcUrl ?? (local ? "http://127.0.0.1:8545" : MAINNET.rpcUrl),
     hub: hubAddress && isAddress(hubAddress) ? getAddress(hubAddress) : null,
     usdt: local ? dep?.usdt ?? null : MAINNET.usdt,
+    // Coin → token address: local-dev.sh writes a tokens map (older deployments files only have usdt).
+    tokens: local ? { ...(dep?.usdt ? { USDT: dep.usdt } : {}), ...(dep?.tokens ?? {}) } : MAINNET.tokens,
     agentId: local ? dep?.agentId ?? null : MAINNET.agentId,
     deployment: dep,
   };
@@ -62,14 +75,23 @@ export function addr(value, name) {
   return getAddress(value);
 }
 
+/** NATIVE, a coin symbol (USDT, USDC, BTC, SOL, NEAR, ETH) or a raw token address → the token address. */
 export function tokenAddress(token, cfg) {
   const t = String(token ?? "NATIVE").toUpperCase();
   if (t === "NATIVE") return NATIVE;
-  if (t === "USDT") {
-    if (!cfg.usdt) throw new Error("USDT address unknown for this chain");
-    return getAddress(cfg.usdt);
+  if (TOKEN_COINS.includes(t)) {
+    const a = cfg.tokens?.[t] ?? (t === "USDT" ? cfg.usdt : null);
+    if (!a) throw new Error(`${t} address unknown for this chain${cfg.chain === "local" ? " (re-run ./contracts/script/local-dev.sh)" : ""}`);
+    return getAddress(a);
   }
   return addr(token, "token");
+}
+
+/** The coin symbol of a token address on this chain ("SOL"), or "token" for an address outside the list. */
+export function tokenSymbol(address, cfg) {
+  if (!address || String(address).toLowerCase() === NATIVE) return "Native";
+  const hit = Object.entries(cfg.tokens ?? {}).find(([coin, a]) => coin !== "NATIVE" && a && a.toLowerCase() === String(address).toLowerCase());
+  return hit ? hit[0] : "token";
 }
 
 const enc = (functionName, args = []) => encodeFunctionData({ abi: hubAbi, functionName, args });

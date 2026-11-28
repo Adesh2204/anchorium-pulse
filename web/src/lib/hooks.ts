@@ -5,9 +5,11 @@ import { useCallback, useEffect, useState } from "react";
 import { erc20Abi, getAddress, isAddress, zeroAddress, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
 import { useConnection, useSendTransaction } from "wagmi";
 import { useApp } from "@/components/app-context";
+import { useAuthGate, type PaymentSummary } from "@/components/auth-gate-modal";
 import { useToast } from "@/components/toast";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
+import type { Coin } from "./coins";
 import type { AppConfig } from "./config-types";
 import { describeTxError, isUserRejection } from "./errors";
 import { hexToFiat, type Fiat } from "./fiat";
@@ -247,7 +249,21 @@ export type Quote = {
   shares?: number;
   totalFiatMinor?: string;
   splitSummary?: string;
-  rates: { fiatPerUsd: number; fxSource: string; nativeUsd: number | null; priceSource: string | null; fallback: boolean };
+  token: Coin;
+  tokenSymbol: string;
+  tokenAddress: Address | null;
+  /** hub.allowedToken for this coin: false means "Quote Ready (Enable on Hub)" and paying would revert. */
+  tokenAllowed: boolean | null;
+  usdPrice: number;
+  rates: {
+    fiatPerUsd: number;
+    fxSource: string;
+    coinUsd: number;
+    coinSpotUsd: number | null;
+    nativeUsd: number | null;
+    priceSource: string | null;
+    fallback: boolean;
+  };
   warnings: string[];
 };
 
@@ -282,21 +298,27 @@ export type TxState = { phase: TxPhase; step: number; total: number; label: stri
 const IDLE: TxState = { phase: "idle", step: 0, total: 0, label: "", hash: null, error: null };
 
 /**
- * Runs one or more steps (e.g. USDT approve → hub call): simulate with eth_call (decoded revert reasons), ask the
- * wallet to send, wait for the receipt, then refresh every hub query.
+ * Runs one or more steps (e.g. token approve → hub call): simulate with eth_call (decoded revert reasons), ask the
+ * wallet to send, wait for the receipt, then refresh every hub query. Payments pass a `summary`: the Touch ID / PIN
+ * gate must confirm it on this device before anything is simulated or sent. Non-payment actions pass null.
  */
 export function useTxRunner() {
   const { cfg, publicClient } = useApp();
   const { address } = useConnection();
   const { mutateAsync } = useSendTransaction();
+  const { authorize } = useAuthGate();
   const queryClient = useQueryClient();
   const toast = useToast();
   const [state, setState] = useState<TxState>(IDLE);
 
   const run = useCallback(
-    async (steps: TxStep[]): Promise<{ hash: Hex; receipt: TransactionReceipt } | null> => {
+    async (steps: TxStep[], summary: PaymentSummary | null): Promise<{ hash: Hex; receipt: TransactionReceipt } | null> => {
       if (!address) {
         toast({ kind: "info", title: "Connect a wallet first" });
+        return null;
+      }
+      if (summary && !(await authorize(summary))) {
+        toast({ kind: "info", title: "Payment not authorized", body: "Nothing was signed or sent." });
         return null;
       }
       let last: { hash: Hex; receipt: TransactionReceipt } | null = null;
@@ -324,7 +346,7 @@ export function useTxRunner() {
         void queryClient.invalidateQueries({ queryKey: ["stats"] });
       }
     },
-    [address, cfg.chainId, mutateAsync, publicClient, queryClient, toast],
+    [address, authorize, cfg.chainId, mutateAsync, publicClient, queryClient, toast],
   );
 
   const reset = useCallback(() => setState(IDLE), []);
@@ -346,12 +368,12 @@ export function txPhaseLabel(s: TxState): string {
   }
 }
 
-/** Current USDT allowance of `owner` for the hub (null if unknown). */
-export async function readUsdtAllowance(client: PublicClient, cfg: AppConfig, owner: Address): Promise<bigint | null> {
-  if (!cfg.usdt || !cfg.hub) return null;
+/** Current allowance of `owner` for the hub on an ERC-20 coin (null if unknown, or for the native coin). */
+export async function readTokenAllowance(client: PublicClient, cfg: AppConfig, token: Address | null, owner: Address): Promise<bigint | null> {
+  if (!token || token === zeroAddress || !cfg.hub) return null;
   try {
     return await client.readContract({
-      address: cfg.usdt,
+      address: token,
       abi: erc20Abi,
       functionName: "allowance",
       args: [owner, cfg.hub],
@@ -359,6 +381,31 @@ export async function readUsdtAllowance(client: PublicClient, cfg: AppConfig, ow
   } catch {
     return null;
   }
+}
+
+export type CoinStatus = {
+  coin: Coin;
+  label: string;
+  name: string;
+  address: Address | null;
+  allowed: boolean | null;
+  usdPrice: number | null;
+  fallback: boolean;
+};
+
+/** Every settlement coin with its hub allowlist status and live USD price (refreshed each minute). */
+export function useCoins() {
+  return useQuery({
+    queryKey: ["coins"],
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    queryFn: async (): Promise<CoinStatus[]> => {
+      const res = await fetch("/api/coins", { cache: "no-store" });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error ?? "Coins unavailable");
+      return json.coins as CoinStatus[];
+    },
+  });
 }
 
 // ───────────────────────────── escrows + splits ─────────────────────────────

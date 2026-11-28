@@ -17,6 +17,10 @@ export async function GET() {
       agentId: cfg.agentId,
       usdt: cfg.usdt,
       native: "0x0000000000000000000000000000000000000000",
+      // Settlement coins deployed on this chain (each still needs hub.allowedToken to settle).
+      tokens: cfg.tokens,
+      // Guest Checkout merchant handles (each one is opted in on-chain before it can sell).
+      merchants: cfg.merchants,
       deployBlock: cfg.deployBlock,
       configSource: cfg.configSource,
       // Backend label only ("mongodb" | "local-file"); connection details never leave the server.

@@ -1,6 +1,8 @@
 import { parseEther } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { getPublicClient } from "./chain.server";
+import { COINS, type Coin } from "./coins";
+import { MAINNET_REFERENCE_RPC } from "./config.server";
 import type { AppConfig } from "./config-types";
 import type { Fiat } from "./fiat";
 import { NATIVE_TOKEN } from "./hub-calls";
@@ -97,21 +99,155 @@ export async function getNativeUsdE8(cfg: AppConfig): Promise<NativePrice> {
     }
   }
   if (!result) {
-    try {
-      // CoinGecko's API id for the BSC native coin.
-      const j = (await getJson("https://api.coingecko.com/api/v3/simple/price?ids=binancecoin&vs_currencies=usd")) as Record<
-        string,
-        { usd?: unknown }
-      >;
-      const usd = j?.binancecoin?.usd;
-      if (validRate(usd)) {
-        result = { usdE8: BigInt(Math.round(usd * 1e8)), source: "coingecko", fetchedAt: Date.now(), fallback: false };
-      }
-    } catch {
-      /* fall through */
-    }
+    const spot = await getSpotPrices();
+    const usd = spot.usd.NATIVE;
+    if (validRate(usd)) result = { usdE8: BigInt(Math.round(usd * 1e8)), source: spot.source.NATIVE ?? "coingecko", fetchedAt: spot.fetchedAt, fallback: false };
   }
   result ??= { usdE8: FALLBACK_NATIVE_USD_E8, source: "fallback (offline)", fetchedAt: Date.now(), fallback: true };
   priceCache.set(key, result);
   return result;
+}
+
+// ───────────────────────────── multi-coin spot prices ─────────────────────────────
+
+/** Price API ids. "binancecoin" is CoinGecko's id for the chain's native gas coin (an API key, never shown in the UI). */
+const GECKO_IDS: Record<Coin, string> = {
+  USDT: "tether",
+  NATIVE: "binancecoin",
+  USDC: "usd-coin",
+  BTC: "bitcoin",
+  SOL: "solana",
+  NEAR: "near",
+  ETH: "ethereum",
+};
+/** Second source (Coinbase public exchange rates) for the coins it lists. */
+const COINBASE_CODES: Partial<Record<Coin, string>> = { USDT: "USDT", USDC: "USDC", BTC: "BTC", SOL: "SOL", NEAR: "NEAR", ETH: "ETH" };
+/** Last-resort prices, flagged as fallback wherever they are used (late-2026 levels). */
+const FALLBACK_USD: Record<Exclude<Coin, "NATIVE">, number> = { USDT: 1, USDC: 1, BTC: 60_000, SOL: 71, NEAR: 3, ETH: 1_650 };
+
+type Spot = { usd: Partial<Record<Coin, number>>; source: Partial<Record<Coin, string>>; fetchedAt: number };
+let spotCache: Spot | null = null;
+let spotInFlight: Promise<Spot> | null = null;
+
+/** Live USD spot prices for all seven coins: CoinGecko, then Coinbase for anything missing. Cached 60 s. */
+export async function getSpotPrices(): Promise<Spot> {
+  if (spotCache && Date.now() - spotCache.fetchedAt < TTL_MS) return spotCache;
+  spotInFlight ??= (async () => {
+    const usd: Spot["usd"] = {};
+    const source: Spot["source"] = {};
+    try {
+      const ids = COINS.map((c) => GECKO_IDS[c]).join(",");
+      const j = (await getJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`)) as Record<string, { usd?: unknown }>;
+      for (const c of COINS) {
+        const v = j?.[GECKO_IDS[c]]?.usd;
+        if (validRate(v)) {
+          usd[c] = v;
+          source[c] = "coingecko";
+        }
+      }
+    } catch {
+      /* try the next source */
+    }
+    if (COINS.some((c) => COINBASE_CODES[c] && usd[c] === undefined)) {
+      try {
+        const j = (await getJson("https://api.coinbase.com/v2/exchange-rates?currency=USD")) as { data?: { rates?: Record<string, unknown> } };
+        for (const c of COINS) {
+          const code = COINBASE_CODES[c];
+          if (!code || usd[c] !== undefined) continue;
+          const perUsd = Number(j?.data?.rates?.[code]);
+          if (validRate(perUsd)) {
+            usd[c] = 1 / perUsd;
+            source[c] = "coinbase";
+          }
+        }
+      } catch {
+        /* fallbacks below */
+      }
+    }
+    spotCache = { usd, source, fetchedAt: Date.now() };
+    return spotCache;
+  })().finally(() => {
+    spotInFlight = null;
+  });
+  return spotInFlight;
+}
+
+export type CoinPrice = {
+  usdE8: bigint;
+  source: string;
+  fallback: boolean;
+  fetchedAt: number;
+  /** Live market price for display (stablecoins settle at $1 but can trade slightly off it). */
+  spotUsd: number | null;
+};
+
+/**
+ * USD price per whole coin (8 decimals) for every coin. NATIVE prefers the hub's own oracle (the price the contract
+ * records); USDT and USDC settle at $1, matching the hub's USD accounting for USDT; BTC, SOL, NEAR and ETH use live
+ * spot prices, with flagged fallbacks when every source is down.
+ */
+export async function getCoinPrices(cfg: AppConfig): Promise<Record<Coin, CoinPrice>> {
+  const [spot, native] = await Promise.all([getSpotPrices(), getNativeUsdE8(cfg)]);
+  const out = {} as Record<Coin, CoinPrice>;
+  for (const coin of COINS) {
+    const live = spot.usd[coin];
+    if (coin === "NATIVE") {
+      out.NATIVE = { usdE8: native.usdE8, source: native.source, fallback: native.fallback, fetchedAt: native.fetchedAt, spotUsd: validRate(live) ? live : null };
+    } else if (coin === "USDT" || coin === "USDC") {
+      out[coin] = { usdE8: 100_000_000n, source: "1:1 USD peg", fallback: false, fetchedAt: spot.fetchedAt, spotUsd: validRate(live) ? live : null };
+    } else if (validRate(live)) {
+      out[coin] = { usdE8: BigInt(Math.round(live * 1e8)), source: spot.source[coin] ?? "coingecko", fallback: false, fetchedAt: spot.fetchedAt, spotUsd: live };
+    } else {
+      out[coin] = { usdE8: BigInt(Math.round(FALLBACK_USD[coin] * 1e8)), source: "fallback (offline)", fallback: true, fetchedAt: Date.now(), spotUsd: null };
+    }
+  }
+  return out;
+}
+
+// ───────────────────────────── network fee estimate ─────────────────────────────
+
+/**
+ * Gas a sponsor spends on one Guest Checkout order, measured on AgentPayHub: token coins = exact approve (46k) +
+ * createEscrow (273k) + releaseEscrow (125k); the native coin needs no approval (173k + 125k).
+ */
+export const ORDER_GAS_UNITS = { token: 445_000n, native: 300_000n } as const;
+/** BSC's typical gas price when the live read fails (0.05 gwei). */
+const FALLBACK_GAS_PRICE_WEI = 50_000_000n;
+
+let gasCache: { at: number; key: string; wei: bigint; source: string; fallback: boolean } | null = null;
+
+/** Live gas price of the configured chain; local Anvil uses mainnet's live price as the reference (its own gas is free). */
+async function referenceGasPrice(cfg: AppConfig): Promise<{ wei: bigint; source: string; fallback: boolean }> {
+  const key = cfg.mode === "mainnet" ? `${cfg.chainId}:${cfg.rpcUrl}` : "mainnet-reference";
+  if (gasCache && gasCache.key === key && Date.now() - gasCache.at < TTL_MS) return gasCache;
+  const client =
+    cfg.mode === "mainnet" ? getPublicClient(cfg) : getPublicClient({ ...cfg, mode: "mainnet", chainId: 56, rpcUrl: MAINNET_REFERENCE_RPC });
+  let value: { wei: bigint; source: string; fallback: boolean };
+  try {
+    const wei = await Promise.race([
+      client.getGasPrice(),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("gas price timeout")), 3_500)),
+    ]);
+    value = { wei, source: cfg.mode === "mainnet" ? "live gas price" : "live mainnet gas price (local test gas is free)", fallback: false };
+  } catch {
+    value = { wei: FALLBACK_GAS_PRICE_WEI, source: "typical 0.05 gwei (live gas price unavailable)", fallback: true };
+  }
+  gasCache = { at: Date.now(), key, ...value };
+  return value;
+}
+
+export type NetworkFeeEstimate = { inr: number; gasUnits: string; gasPriceWei: string; source: string; fallback: boolean };
+
+/** What the sponsor's escrow transactions cost in INR (the buyer pays none of it). */
+export async function estimateNetworkFee(cfg: AppConfig, coin: Coin, nativeUsdE8: bigint, inrPerUsd: number): Promise<NetworkFeeEstimate> {
+  const gas = await referenceGasPrice(cfg);
+  const units = coin === "NATIVE" ? ORDER_GAS_UNITS.native : ORDER_GAS_UNITS.token;
+  const usd = (Number(units * gas.wei) / 1e18) * (Number(nativeUsdE8) / 1e8);
+  return {
+    inr: Math.round(usd * inrPerUsd * 100) / 100,
+    gasUnits: units.toString(),
+    gasPriceWei: gas.wei.toString(),
+    source: gas.source,
+    fallback: gas.fallback,
+  };
 }

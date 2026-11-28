@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Anchorium Pulse: full architecture check (all six nodes + the Guest Checkout E2E) on local Anvil, chainId 31337.
+// Anchorium Pulse: full architecture check (all six nodes, seven-coin settlement, the three verified merchants and
+// connected crypto websites, plus the Guest Checkout E2E) on local Anvil, chainId 31337.
 // Zero real money: every transaction goes to the local chain via eth_sendTransaction / personal_sign from Anvil's
 // unlocked dev accounts, so no private key is read, typed or needed.
 //
@@ -15,11 +16,13 @@
 //         --sponsor priya     sponsor the E2E order as priya.ai (by default a spare Anvil account gets a mock
 //                             Agent ID, so priya.ai's first release to chai.ai stays fresh for the browser demo)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve as resolvePath } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseEnv } from "node:util";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const WEB = join(ROOT, "web");
@@ -40,6 +43,13 @@ try {
   process.exit(1);
 }
 const { createPublicClient, createWalletClient, decodeFunctionData, defineChain, encodeFunctionData, erc20Abi, getAddress, http, parseAbi, parseEventLogs } = viem;
+// viem/accounts derives Anvil's public dev keys for the secrets scan (they hold test coins on local chains only).
+let viemAccounts = null;
+try {
+  viemAccounts = await import(pathToFileURL(createRequire(join(WEB, "package.json")).resolve("viem/accounts")).href);
+} catch {
+  /* the secrets scan then whitelists nothing */
+}
 
 // ───────────────────────────── results ─────────────────────────────
 
@@ -51,6 +61,8 @@ const NODES = {
   n4: "4 AgentPayHub contract",
   n5: "5 Agent ID (Option A) + price feed",
   n6: "6 Receipts + trust score",
+  coins: "7 Seven-coin settlement",
+  market: "8 Merchants + connected sites",
   e2e: "E2E Guest Checkout",
   priv: "Privacy + bad input",
   ui: "Build + pages",
@@ -94,13 +106,17 @@ const roleAccount = (handle) => dep.testAccounts?.find((a) => a.handle === handl
 const MERCHANT = roleAccount(dep.demoMerchant ?? "chai");
 const PRIYA = roleAccount(dep.demoSponsor ?? "priya");
 const RAVI = roleAccount("ravi");
-if (!MERCHANT || !PRIYA || !RAVI) {
-  console.error("31337.json lacks the chai / priya / ravi roles. Re-run ./contracts/script/local-dev.sh");
+const CLOUDNODE = roleAccount("cloudnode");
+const GLOBALPASS = roleAccount("globalpass");
+if (!MERCHANT || !PRIYA || !RAVI || !CLOUDNODE || !GLOBALPASS) {
+  console.error("31337.json lacks the chai / priya / ravi / cloudnode / globalpass roles. Re-run ./contracts/script/local-dev.sh");
   process.exit(1);
 }
 const chai = getAddress(MERCHANT.address);
 const priya = getAddress(PRIYA.address);
 const ravi = getAddress(RAVI.address);
+const cloudnode = getAddress(CLOUDNODE.address);
+const globalpass = getAddress(GLOBALPASS.address);
 
 const chain = defineChain({ id: 31337, name: "Anvil", nativeCurrency: { name: "Test coin", symbol: "ETH", decimals: 18 }, rpcUrls: { default: { http: [RPC] } } });
 const pub = createPublicClient({ chain, transport: http(RPC) });
@@ -109,6 +125,19 @@ const read = (functionName, args = []) => pub.readContract({ address: HUB, abi: 
 const usdtBalance = (who) => pub.readContract({ address: USDT, abi: erc20Abi, functionName: "balanceOf", args: [who] });
 const same = (a, b) => !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 const E18 = 10n ** 18n;
+const ZERO = "0x0000000000000000000000000000000000000000";
+
+// The seven settlement coins (web/src/lib/coins.ts) and their mock tokens from local-dev.sh.
+const COIN_LIST = ["USDT", "NATIVE", "USDC", "BTC", "SOL", "NEAR", "ETH"];
+const COIN_DECIMALS = { USDT: 2, NATIVE: 4, USDC: 2, BTC: 6, SOL: 4, NEAR: 2, ETH: 4 };
+const coinLabel = (coin) => (coin === "NATIVE" ? "Native" : coin);
+const TOKENS = Object.fromEntries(Object.entries(dep.tokens ?? { NATIVE: ZERO, USDT: dep.usdt }).map(([k, v]) => [k, getAddress(v)]));
+const coinBalance = (coin, who) =>
+  coin === "NATIVE" ? pub.getBalance({ address: who }) : pub.readContract({ address: TOKENS[coin], abi: erc20Abi, functionName: "balanceOf", args: [who] });
+// The named demo roles (chai, priya, ravi, cloudnode, globalpass) never act as the test sponsor.
+const RESERVED = new Set((dep.testAccounts ?? []).map((a) => a.address.toLowerCase()));
+// Spare test sponsors are topped up to these mock balances (the same sizes local-dev.sh mints).
+const MOCK_TOPUP = { USDT: 1_000n * E18, USDC: 10_000n * E18, BTC: 2n * E18, SOL: 500n * E18, NEAR: 20_000n * E18, ETH: 30n * E18 };
 
 function explain(error) {
   let e = error;
@@ -215,6 +244,61 @@ function findBin(name) {
 const tmp = mkdtempSync(join(tmpdir(), "anchorium-arch-"));
 const RESTRICTED = /\bUPI\b|\bBNB\b|binance/i;
 const ORDER_RE = /^AP-\d{4,6}$/;
+const LIFECYCLE = "ESCROW_LOCKED → PAYMENT_REPORTED → COMPLETED";
+const weiText = (wei, coin) => `${(Number(wei) / 1e18).toLocaleString("en-US", { maximumFractionDigits: (COIN_DECIMALS[coin] ?? 4) + 2 })} ${coinLabel(coin)}`;
+
+// ───────────────────────────── order store (read-only checks) ─────────────────────────────
+
+/** web/.env.local as a plain object: never copied into process.env, never printed. */
+function readEnvLocal() {
+  try {
+    return parseEnv(readFileSync(join(WEB, ".env.local"), "utf8"));
+  } catch {
+    return {};
+  }
+}
+/** Error text without connection strings or user:password@ parts. */
+const scrub = (text) =>
+  String(text ?? "")
+    .replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "mongodb://<redacted>")
+    .replace(/\/\/[^\s/@]+@/g, "//<redacted>@")
+    .slice(0, 200);
+let mongo = null; // { client, db, dbName }
+async function mongoDb() {
+  if (mongo) return mongo.db;
+  const local = readEnvLocal();
+  // Same precedence as Next.js: real environment variables first, then web/.env.local.
+  const uri = process.env.MONGODB_URI?.trim() || local.MONGODB_URI?.trim();
+  const dbName = process.env.MONGODB_DB_NAME?.trim() || local.MONGODB_DB_NAME?.trim() || "anchorium_pulse";
+  if (!uri) throw new Error("MONGODB_URI isn't set for this script, but the server reports MongoDB storage");
+  let MongoClient;
+  try {
+    ({ MongoClient } = await import(pathToFileURL(createRequire(join(WEB, "package.json")).resolve("mongodb")).href));
+  } catch {
+    throw new Error("the mongodb driver isn't installed in web/node_modules");
+  }
+  try {
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 15_000 });
+    await client.connect();
+    mongo = { client, db: client.db(dbName), dbName };
+    return mongo.db;
+  } catch (error) {
+    throw new Error(`MongoDB connection failed: ${scrub(error?.message)}`);
+  }
+}
+/** An order's stored record, read straight from the server's store (MongoDB `guest_orders` or the local JSON file). */
+async function storedOrder(id) {
+  if (serverCfg.json?.orderStorage === "mongodb") {
+    const db = await mongoDb();
+    try {
+      return await db.collection("guest_orders").findOne({ orderId: id }, { projection: { _id: 0 } });
+    } catch (error) {
+      throw new Error(`MongoDB read failed: ${scrub(error?.message)}`);
+    }
+  }
+  const file = resolvePath(WEB, process.env.ORDERS_FILE?.trim() || join(".data", "orders.json"));
+  return (JSON.parse(readFileSync(file, "utf8")).orders ?? []).find((o) => o.id === id) ?? null;
+}
 
 // ───────────────────────────── 0. preflight ─────────────────────────────
 
@@ -257,8 +341,18 @@ check(
     `orderStorage ${got}${leaks ? " · LEAKS A CONNECTION STRING" : ""}`,
   );
 }
-const [chaiActive, priyaHolder, raviProfile] = await Promise.all([read("getProfile", [chai]), read("isAgentHolder", [priya]), read("getProfile", [ravi])]);
-check(NODES.pre, "Roles: chai.ai active merchant, priya.ai holder, ravi.ai never opted in", chaiActive.active && priyaHolder && !raviProfile.active);
+const [chaiActive, cloudActive, globalActive, priyaHolder, raviProfile] = await Promise.all([
+  read("getProfile", [chai]),
+  read("getProfile", [cloudnode]),
+  read("getProfile", [globalpass]),
+  read("isAgentHolder", [priya]),
+  read("getProfile", [ravi]),
+]);
+check(
+  NODES.pre,
+  "Roles: chai.ai, cloudnode.ai, globalpass.ai active merchants; priya.ai holder; ravi.ai never opted in",
+  chaiActive.active && cloudActive.active && globalActive.active && priyaHolder && !raviProfile.active,
+);
 
 // ───────────────────────────── 4. contract ─────────────────────────────
 
@@ -334,6 +428,22 @@ await guard(NODES.n2, "web = skill calldata", async () => {
   const pick = (steps) => JSON.stringify((steps ?? []).map((s) => [s.to.toLowerCase(), String(s.value), s.data, s.cli]));
   check(NODES.n2, "Web app and skill build identical calldata + baw commands (₹850 USDT escrow)", q.json.steps?.length === 2 && pick(q.json.steps) === pick(enc.steps), `${enc.steps?.length} steps`);
 });
+await guard(NODES.n2, "web = skill calldata (SOL)", async () => {
+  // Any coin but Native approves the token actually paid: the skill must target SOL itself, exactly like the web quote.
+  const memo = "Parity check";
+  const q = await api(`/api/quote?fiat=INR&amount=850&token=SOL&action=pay&recipient=cloudnode.ai&memo=${encodeURIComponent(memo)}&from=${priya}`);
+  if (q.status !== 200) throw new Error(`quote HTTP ${q.status}: ${q.json?.error}`);
+  const args = ["payInstant", "--recipient", cloudnode, "--token", "SOL", "--amountWei", q.json.tokenAmountWei, "--fiat", "INR"];
+  args.push("--fiatMinor", String(q.json.fiatAmountMinor), "--memo", memo, "--from", priya, "--chain", "local", "--json");
+  const enc = JSON.parse(execFileSync(process.execPath, [ENCODE, ...args], { cwd: SKILL, encoding: "utf8" }));
+  const pick = (steps) => JSON.stringify((steps ?? []).map((s) => [s.to.toLowerCase(), String(s.value), s.data, s.cli]));
+  check(
+    NODES.n2,
+    "Web app and skill build identical calldata + baw commands (₹850 SOL instant pay: approve SOL → payInstant)",
+    q.json.steps?.length === 2 && same(enc.steps?.[0]?.to, TOKENS.SOL) && pick(q.json.steps) === pick(enc.steps),
+    `${enc.steps?.map((s) => s.label).join(" → ")}`,
+  );
+});
 
 const skillDoc = readFileSync(join(SKILL, "SKILL.md"), "utf8");
 check(
@@ -343,12 +453,29 @@ check(
 );
 
 section(NODES.n1);
+// 7 coins × 3 currencies. Each quote carries the token, its exact amount at the coin's display precision
+// (BTC 6, ETH/SOL/Native 4, NEAR/USDT/USDC 2 decimals), the live USD price, calldata and the baw preview.
+const QUOTE_AMOUNT = { INR: "850", USD: "10", EUR: "10" };
+const fractionDigits = (text) => (/^[\d,]*\.?(\d*)/.exec(String(text ?? "").trim())?.[1] ?? "").length;
 for (const fiat of ["INR", "USD", "EUR"]) {
-  for (const token of ["NATIVE", "USDT"]) {
+  for (const token of COIN_LIST) {
     await guard(NODES.n1, `quote ${fiat}/${token}`, async () => {
-      const q = await api(`/api/quote?fiat=${fiat}&amount=50&token=${token}&action=pay&recipient=chai.ai`);
-      const ok = q.status === 200 && q.json?.ok && BigInt(q.json.tokenAmountWei) > 0n && q.json.fiat === fiat;
-      check(NODES.n1, `/api/quote ${fiat} → ${token} (Instant Pay to chai.ai)`, ok, ok ? `${q.json.fiatAmountFormatted} ≈ ${q.json.tokenAmountFormatted}` : `HTTP ${q.status}`);
+      const q = await api(`/api/quote?fiat=${fiat}&amount=${QUOTE_AMOUNT[fiat]}&token=${token}&action=pay&recipient=chai.ai`);
+      const j = q.json;
+      const ok =
+        q.status === 200 &&
+        j?.ok &&
+        BigInt(j.tokenAmountWei) > 0n &&
+        j.fiat === fiat &&
+        j.token === token &&
+        j.tokenSymbol === coinLabel(token) &&
+        same(j.tokenAddress, TOKENS[token]) &&
+        j.usdPrice > 0 &&
+        /^0x[0-9a-f]{8,}/i.test(j.calldata ?? "") &&
+        /baw contract-call preview/.test(j.cli ?? "") &&
+        String(j.tokenAmountFormatted).endsWith(` ${coinLabel(token)}`) &&
+        fractionDigits(j.tokenAmountFormatted) <= COIN_DECIMALS[token];
+      check(NODES.n1, `/api/quote ${fiat} → ${token} (Instant Pay to chai.ai)`, ok, ok ? `${j.fiatAmountFormatted} ≈ ${j.tokenAmountFormatted}` : `HTTP ${q.status} ${j?.error ?? ""}`);
     });
   }
 }
@@ -476,25 +603,36 @@ check(NODES.priv, "Unknown /order and /split ids are real 404s", page404.status 
 
 section(NODES.e2e);
 let e2e = null; // { id, key, releaseTx, trustAfter }
+let SPONSOR = null; // the spare dev account that sponsors every test order
 
 async function pickSponsor() {
   if (opt("--sponsor") === "priya") return { address: priya, handle: "priya", note: "priya.ai (forced)" };
   const accounts = (await pub.request({ method: "eth_accounts" })).map((a) => getAddress(a));
-  for (let i = 3; i < accounts.length; i++) {
+  for (let i = 0; i < accounts.length; i++) {
     const a = accounts[i];
+    // Never a named demo role (older deployment files without testAccounts: skip #0–#2 as before).
+    if (RESERVED.has(a.toLowerCase()) || (!RESERVED.size && i < 3)) continue;
     const holder = await read("isAgentHolder", [a]);
     if (holder && (await read("hasReleasedTo", [a, chai]))) continue;
     if (!holder) await send(a, { to: AGENT, data: encodeFunctionData({ abi: mockAgentAbi, functionName: "mint", args: [a, `e2e-sponsor-${i}`] }) });
-    if ((await usdtBalance(a)) < 100n * E18) await send(a, { to: USDT, data: encodeFunctionData({ abi: mockUsdtAbi, functionName: "mint", args: [a, 1_000n * E18] }) });
+    // Mock test coins only (the local mock tokens mint permissionlessly).
+    let minted = false;
+    for (const [coin, amount] of Object.entries(MOCK_TOPUP)) {
+      if (!TOKENS[coin] || (await coinBalance(coin, a)) >= amount / 10n) continue;
+      await send(a, { to: TOKENS[coin], data: encodeFunctionData({ abi: mockUsdtAbi, functionName: "mint", args: [a, amount] }) });
+      minted = true;
+    }
     const handle = await pub.readContract({ address: AGENT, abi: mockAgentAbi, functionName: "handleOf", args: [a] });
-    return { address: a, handle, note: `Anvil #${i} ${handle}.ai${holder ? "" : " (mock Agent ID + 1,000 mock USDT minted locally)"}` };
+    const extras = [...(holder ? [] : ["mock Agent ID"]), ...(minted ? ["mock test coins"] : [])];
+    return { address: a, handle, note: `Anvil #${i} ${handle}.ai${extras.length ? ` (${extras.join(" + ")} minted locally)` : ""}` };
   }
   return { address: priya, handle: "priya", note: "priya.ai (no spare dev account left)" };
 }
 
 async function lockFor(order, sponsor, seconds = 2 * 3600) {
   const amount = BigInt(order.tokenAmountWei);
-  if (order.token === "USDT") await send(sponsor, { to: USDT, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [HUB, amount] }) });
+  // Every coin but NATIVE is an ERC-20: approve the exact amount first.
+  if (order.token !== "NATIVE") await send(sponsor, { to: order.tokenAddress, data: encodeFunctionData({ abi: erc20Abi, functionName: "approve", args: [HUB, amount] }) });
   const deadline = BigInt((await chainNow()) + seconds);
   const receipt = await send(sponsor, {
     to: HUB,
@@ -517,6 +655,7 @@ async function bindAs(order, sponsor, lock, payoutNote, signer = sponsor) {
 await guard(NODES.e2e, "Guest Checkout E2E", async () => {
   const sponsorInfo = await pickSponsor();
   const sponsor = sponsorInfo.address;
+  SPONSOR = sponsor;
   console.log(`  ····  sponsor: ${sponsorInfo.note}`);
 
   const before = {
@@ -531,9 +670,17 @@ await guard(NODES.e2e, "Guest Checkout E2E", async () => {
   const key = created.json?.buyerKey;
   check(
     NODES.e2e,
-    "1 Guest order created → OPEN (₹850, 10 USDT, chai.ai)",
-    created.status === 201 && o?.status === "OPEN" && ORDER_RE.test(o.id) && o.fiatAmountMinor === "85000" && o.tokenAmountWei === (10n * E18).toString() && same(o.merchant.address, chai) && !!key,
-    o ? `${o.id} · ${o.fiatAmountFormatted} · ${o.tokenAmountFormatted}` : `HTTP ${created.status} ${created.json?.error}`,
+    "1 Guest order created → OPEN (₹850 + ₹10 sponsor fee = ₹860 off-chain; 10 USDT on-chain to chai.ai)",
+    created.status === 201 &&
+      o?.status === "OPEN" &&
+      ORDER_RE.test(o.id) &&
+      o.fiatAmountMinor === "85000" &&
+      o.tokenAmountWei === (10n * E18).toString() &&
+      same(o.merchant.address, chai) &&
+      o.fees?.sponsorFeeFiatMinor === 1000 &&
+      o.fees?.totalBuyerPayableFiatMinor === 86000 &&
+      !!key,
+    o ? `${o.id} · ${o.fiatAmountFormatted} + ${o.fees?.sponsorFeeFormatted} = ${o.fees?.totalBuyerPayableFormatted} · ${o.tokenAmountFormatted}` : `HTTP ${created.status} ${created.json?.error}`,
   );
   if (!o) return;
   const desk0 = await api("/api/orders?scope=desk");
@@ -678,6 +825,337 @@ if (flag("--no-time-travel")) {
   });
 }
 
+/** Sponsor locks and binds, the buyer reports the off-chain payment, the sponsor releases; every status as reported. */
+async function runLifecycle(order, key, sponsor, merchantAddress, coin) {
+  const fresh = !(await read("hasReleasedTo", [sponsor, merchantAddress]));
+  const [before, trustBefore] = await Promise.all([coinBalance(coin, merchantAddress), read("trustScore", [merchantAddress])]);
+  const statuses = [];
+  const lock = await lockFor(order, sponsor);
+  const bound = await bindAs(order, sponsor, lock, "Bank transfer to the test sponsor, reference = order ID");
+  statuses.push(bound.json?.order?.status ?? `bind HTTP ${bound.status} ${bound.json?.error ?? ""}`.trim());
+  const paid = await post(`/api/orders/${order.id}/mark-paid`, { buyerRef: "REF-7731" }, { "x-buyer-key": key });
+  statuses.push(paid.json?.order?.status ?? `mark-paid HTTP ${paid.status} ${paid.json?.error ?? ""}`.trim());
+  const released = await send(sponsor, { to: HUB, data: encodeFunctionData({ abi: hubAbi, functionName: "releaseEscrow", args: [BigInt(lock.escrowId)] }) });
+  const confirmed = await post(`/api/orders/${order.id}/confirm-release`, { releaseTxHash: released.transactionHash });
+  statuses.push(confirmed.json?.order?.status ?? `confirm HTTP ${confirmed.status} ${confirmed.json?.error ?? ""}`.trim());
+  const [after, trustAfter] = await Promise.all([coinBalance(coin, merchantAddress), read("trustScore", [merchantAddress])]);
+  const done = (await api(`/api/orders/${order.id}`, { headers: { "x-buyer-key": key } })).json?.order;
+  return { statuses, gained: after - before, fresh, trustBefore, trustAfter, lock, releaseTx: released.transactionHash, done };
+}
+
+// ───────────────────────────── 7. seven-coin settlement ─────────────────────────────
+
+section(NODES.coins);
+const OWNER = getAddress(dep.owner ?? chai);
+const coinsTx = { instant: null, escrow: null };
+const sponsorFor = async () => SPONSOR ?? (SPONSOR = (await pickSponsor()).address);
+
+await guard(NODES.coins, "Hub allowlist", async () => {
+  const missing = COIN_LIST.filter((c) => !TOKENS[c]);
+  const erc20 = COIN_LIST.filter((c) => c !== "NATIVE" && TOKENS[c]);
+  const flags = await Promise.all(erc20.map((c) => read("allowedToken", [TOKENS[c]])));
+  const off = erc20.filter((_, i) => !flags[i]);
+  check(
+    NODES.coins,
+    "All 7 coins deployed on Anvil; the 6 ERC-20 mocks allowlisted with the existing setTokenAllowed",
+    !missing.length && !off.length,
+    missing.length ? `not deployed: ${missing.join(", ")}` : off.length ? `not allowlisted: ${off.join(", ")}` : COIN_LIST.map(coinLabel).join(" · "),
+  );
+});
+await guard(NODES.coins, "/api/coins", async () => {
+  const r = await api("/api/coins");
+  const coins = r.json?.coins ?? [];
+  const bad = COIN_LIST.filter((c) => {
+    const x = coins.find((k) => k.coin === c);
+    return !x || !same(x.address, TOKENS[c]) || x.allowed !== true || !(x.usdPrice > 0);
+  });
+  const fallback = coins.filter((c) => c.fallback).map((c) => c.label);
+  check(
+    NODES.coins,
+    "GET /api/coins: 7 coins, each deployed, enabled on the hub and priced",
+    r.status === 200 && coins.length === 7 && !bad.length,
+    bad.length ? `problem with ${bad.join(", ")}` : `${coins.map((c) => `${c.label} $${c.usdPrice}`).join(" · ")}${fallback.length ? ` · fallback price: ${fallback.join(", ")}` : ""}`,
+  );
+});
+await guard(NODES.coins, "Quote Ready toggle", async () => {
+  const toggle = (on) => send(OWNER, { to: HUB, data: encodeFunctionData({ abi: hubAbi, functionName: "setTokenAllowed", args: [TOKENS.ETH, on] }) });
+  let q = null;
+  let pv = null;
+  let listed = null;
+  await toggle(false);
+  try {
+    await sleep(3_600); // the server caches hub.allowedToken for 3 s on local chains
+    q = await api("/api/quote?fiat=INR&amount=850&token=ETH&action=pay&recipient=cloudnode.ai");
+    pv = await post("/api/orders/preview", { itemId: "privacy-domain", fiat: "INR", token: "ETH" });
+    listed = (await api("/api/coins")).json?.coins?.find((c) => c.coin === "ETH");
+  } finally {
+    await toggle(true);
+  }
+  check(
+    NODES.coins,
+    "setTokenAllowed(ETH, false) → quote still 200, flagged “quote-ready” (Enable on Hub); ETH orders refused (409)",
+    q?.status === 200 && q.json?.tokenStatus === "quote-ready" && q.json?.tokenAllowed === false && pv?.status === 409 && listed?.allowed === false,
+    `quote ${q?.status} ${q?.json?.tokenStatus} · preview ${pv?.status} · /api/coins allowed=${listed?.allowed}`,
+  );
+  await sleep(3_600);
+  const back = await post("/api/orders/preview", { itemId: "privacy-domain", fiat: "INR", token: "ETH" });
+  check(
+    NODES.coins,
+    "setTokenAllowed(ETH, true) → ETH orders price again",
+    back.status === 200 && back.json?.preview?.token === "ETH" && (await read("allowedToken", [TOKENS.ETH])),
+    back.json?.preview?.tokenAmountFormatted ?? `HTTP ${back.status} ${back.json?.error ?? ""}`,
+  );
+});
+await guard(NODES.coins, "SOL Instant Pay", async () => {
+  const payer = await sponsorFor();
+  const name = "Instant Pay ₹850 in SOL to cloudnode.ai, run from the quote's steps (exact approve → payInstant)";
+  const q = await api(`/api/quote?fiat=INR&amount=850&token=SOL&action=pay&recipient=cloudnode.ai&from=${payer}`);
+  const steps = q.json?.steps ?? [];
+  if (q.status !== 200 || !steps.length) return check(NODES.coins, name, false, `HTTP ${q.status} ${q.json?.error ?? ""}`);
+  const before = await coinBalance("SOL", cloudnode);
+  let last = null;
+  for (const s of steps) last = await send(payer, { to: s.to, data: s.data, value: BigInt(s.value ?? "0") });
+  const gained = (await coinBalance("SOL", cloudnode)) - before;
+  const call = decodeFunctionData({ abi: hubAbi, data: steps.at(-1).data });
+  const approveFirst = steps.length === 1 || /approve/i.test(steps[0].label);
+  const paidEvent = parseEventLogs({ abi: hubAbi, logs: last.logs, eventName: "PaymentSent" }).find((l) => same(l.address, HUB));
+  check(
+    NODES.coins,
+    name,
+    call.functionName === "payInstant" && same(call.args[1], TOKENS.SOL) && approveFirst && !!paidEvent && gained === BigInt(q.json.tokenAmountWei),
+    `${q.json.tokenAmountFormatted} · ${steps.map((s) => s.label).join(" → ")} · cloudnode.ai +${weiText(gained, "SOL")}`,
+  );
+  coinsTx.instant = last.transactionHash;
+});
+await guard(NODES.coins, "NEAR guest escrow", async () => {
+  const sponsor = await sponsorFor();
+  const created = await post("/api/orders", { itemId: "wireguard-vpn", fiat: "INR", token: "NEAR", buyerName: "Asha", confirmTotalMinor: 43_000 });
+  const o = created.json?.order;
+  const key = created.json?.buyerKey;
+  check(
+    NODES.coins,
+    "Guest order settled in NEAR: ₹425 + ₹5 sponsor fee = ₹430 off-chain → OPEN for cloudnode.ai",
+    created.status === 201 &&
+      o?.status === "OPEN" &&
+      o.token === "NEAR" &&
+      o.coinSymbol === "NEAR" &&
+      same(o.tokenAddress, TOKENS.NEAR) &&
+      same(o.merchant.address, cloudnode) &&
+      o.fees?.sponsorFeeFiatMinor === 500 &&
+      o.fees?.totalBuyerPayableFiatMinor === 43_000,
+    o ? `${o.id} · ${o.fiatAmountFormatted} + ${o.fees?.sponsorFeeFormatted} = ${o.fees?.totalBuyerPayableFormatted} · ${o.tokenAmountFormatted}` : `HTTP ${created.status} ${created.json?.error ?? ""}`,
+  );
+  if (!o) return;
+  const r = await runLifecycle(o, key, sponsor, cloudnode, "NEAR");
+  check(NODES.coins, `  NEAR escrow: OPEN → ${LIFECYCLE}, each step verified on-chain`, r.statuses.join(" → ") === LIFECYCLE, r.statuses.join(" → "));
+  check(NODES.coins, "  cloudnode.ai received exactly the locked NEAR", r.gained === BigInt(o.tokenAmountWei), `+${weiText(r.gained, "NEAR")} · escrow #${r.lock.escrowId}`);
+  coinsTx.escrow = r.releaseTx;
+});
+
+// ───────────────────────────── 8. merchants + connected sites ─────────────────────────────
+
+section(NODES.market);
+const BITLAUNCH = { siteUrl: "https://bitlaunch.io", siteName: "BitLaunch", itemName: "Hourly Cloud Server Credit", priceMinor: 85_000, fiat: "INR", token: "BTC", relay: "cloudnode" };
+let marketOrder = null; // { id, key, releaseTx }
+
+await guard(NODES.market, "/api/checkout", async () => {
+  const r = await api("/api/checkout");
+  const ms = r.json?.merchants ?? [];
+  const live = await Promise.all(ms.map(async (m) => Number(await read("trustScore", [m.address])) === m.trustScore));
+  const leaks = r.text.toLowerCase().includes(ravi.toLowerCase()) || /ravi\.ai/i.test(r.text);
+  check(
+    NODES.market,
+    "GET /api/checkout: chai.ai, cloudnode.ai, globalpass.ai active with live trust scores; ravi.ai never listed",
+    r.status === 200 && ms.map((m) => m.key).sort().join(",") === "chai,cloudnode,globalpass" && live.every(Boolean) && !leaks,
+    `${ms.map((m) => `${m.handle} trust ${m.trustScore}`).join(" · ")}${leaks ? " · LEAKS ravi" : ""}`,
+  );
+  const items = r.json?.items ?? [];
+  const per = Object.fromEntries(["chai", "cloudnode", "globalpass"].map((k) => [k, items.filter((i) => i.merchantKey === k).length]));
+  const unpriced = items.flatMap((i) => COIN_LIST.filter((c) => !(BigInt(i.tokenAmounts?.[c]?.wei ?? 0) > 0n)).map((c) => `${i.id}/${c}`));
+  check(
+    NODES.market,
+    "Catalogue: 9 items, 3 per merchant, each with an exact amount in all 7 coins",
+    items.length === 9 && Object.values(per).every((n) => n === 3) && !unpriced.length,
+    `${items.length} items · ${Object.entries(per).map(([k, n]) => `${k} ${n}`).join(", ")}${unpriced.length ? ` · unpriced: ${unpriced.slice(0, 4).join(", ")}` : ""}`,
+  );
+});
+await guard(NODES.market, "Settlement breakdown preview", async () => {
+  const r = await post("/api/orders/preview", BITLAUNCH);
+  const p = r.json?.preview;
+  const b = p?.breakdown;
+  check(
+    NODES.market,
+    "Breakdown for https://bitlaunch.io, ₹850 in BTC: +₹10 sponsor fee, ₹0 protocol fee, ₹0 gas for the buyer, ₹0 tax, total ₹860",
+    r.status === 200 &&
+      p?.kind === "site" &&
+      p.site?.url === "https://bitlaunch.io" &&
+      p.site?.name === "BitLaunch" &&
+      same(p.merchant?.address, cloudnode) &&
+      p.token === "BTC" &&
+      BigInt(p.tokenAmountWei) > 0n &&
+      b?.sponsorFeeFiatMinor === 1000 &&
+      b.sponsorFeeFormatted === "₹10" &&
+      b.totalBuyerPayableFiatMinor === 86_000 &&
+      b.totalBuyerPayableFormatted === "₹860" &&
+      b.protocolFeeFormatted === "₹0" &&
+      b.platformTaxFormatted === "₹0" &&
+      /VDA TDS/.test(b.taxNote ?? ""),
+    p ? `${b.itemFormatted} + ${b.sponsorFeeFormatted} = ${b.totalBuyerPayableFormatted} · ${p.tokenAmountFormatted} → ${p.merchant.handle} · sponsor's network fee ${b.networkFeeFormatted ?? "n/a"}` : `HTTP ${r.status} ${r.json?.error ?? ""}`,
+  );
+  const tier = async (priceMinor) => (await post("/api/orders/preview", { ...BITLAUNCH, token: "USDT", priceMinor })).json?.preview?.breakdown;
+  const lo = await tier(49_900);
+  const hi = await tier(50_000);
+  check(
+    NODES.market,
+    "Sponsor fee tiers: ₹499 → +₹5 (₹504), ₹500 → +₹10 (₹510)",
+    lo?.sponsorFeeFiatMinor === 500 && lo.totalBuyerPayableFiatMinor === 50_400 && hi?.sponsorFeeFiatMinor === 1000 && hi.totalBuyerPayableFiatMinor === 51_000,
+    `${lo?.totalBuyerPayableFormatted} / ${hi?.totalBuyerPayableFormatted}`,
+  );
+});
+await guard(NODES.market, "Connected-site validation", async () => {
+  const bad = [
+    ["http://", { siteUrl: "http://bitlaunch.io" }],
+    ["localhost", { siteUrl: "https://localhost" }],
+    ["IP literal", { siteUrl: "https://127.0.0.1" }],
+    ["credentials", { siteUrl: "https://user:pass@bitlaunch.io" }],
+    ["no item", { itemName: "" }],
+    ["unknown relay", { relay: "ravi" }],
+    ["over the cap", { priceMinor: 50_000_000 }],
+  ];
+  const got = [];
+  for (const [label, patch] of bad) {
+    const r = await post("/api/orders/preview", { ...BITLAUNCH, token: "USDT", ...patch });
+    got.push({ label, status: r.status, leaks: r.text.toLowerCase().includes(ravi.toLowerCase()) });
+  }
+  const wrong = got.filter((g) => g.status !== 400 || g.leaks);
+  check(
+    NODES.market,
+    "Connected sites → 400 for http://, localhost, IP literals, credentials, no item, unknown relay, over the cap",
+    !wrong.length,
+    wrong.length ? wrong.map((g) => `${g.label} → ${g.status}${g.leaks ? " (leaks ravi)" : ""}`).join(", ") : `${got.length}/${got.length} rejected`,
+  );
+  const open0 = (await api("/api/orders?scope=desk")).json?.open?.length ?? null;
+  const stale = await post("/api/orders", { ...BITLAUNCH, token: "USDT", confirmTotalMinor: 85_000 });
+  const open1 = (await api("/api/orders?scope=desk")).json?.open?.length ?? null;
+  check(NODES.market, "POST /api/orders with a stale confirmed total → 409, nothing saved", stale.status === 409 && /₹860/.test(stale.json?.error ?? "") && open0 === open1, stale.json?.error);
+});
+await guard(NODES.market, "Connected-site order", async () => {
+  const sponsor = await sponsorFor();
+  const created = await post("/api/orders", { ...BITLAUNCH, buyerName: "Meera", confirmTotalMinor: 86_000 });
+  const o = created.json?.order;
+  const key = created.json?.buyerKey;
+  check(
+    NODES.market,
+    "Connected-site order: https://bitlaunch.io, ₹850 in BTC via relay cloudnode.ai → OPEN (₹860 total)",
+    created.status === 201 &&
+      o?.status === "OPEN" &&
+      o.site?.url === "https://bitlaunch.io" &&
+      o.site?.name === "BitLaunch" &&
+      o.item?.id === "site:bitlaunch.io" &&
+      o.token === "BTC" &&
+      same(o.tokenAddress, TOKENS.BTC) &&
+      same(o.merchant.address, cloudnode) &&
+      o.fees?.sponsorFeeFiatMinor === 1000 &&
+      o.fees?.totalBuyerPayableFiatMinor === 86_000,
+    o ? `${o.id} · ${o.tokenAmountFormatted} · ${o.fees?.totalBuyerPayableFormatted}` : `HTTP ${created.status} ${created.json?.error ?? ""}`,
+  );
+  if (!o) return;
+  const stored = await storedOrder(o.id);
+  const where = serverCfg.json?.orderStorage === "mongodb" ? `MongoDB ${mongo?.dbName ?? ""}.guest_orders` : "the local order file";
+  check(
+    NODES.market,
+    `  Stored (${serverCfg.json?.orderStorage}): connectedSiteUrl, connectedSiteName, coinSymbol BTC, sponsorFeeFiatMinor 1000, totalBuyerPayableFiatMinor 86000, estimatedNetworkFeeInr, taxNote`,
+    stored?.connectedSiteUrl === "https://bitlaunch.io" &&
+      stored.connectedSiteName === "BitLaunch" &&
+      stored.coinSymbol === "BTC" &&
+      stored.sponsorFeeFiatMinor === 1000 &&
+      stored.totalBuyerPayableFiatMinor === 86_000 &&
+      "estimatedNetworkFeeInr" in stored &&
+      (stored.estimatedNetworkFeeInr === null || typeof stored.estimatedNetworkFeeInr === "number") &&
+      /VDA TDS/.test(stored.taxNote ?? ""),
+    stored ? `${where} · network fee estimate ${stored.estimatedNetworkFeeInr === null ? "n/a" : `₹${stored.estimatedNetworkFeeInr}`}` : `not found in ${where}`,
+  );
+  const listed = (await api("/api/orders?scope=desk")).json?.open?.find((x) => x.id === o.id);
+  check(
+    NODES.market,
+    "  Sponsor Desk shows the site and the ₹10 tip (₹860 from the buyer), never the buyer's name",
+    listed?.site?.url === "https://bitlaunch.io" && listed.fees?.sponsorFeeFormatted === "₹10" && listed.fees?.totalBuyerPayableFormatted === "₹860" && !JSON.stringify(listed).includes("Meera"),
+  );
+  const r = await runLifecycle(o, key, sponsor, cloudnode, "BTC");
+  check(NODES.market, `  OPEN → ${LIFECYCLE}, each step verified on-chain`, r.statuses.join(" → ") === LIFECYCLE, r.statuses.join(" → "));
+  check(NODES.market, "  Relay cloudnode.ai received exactly the locked BTC", r.gained === BigInt(o.tokenAmountWei), `+${weiText(r.gained, "BTC")} · escrow #${r.lock.escrowId}`);
+  check(
+    NODES.market,
+    `  Relay trust ${r.fresh ? "+1 (first release from this sponsor)" : "unchanged (this sponsor already released to it)"}, unlock code for the buyer`,
+    r.trustAfter === r.trustBefore + (r.fresh ? 1n : 0n) && r.done?.release?.trustIncremented === r.fresh && /^PULSE-/.test(r.done?.unlockCode ?? ""),
+    `${r.trustBefore} → ${r.trustAfter}`,
+  );
+  marketOrder = { id: o.id, key, releaseTx: r.releaseTx };
+});
+await guard(NODES.market, "/pay pages", async () => {
+  for (const [handle, address] of [
+    ["cloudnode", cloudnode],
+    ["globalpass", globalpass],
+  ]) {
+    const page = await api(`/pay/${handle}.ai`);
+    const shown = trustOnPayPage(page.text);
+    const onChain = Number(await read("trustScore", [address]));
+    check(NODES.market, `/pay/${handle}.ai: opted-in merchant with its live trust score`, page.status === 200 && shown === onChain && visibleHtml(page.text).includes(`${handle}.ai`), `Trust ${shown} (on-chain ${onChain})`);
+  }
+});
+await guard(NODES.market, "Legacy order", async () => {
+  if (serverCfg.json?.orderStorage !== "mongodb" || !marketOrder) {
+    console.log("  skip  legacy-record check (needs the MongoDB store and the connected-site order)");
+    return;
+  }
+  const coll = (await mongoDb()).collection("guest_orders");
+  const ref = await coll.findOne({ orderId: marketOrder.id }, { projection: { _id: 0, instance: 1, hub: 1, chainId: 1 } });
+  let id = null;
+  for (let i = 0; i < 20 && !id; i++) {
+    const candidate = `AP-${900_000 + Math.floor(Math.random() * 99_999)}`;
+    if (!(await coll.findOne({ orderId: candidate }, { projection: { _id: 1 } }))) id = candidate;
+  }
+  const now = Date.now();
+  // The shape orders had before this upgrade: no fee lines, no coinSymbol, no connected site.
+  await coll.insertOne({
+    orderId: id,
+    instance: ref.instance,
+    createdAt: now,
+    updatedAt: now,
+    chainId: ref.chainId,
+    hub: ref.hub,
+    itemId: "prompt-pack",
+    itemName: "AI Prompt Engineering Pack",
+    deliverable: "Prompt pack download",
+    buyerName: null,
+    buyerKeyHash: createHash("sha256").update(randomBytes(16)).digest("hex"),
+    fiat: "INR",
+    fiatCurrencyHex: "0x494e52",
+    fiatAmountMinor: "85000",
+    token: "USDT",
+    tokenAddress: USDT,
+    tokenAmountWei: (10n * E18).toString(),
+    usdValueE8: "1000000000",
+    merchantAddress: chai,
+    merchantHandle: "chai.ai",
+    status: "OPEN",
+    unlockCode: "PULSE-TEST-LEGA-CYXX",
+  });
+  try {
+    const r = await api(`/api/orders/${id}`);
+    const v = r.json?.order;
+    const page = await api(`/order/${id}`);
+    check(
+      NODES.market,
+      "An order stored before the upgrade (no fee or coin fields) still loads: fees null, USDT, page 200",
+      r.status === 200 && v?.fees === null && v?.site === null && v?.token === "USDT" && v?.coinSymbol === "USDT" && v?.tokenAmountFormatted === "10 USDT" && page.status === 200,
+      `${id} · HTTP ${r.status} · fees ${JSON.stringify(v?.fees)} · ${v?.tokenAmountFormatted} · page ${page.status}`,
+    );
+  } finally {
+    await coll.deleteOne({ orderId: id });
+  }
+});
+
 // ───────────────────────────── 6. receipts + trust ─────────────────────────────
 
 section(NODES.n6);
@@ -686,6 +1164,8 @@ const receiptCases = [
   ["Escrow Release", dry?.txs?.escrowRelease, "released from escrow"],
   ["Split Bill", dry?.txs?.splitShare1, "split share settled"],
   ["Guest Checkout", e2e?.releaseTx, "paid via Guest Checkout"],
+  ["Instant Pay in SOL", coinsTx.instant, "settled on-chain"],
+  ["Connected-site escrow in BTC", marketOrder?.releaseTx, "paid via Guest Checkout"],
 ];
 for (const [label, tx, headline] of receiptCases) {
   if (!tx) {
@@ -790,7 +1270,54 @@ async function launchChrome() {
   return { cdp, on, close };
 }
 
-async function renderPage(browser, { path, width, height, mobile, connector, expect = [] }) {
+const OVERFLOW_JS = "Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth";
+
+/** A small page driver for the flows: waits, clicks (first enabled match), React-safe input fills, PIN keypad taps. */
+function pageDriver(evaluate) {
+  const q = JSON.stringify;
+  const d = {
+    evaluate,
+    async waitFor(expression, what, timeout = 20_000) {
+      const until = Date.now() + timeout;
+      while (Date.now() < until) {
+        const value = await evaluate(expression).catch(() => null);
+        if (value) return value;
+        await sleep(250);
+      }
+      throw new Error(`timed out waiting for ${what}`);
+    },
+    waitText: (text, timeout) => d.waitFor(`!!document.body && document.body.innerText.includes(${q(text)})`, `“${text}”`, timeout),
+    click: (selector, text = "") =>
+      d.waitFor(
+        `(() => {
+          const el = [...document.querySelectorAll(${q(selector)})].find((e) => !e.disabled && e.getAttribute("aria-disabled") !== "true" && e.innerText.includes(${q(text)}));
+          if (!el) return false;
+          el.scrollIntoView({ block: "center" });
+          el.click();
+          return true;
+        })()`,
+        `${selector}${text ? ` “${text}”` : ""} to be clickable`,
+      ),
+    fill: (selector, value) =>
+      d.waitFor(
+        `(() => {
+          const el = document.querySelector(${q(selector)});
+          if (!el || el.disabled) return false;
+          const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+          Object.getOwnPropertyDescriptor(proto, "value").set.call(el, ${q(value)});
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+          return true;
+        })()`,
+        `${selector} to accept input`,
+      ),
+    async pin(digits) {
+      for (const digit of digits) await d.click(`[data-testid="auth-gate"] [data-pin-key="${digit}"]`);
+    },
+  };
+  return d;
+}
+
+async function renderPage(browser, { path, width, height, mobile, connector, expect = [], setup, act }) {
   const { cdp, on } = browser;
   const { browserContextId } = await cdp("Target.createBrowserContext");
   const { targetId } = await cdp("Target.createTarget", { url: "about:blank", browserContextId });
@@ -810,6 +1337,7 @@ async function renderPage(browser, { path, width, height, mobile, connector, exp
     await cdp("Log.enable", {}, sessionId);
     await cdp("Page.enable", {}, sessionId);
     await cdp("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId);
+    if (setup) await setup((method, params = {}) => cdp(method, params, sessionId));
     if (connector) {
       await cdp(
         "Page.addScriptToEvaluateOnNewDocument",
@@ -837,13 +1365,80 @@ async function renderPage(browser, { path, width, height, mobile, connector, exp
     }
     await sleep(1_200);
     text = (await evaluate("document.body ? document.body.innerText : ''")) ?? text;
-    const overflow = await evaluate("Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - window.innerWidth");
-    return { text, overflow, errors, missing: expect.filter((e) => !text.includes(e)) };
+    const missing = expect.filter((e) => !text.includes(e));
+    let overflow = await evaluate(OVERFLOW_JS);
+    let flow = null;
+    if (act) {
+      try {
+        flow = { ok: true, detail: (await act(pageDriver(evaluate))) ?? "" };
+      } catch (error) {
+        flow = { ok: false, detail: String(error?.message ?? error).slice(0, 240) };
+      }
+      await sleep(800);
+      text = (await evaluate("document.body ? document.body.innerText : ''").catch(() => null)) ?? text;
+      overflow = Math.max(overflow ?? 0, (await evaluate(OVERFLOW_JS).catch(() => 0)) ?? 0);
+    }
+    return { text, overflow, errors, missing, flow };
   } finally {
     off();
     await cdp("Target.disposeBrowserContext", { browserContextId }).catch(() => undefined);
   }
 }
+
+const VIEWPORTS = [
+  { name: "390px", width: 390, height: 844, mobile: true },
+  { name: "1280px", width: 1280, height: 860, mobile: false },
+];
+function pageProblems(r) {
+  const banned = RESTRICTED.test(r.text) || /\bQR\b/.test(r.text);
+  return [
+    ...(r.errors.length ? [`console: ${r.errors[0].slice(0, 140)}`] : []),
+    ...(r.overflow > 1 ? [`overflows by ${r.overflow}px`] : []),
+    ...(r.missing.length ? [`missing “${r.missing[0]}”`] : []),
+    ...(banned ? ["restricted branding / QR text"] : []),
+    ...(r.flow && !r.flow.ok ? [r.flow.detail] : []),
+  ];
+}
+
+// The Settlement Breakdown must show every line before the buyer can confirm.
+const FEE_ROWS = ["fee-item", "fee-sponsor", "fee-network", "fee-tax", "fee-total", "protocol-fee-badge", "tax-note"];
+const BREAKDOWN_TEXT = ["Sponsor Convenience Fee", "Anchorium Pulse Protocol Fee: ₹0", "Covered by Sponsor", "₹0 Gas Fee for Buyer", "Platform Tax / GST", "VDA TDS"];
+async function reviewBreakdown(page, total) {
+  await page.waitFor(`(document.querySelector('[data-testid="fee-total"]')?.innerText ?? "").includes(${JSON.stringify(total)})`, `a breakdown total of ${total}`, 30_000);
+  const sheet = await page.evaluate(`document.querySelector('[data-testid="settlement-breakdown"]')?.innerText ?? ""`);
+  const rows = await page.evaluate(`${JSON.stringify(FEE_ROWS)}.filter((id) => !document.querySelector('[data-testid="' + id + '"]'))`);
+  const lacking = [...(rows ?? []), ...BREAKDOWN_TEXT.filter((t) => !sheet.includes(t)).map((t) => `“${t}”`)];
+  if (lacking.length) throw new Error(`the breakdown lacks ${lacking.join(", ")}`);
+  return sheet;
+}
+async function openGate(page, total) {
+  await page.waitFor(`!!document.querySelector('[data-testid="auth-gate"] [data-pin-key="1"]:not([disabled])')`, "the PIN keypad");
+  const gate = await page.evaluate(`document.querySelector('[data-testid="auth-gate"]')?.innerText ?? ""`);
+  if (total && !gate.includes(total)) throw new Error(`the Touch ID / PIN gate summary lacks ${total}`);
+  return gate;
+}
+async function confirmWithPin(page, total, { wrongFirst = false } = {}) {
+  await page.click('[data-testid="breakdown-confirm"]');
+  const gate = await openGate(page, total);
+  if (!gate.includes("Local demo PIN: 1234")) throw new Error("the gate lacks the “Local demo PIN: 1234” chip");
+  if (wrongFirst) {
+    await page.pin("0000");
+    await page.waitFor(`(document.querySelector('[data-testid="auth-message"]')?.innerText ?? "").includes("Wrong PIN")`, "“Wrong PIN” after 0000");
+    if (!(await page.evaluate(`location.pathname === "/checkout"`))) throw new Error("a wrong PIN let the order through");
+  }
+  await page.pin("1234");
+}
+async function landOnOrder(page, texts) {
+  await page.waitFor(`/^\\/order\\/AP-\\d+$/.test(location.pathname)`, "the order page", 30_000);
+  for (const t of texts) await page.waitText(t, 20_000);
+  return page.evaluate("location.pathname.split('/').pop()");
+}
+const coinTiles = async (page) => {
+  const n = await page.evaluate(`document.querySelector('[data-testid="coin-picker"]')?.querySelectorAll("[data-coin]").length ?? 0`);
+  if (n !== 7) throw new Error(`the coin picker shows ${n} coins, not 7`);
+  const line = await page.evaluate(`document.querySelector('[data-testid="item-conversion"]')?.innerText ?? ""`);
+  return `7 coin tiles${line ? ` · ${line}` : ""}`;
+};
 
 if (flag("--skip-browser")) {
   console.log("  skip  page sweep (--skip-browser)");
@@ -858,31 +1453,119 @@ if (flag("--skip-browser")) {
     check(NODES.ui, "Headless Chrome page sweep", false, "Chrome not found (set CHROME_PATH or pass --skip-browser)");
   } else {
     const trust = e2e?.trustAfter ?? Number(await read("trustScore", [chai]));
+    const cloudTrust = Number(await read("trustScore", [cloudnode]));
+    // An open order with fees, so the Sponsor Desk shows the convenience tip.
+    await post("/api/orders", { itemId: "gpu-pass", fiat: "INR", token: "USDT" }).catch(() => null);
     const pages = [
-      { path: "/", expect: ["Instant Pay", "Smart Escrow", "Split Bill", "How it works", "Guest Checkout via a peer sponsor"] },
-      { path: "/profile", connector: `anvil-${MERCHANT.index}`, expect: [`Trust ${trust}`, `${MERCHANT.handle}.ai`] },
-      { path: "/checkout", expect: ["No Crypto Wallet? Pay via Verified Peer Sponsor", "Non-custodial", "AI Prompt Engineering Pack"] },
-      { path: "/sponsor", connector: `anvil-${PRIYA.index}`, expect: ["Sponsor Desk", "Open orders", "Verified Sponsored Fulfillments"] },
-      ...(e2e ? [{ path: `/order/${e2e.id}#k=${encodeURIComponent(e2e.key)}`, label: `/order/${e2e.id}`, expect: ["Settled On-Chain", "PULSE-", "+1 Soulbound Trust Score"] }] : []),
+      { path: "/", expect: ["Instant Pay", "Smart Escrow", "Split Bill", "How it works", "Guest Checkout via a peer sponsor"], act: coinTiles },
+      { path: "/profile", connector: `anvil-${MERCHANT.index}`, expect: [`Trust ${trust}`, `${MERCHANT.handle}.ai`, "Payment security", "Change PIN"] },
+      {
+        path: "/checkout",
+        expect: ["No Crypto Wallet? Pay via Verified Peer Sponsor", "Non-custodial", "AI Prompt Engineering Pack", "Verified Merchants", "Connect Any Crypto Website", "cloudnode.ai", "globalpass.ai"],
+        act: coinTiles,
+      },
+      { path: "/checkout#connect", expect: ["Crypto Checkout · No Local Bank Rails", "Visit Site ↗", "BitLaunch", "CryptoRefills", "Demo Settlement Relay"] },
+      { path: "/sponsor", connector: `anvil-${PRIYA.index}`, expect: ["Sponsor Desk", "Open orders", "Verified Sponsored Fulfillments", "Your Convenience Tip"] },
+      ...(e2e
+        ? [{ path: `/order/${e2e.id}#k=${encodeURIComponent(e2e.key)}`, label: `/order/${e2e.id}`, expect: ["Settled On-Chain", "PULSE-", "+1 Soulbound Trust Score", "Settlement breakdown"] }]
+        : []),
+      ...(marketOrder
+        ? [{ path: `/order/${marketOrder.id}#k=${encodeURIComponent(marketOrder.key)}`, label: `/order/${marketOrder.id} (BitLaunch, BTC)`, expect: ["Settled On-Chain", "Connected website", "BitLaunch", "₹860"] }]
+        : []),
       { path: "/pay/chai.ai", expect: [`Trust ${trust}`, "chai.ai"] },
+      { path: "/pay/cloudnode.ai", expect: [`Trust ${cloudTrust}`, "cloudnode.ai"] },
       { path: "/split/0", expect: ["Split"] },
+    ];
+    const flows = [
+      ...VIEWPORTS.map(({ name }) => ({
+        vp: name,
+        label: "Flow: Demo Shop item → Settlement Breakdown → wrong PIN refused → 1234 → order page (₹860)",
+        path: "/checkout",
+        expect: ["Verified Merchants", "AI Prompt Engineering Pack"],
+        act: async (page) => {
+          await page.click('[data-item="prompt-pack"] button', "Pay via Verified Peer Sponsor");
+          await reviewBreakdown(page, "₹860");
+          await confirmWithPin(page, "₹860", { wrongFirst: true });
+          const id = await landOnOrder(page, ["Settlement breakdown", "₹860", "Anchorium Pulse Protocol Fee: ₹0"]);
+          return `${id} · 0000 refused, 1234 accepted`;
+        },
+      })),
+      ...VIEWPORTS.map(({ name }) => ({
+        vp: name,
+        label: "Flow: Connect Any Crypto Website → BitLaunch → BTC → breakdown → PIN 1234 → order page (₹860)",
+        path: "/checkout#connect",
+        expect: ["Connect Any Crypto Website", "Crypto Checkout · No Local Bank Rails", "Visit Site ↗"],
+        act: async (page) => {
+          await page.click('[data-preset="bitlaunch"] button', "Use this site");
+          await page.waitFor(`document.querySelector("#site-url")?.value === "https://bitlaunch.io" && parseFloat(document.querySelector("#site-price")?.value ?? "") === 850`, "the BitLaunch preset to fill the form");
+          await page.click('[data-testid="connect-form"] [data-coin="BTC"]');
+          await page.waitFor(`(document.querySelector('[data-testid="connect-form"] [data-testid="quote-line"]')?.innerText ?? "").includes("BTC")`, "a live BTC quote line");
+          await page.click('[data-testid="connect-pay"]');
+          const sheet = await reviewBreakdown(page, "₹860");
+          if (!sheet.includes("BitLaunch") || !sheet.includes("cloudnode.ai")) throw new Error("the breakdown lacks the website or its relay");
+          await confirmWithPin(page, "₹860");
+          const id = await landOnOrder(page, ["Connected website", "BitLaunch", "₹860"]);
+          return `${id} · BitLaunch via cloudnode.ai`;
+        },
+      })),
+      {
+        vp: "1280px",
+        label: "Flow: Touch ID (WebAuthn platform passkey, user verification required) → order page (₹430)",
+        path: "/checkout",
+        expect: ["Pro API Credits (1 Month)"],
+        // A virtual platform authenticator (internal transport, user verification) stands in for Touch ID.
+        setup: async (send) => {
+          await send("WebAuthn.enable", { enableUI: false });
+          await send("WebAuthn.addVirtualAuthenticator", {
+            options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
+          });
+        },
+        act: async (page) => {
+          await page.click('[data-item="api-credits"] button', "Pay via Verified Peer Sponsor");
+          await reviewBreakdown(page, "₹430");
+          await page.click('[data-testid="breakdown-confirm"]');
+          await openGate(page, "₹430");
+          await page.click('[data-testid="auth-touchid"]', "Touch ID");
+          const id = await landOnOrder(page, ["Settlement breakdown", "₹430"]);
+          return `${id} · passkey enrolled, assertion verified (user present + verified, signature)`;
+        },
+      },
+      {
+        vp: "1280px",
+        connector: `anvil-${MERCHANT.index}`,
+        label: `Flow: Instant Pay ₹100 in SOL to cloudnode.ai as ${MERCHANT.handle}.ai (PIN 1234 → approve + pay on Anvil → receipt)`,
+        path: "/",
+        expect: ["Instant Pay"],
+        act: async (page) => {
+          const before = await coinBalance("SOL", cloudnode);
+          await page.fill("#pay-to", "cloudnode.ai");
+          await page.fill("#pay-amount", "100");
+          await page.click('[data-coin="SOL"]');
+          await page.waitFor(`[...document.querySelectorAll('[data-testid="quote-line"]')].some((q) => q.innerText.includes("SOL"))`, "a SOL quote");
+          await page.click("button", "Pay ₹100 now");
+          const gate = await openGate(page, "₹100");
+          if (!gate.includes("cloudnode.ai") || !gate.includes("SOL")) throw new Error("the gate summary lacks the recipient or the SOL amount");
+          await page.pin("1234");
+          await page.waitFor(`[...document.querySelectorAll('[role="dialog"]')].some((d) => d.innerText.includes("Receipt"))`, "the receipt", 90_000);
+          const gained = (await coinBalance("SOL", cloudnode)) - before;
+          if (gained <= 0n) throw new Error("cloudnode.ai received no SOL");
+          return `cloudnode.ai +${weiText(gained, "SOL")}`;
+        },
+      },
     ];
     try {
       for (const p of pages) {
-        for (const vp of [
-          { name: "390px", width: 390, height: 844, mobile: true },
-          { name: "1280px", width: 1280, height: 860, mobile: false },
-        ]) {
+        for (const vp of VIEWPORTS) {
           const r = await renderPage(browser, { ...p, ...vp });
-          const banned = RESTRICTED.test(r.text) || /\bQR\b/.test(r.text);
-          const problems = [
-            ...(r.errors.length ? [`console: ${r.errors[0].slice(0, 140)}`] : []),
-            ...(r.overflow > 1 ? [`overflows by ${r.overflow}px`] : []),
-            ...(r.missing.length ? [`missing “${r.missing[0]}”`] : []),
-            ...(banned ? ["restricted branding / QR text"] : []),
-          ];
-          check(NODES.ui, `${p.label ?? p.path} @ ${vp.name}: renders, no console errors, no overflow`, !problems.length, problems.join("; "));
+          const problems = pageProblems(r);
+          check(NODES.ui, `${p.label ?? p.path} @ ${vp.name}: renders, no console errors, no overflow`, !problems.length, problems.join("; ") || r.flow?.detail || "");
         }
+      }
+      for (const f of flows) {
+        const vp = VIEWPORTS.find((v) => v.name === f.vp);
+        const r = await renderPage(browser, { ...f, ...vp });
+        const problems = pageProblems(r);
+        check(NODES.ui, `${f.label} @ ${vp.name}`, !problems.length, problems.join("; ") || r.flow?.detail || "");
       }
     } finally {
       browser.close();
@@ -904,20 +1587,134 @@ const guestFiles = [
   "web/src/lib/catalog.ts",
   "web/src/lib/orders-shared.ts",
 ];
-const flagged = guestFiles.filter((f) => {
-  const src = readFileSync(join(ROOT, f), "utf8");
-  return RESTRICTED.test(src) || /\bqr\b/i.test(src);
-});
-check(NODES.hyg, "Guest Checkout UI: no restricted branding, no QR codes", !flagged.length, flagged.join(", "));
-// Fees may only be mentioned as "no fees" / "zero protocol fees"; nothing may promise yield or returns.
-const flowFiles = [...guestFiles, "web/src/lib/orders.server.ts", "web/src/lib/orderStore.ts"];
+// Everything the Settlement Breakdown, Touch ID / PIN, seven-coin and connected-site work added or changed.
+const upgradeFiles = [
+  "web/src/components/fee-breakdown.tsx",
+  "web/src/components/auth-gate-modal.tsx",
+  "web/src/components/form-parts.tsx",
+  "web/src/components/instant-pay-form.tsx",
+  "web/src/components/escrow-form.tsx",
+  "web/src/components/split-form.tsx",
+  "web/src/components/split-view.tsx",
+  "web/src/components/my-escrows.tsx",
+  "web/src/components/profile-view.tsx",
+  "web/src/components/navbar.tsx",
+  "web/src/components/app-shell.tsx",
+  "web/src/components/dashboard/rails.tsx",
+  "web/src/app/layout.tsx",
+  "web/src/lib/coins.ts",
+  "web/src/lib/connect-sites.ts",
+  "web/src/lib/fees.ts",
+  "web/src/lib/payment-auth.ts",
+];
+const uiFiles = [...guestFiles, ...upgradeFiles];
+const source = (f) => readFileSync(join(ROOT, f), "utf8");
+/** Code minus comments (block, JSX and line comments; the // in https:// stays). */
+const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\w])\/\/[^\n]*/g, "$1");
+const flagged = uiFiles.filter((f) => RESTRICTED.test(source(f)) || /\bqr\b/i.test(source(f)));
+check(NODES.hyg, "Checkout, breakdown, Touch ID / PIN and coin UI: no restricted branding, no QR codes", !flagged.length, flagged.join(", ") || `${uiFiles.length} files`);
+const asksForSecrets = uiFiles.filter((f) =>
+  /\b(enter|paste|type|import|scan|share)\b[^.\n]{0,30}\b(seed phrase|recovery phrase|secret phrase|private key|mnemonic)/i.test(stripComments(source(f))),
+);
+check(NODES.hyg, "No screen asks for a seed phrase or private key (Touch ID / PIN is a local device check)", !asksForSecrets.length, asksForSecrets.join(", "));
+
+// Fees: the only charges are the sponsor's convenience fee and the chain network fee the sponsor covers; the protocol
+// fee is only ever shown as zero, no percentage fee exists, and nothing promises yield or returns.
+const flowFiles = [...uiFiles, "web/src/lib/orders.server.ts", "web/src/lib/orderStore.ts", "web/src/lib/quote.server.ts", "web/src/lib/pricing.server.ts"];
+const proseOnly = (s) =>
+  stripComments(s)
+    .replace(/(?:\.\.\.|\??\.)\s*fees?\b/gi, " ") // o.fees, o?.fees, ...fees
+    .replace(/\[\s*["']fees?["']\s*\]/gi, " ") // OrderView["fees"]
+    .replace(/\bfees?(?=\s*(?:[:,)\]}=]|\?\.|\?\s|\.\w|&&|\|\|)|$)/gim, " ") // fees: fees, fees.x fees ? fees &&
+    .replace(/[\w/@.-]*\bfees?-[\w-]+|[\w-]+-fees?\b|["'][./@\w-]*\/fees["']/gi, " "); // fee-breakdown ids, ./fees imports
+const ZERO_VALUE = /(?:₹0|\$0|€0|\b0\s*%|\{zero\}|protocolFeeFormatted|platformTaxFormatted)/;
 const feeOrYield = flowFiles.flatMap((f) => {
-  const src = readFileSync(join(ROOT, f), "utf8");
-  const fees = [...src.matchAll(/[^.\n>"]{0,40}\bfees?\b/gi)].map((m) => m[0]).filter((t) => !/\b(no|zero)\b[^.\n]*\bfees?$/i.test(t.trim()));
-  const yields = [...src.matchAll(/\b(APY|APR|yield|interest|guaranteed returns?)\b/gi)].map((m) => m[0]);
-  return [...fees, ...yields].map((t) => `${f.split("/").pop()}: ${t.trim()}`);
+  const text = proseOnly(source(f));
+  const out = [];
+  for (const m of text.matchAll(/\bfees?\b/gi)) {
+    const before = text.slice(Math.max(0, m.index - 60), m.index).split(/[.\n>"`]/).pop();
+    const rest = text.slice(m.index + m[0].length, m.index + m[0].length + 80).split("\n")[0];
+    const allowed =
+      /\b(no|zero)\b/i.test(before) || /\b(convenience|network|gas)\s*$/i.test(before) || (/\b(protocol|pulse)\s*$/i.test(before) && ZERO_VALUE.test(rest.slice(0, 50)));
+    const near = before + m[0] + rest.split(/[<"`]/)[0];
+    const percent = /\d+(?:\.\d+)?\s*%/.test(near) && !/(?:^|[^\d.])0\s*%/.test(near);
+    if (!allowed || percent) out.push(`${f.split("/").pop()}: ${(before + m[0] + rest).trim().slice(0, 90)}`);
+  }
+  for (const m of text.matchAll(/\b(APY|APR|yield|interest|guaranteed returns?)\b/gi)) {
+    const before = text.slice(Math.max(0, m.index - 40), m.index).split(/[.\n>"`]/).pop();
+    if (!/\b(no|zero|never|not)\b/i.test(before)) out.push(`${f.split("/").pop()}: ${(before + m[0]).trim()}`);
+  }
+  return out;
 });
-check(NODES.hyg, "No protocol fee or yield anywhere in the order flow", !feeOrYield.length, feeOrYield[0] ?? "fees only as “no fees / zero protocol fees”");
+check(
+  NODES.hyg,
+  "Fees: only the sponsor's convenience fee and the network fee it covers; protocol fee always ₹0; no % fees, no yield",
+  !feeOrYield.length,
+  feeOrYield[0] ?? `${flowFiles.length} files`,
+);
+const feesSrc = source("web/src/lib/fees.ts");
+check(
+  NODES.hyg,
+  "fees.ts hard-codes the protocol fee and platform tax at zero",
+  feesSrc.includes("protocolFeeFormatted: formatFiatMinor(0, p.fiat)") && feesSrc.includes("platformTaxFormatted: formatFiatMinor(0, p.fiat)"),
+);
+{
+  const diff = spawnSync("git", ["diff", "--quiet", "HEAD", "--", "contracts/src/AgentPayHub.sol"], { cwd: ROOT });
+  const status = spawnSync("git", ["status", "--porcelain", "--", "contracts/src/AgentPayHub.sol"], { cwd: ROOT, encoding: "utf8" });
+  check(NODES.hyg, "contracts/src/AgentPayHub.sol untouched (git diff HEAD is empty)", diff.status === 0 && !status.stdout.trim());
+}
+
+// Secrets: nothing committable (tracked, or untracked and not ignored) may hold a connection string with credentials,
+// a PEM or API key, a private key other than Anvil's public dev keys, or the configured MongoDB URI.
+{
+  const files = spawnSync("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" })
+    .stdout.split("\0")
+    .filter((f) => f && existsSync(join(ROOT, f)));
+  const envFiles = files.filter((f) => /(^|\/)\.env(\.|$)/.test(f) && !f.endsWith(".env.example"));
+  check(NODES.hyg, "No .env file is tracked or committable (only .env.example)", !envFiles.length, envFiles.join(", ") || files.filter((f) => f.endsWith(".env.example")).join(", "));
+  const devAccounts = new Set((await pub.request({ method: "eth_accounts" })).map((a) => a.toLowerCase()));
+  const devKey = (hex) => {
+    try {
+      return !!viemAccounts && devAccounts.has(viemAccounts.privateKeyToAccount(`0x${hex}`).address.toLowerCase());
+    } catch {
+      return false;
+    }
+  };
+  const local = readEnvLocal();
+  const secretParts = [process.env.MONGODB_URI, local.MONGODB_URI]
+    .map((v) => v?.trim())
+    .filter((v) => v && v.length > 12)
+    .flatMap((uri) => {
+      const password = /^[a-z+]+:\/\/[^:@/]+:([^@]+)@/i.exec(uri)?.[1];
+      return [uri, ...(password && password.length >= 6 ? [password] : [])];
+    });
+  const PATTERNS = [
+    ["connection string with credentials", /mongodb(?:\+srv)?:\/\/[^\s:@/"'`<>]+:[^\s@"'`<>]+@/i],
+    ["PEM private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+    ["API token", /\b(?:AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{40,}|sk-(?:live|proj|ant)-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})/],
+  ];
+  const hits = [];
+  for (const f of files) {
+    let text;
+    try {
+      if (statSync(join(ROOT, f)).size > 2_000_000) continue;
+      text = readFileSync(join(ROOT, f), "utf8");
+    } catch {
+      continue;
+    }
+    for (const [what, re] of PATTERNS) if (re.test(text)) hits.push(`${f} (${what})`);
+    for (const m of text.matchAll(/(?:priv(?:ate)?[_ -]?key|secret|seed|mnemonic|_KEY)\b[^\n]{0,40}?\b(?:0x)?([0-9a-fA-F]{64})\b/gi)) {
+      if (!devKey(m[1])) hits.push(`${f} (a 64-hex key that isn't an Anvil dev key)`);
+    }
+    if (secretParts.some((s) => text.includes(s))) hits.push(`${f} (holds the configured MongoDB credentials)`);
+  }
+  check(
+    NODES.hyg,
+    "No secrets in committable files (credentials, PEM / API keys, non-dev private keys, the configured MongoDB URI)",
+    !hits.length,
+    hits.slice(0, 3).join(", ") || `${files.length} files scanned`,
+  );
+}
 
 rmSync(tmp, { recursive: true, force: true });
 
@@ -940,4 +1737,5 @@ if (failed.length) {
   for (const f of failed) console.log(`  · [${f.node}] ${f.name}${f.detail ? ` · ${f.detail}` : ""}`);
 }
 console.log("\nBrowser demo (₹0, local only):\n  terminal 1:  anvil\n  terminal 2:  ./contracts/script/local-dev.sh && cd web && npm run dev\n  then open http://localhost:3000/checkout and use “Switch Local Anvil Role”.");
+await mongo?.client.close().catch(() => undefined);
 process.exit(failed.length ? 1 : 0);

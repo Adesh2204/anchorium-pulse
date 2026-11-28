@@ -6,7 +6,8 @@ description: Pay, escrow and split bills between verified Agent IDs on BSC with 
 # Anchorium Pulse
 
 Anchorium Pulse is a payment hub contract (`AgentPayHub`) on BSC mainnet. Every sender and recipient must hold an Agent ID.
-Amounts are typed in ₹ / $ / €, settled in the native coin or USDT, and the fiat amount is stored on-chain as a receipt label.
+Amounts are typed in ₹ / $ / €, settled in the native coin, USDT or another coin the hub allowlists (USDC, BTC, SOL, NEAR,
+ETH), and the fiat amount is stored on-chain as a receipt label.
 
 ## Hard rules (never break these)
 
@@ -14,8 +15,8 @@ Amounts are typed in ₹ / $ / €, settled in the native coin or USDT, and the 
 2. **Preview, confirm, execute.** Never run `baw contract-call execute` unless (a) the matching preview succeeded and (b) the user
    replied with an explicit **yes** to the summary you showed for that exact preview. Anything else ("ok?", silence, a new
    amount) means stop and re-preview.
-3. **One confirmation per transaction.** USDT actions are two transactions (exact approve, then the hub call): preview, confirm and
-   execute each one separately.
+3. **One confirmation per transaction.** Every coin except Native is two transactions (exact approve, then the hub call):
+   preview, confirm and execute each one separately.
 4. **Opted-in recipients only.** Pay a handle only if it resolves through the hub (`/api/quote` or `resolveActiveProfile`). If the
    reply is "This Agent ID has not activated an Anchorium Pulse profile.", stop and tell the user. Never search, list or guess
    other people's wallets.
@@ -49,7 +50,8 @@ curl -s "<APP>/api/quote?fiat=INR&amount=50&token=NATIVE&action=pay&recipient=ch
 
 Use the response fields: `recipient` (must be present with `active: true` for pay/split), `fiatAmountFormatted`,
 `tokenAmountFormatted`, `usdValueFormatted`, `rates`, and `steps[]`. Each step has `to`, `value` (wei), `data` and a ready `cli`.
-If `ok` is false, stop and show `error`.
+If `ok` is false, stop and show `error`. If `tokenAllowed` is false, the hub hasn't enabled that coin yet ("Quote Ready"):
+don't preview it; offer a coin the hub accepts instead (Native and USDT always are).
 
 Offline alternative: encode locally with the bundled encoder (wei amounts), then still verify the recipient is opted in:
 
@@ -78,7 +80,7 @@ Show the user, in plain words:
 - **Network and contract:** BSC mainnet (56), `<HUB>`
 - **Memo** (stored publicly on-chain, max 64 bytes)
 - **Risks:** on-chain payments are irreversible; the amount is fixed in wei at the quoted rate; network gas applies;
-  USDT needs an approval first
+  every coin except Native needs an exact approval first
 - Then ask: **Reply "yes" to execute.**
 
 ### Step 5: Execute (only after an explicit yes)
@@ -88,13 +90,13 @@ baw contract-call execute --requestId <REQUEST_ID> --json
 ```
 
 Report the transaction hash and the shareable receipt: `<APP>/receipt?tx=<HASH>` (its image is `<APP>/api/receipt?tx=<HASH>`).
-For USDT, go back to step 3 for the hub call after the approval is confirmed.
+For any coin except Native, go back to step 3 for the hub call after the approval is confirmed.
 
 ## Intents
 
 | User says | Quote / encoder | Notes |
 | --- | --- | --- |
-| "Pay chai.ai ₹50" | `/api/quote?action=pay&fiat=INR&amount=50&recipient=chai.ai&token=NATIVE` | Recipient must be opted in. Native = 1 tx; `token=USDT` = 2 tx. |
+| "Pay chai.ai ₹50" | `/api/quote?action=pay&fiat=INR&amount=50&recipient=chai.ai&token=NATIVE` | Recipient must be opted in. Native = 1 tx; `token=USDT`, `USDC`, `BTC`, `SOL`, `NEAR` or `ETH` = 2 tx. |
 | "Lock $5 in escrow for chai.ai for 24h" | `/api/quote?action=escrow&fiat=USD&amount=5&recipient=chai.ai&durationHours=24&token=USDT` | Funds sit in the hub until you release them, the payee cancels, or the deadline passes (then anyone with an Agent ID can refund you). The deadline is baked into the calldata: preview and execute promptly. |
 | "Release escrow #1" | `node scripts/encode.mjs releaseEscrow --id 1 --from <WALLET>` | Only the payer can release. First check it: `getEscrow(1)` must show `payer == <WALLET>` and `status == 1` (Open). The first release from a payer to a payee gives the payee +1 soulbound trust score. |
 | "Cancel escrow #1" (as payee) | `encode.mjs cancelEscrowByPayee --id 1` | Funds go back to the payer. |

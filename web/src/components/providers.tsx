@@ -8,6 +8,7 @@ import { chainFromConfig } from "@/lib/chains";
 import type { AppConfig } from "@/lib/config-types";
 import { makeWagmiConfig } from "@/lib/wagmi";
 import { AppContext } from "./app-context";
+import { AuthGateProvider } from "./auth-gate-modal";
 import { ConnectSheet } from "./connect-sheet";
 import { DevModeDrawer } from "./dev-mode-drawer";
 import { PrefsProvider } from "./prefs";
@@ -45,11 +46,13 @@ export function Providers({ config, children }: { config: AppConfig; children: R
         <QueryClientProvider client={queryClient}>
           <PrefsProvider>
             <ToastProvider>
-              <UiContext.Provider value={ui}>
-                {children}
-                <ConnectSheet open={connectOpen} onClose={() => setConnectOpen(false)} />
-                <DevModeDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
-              </UiContext.Provider>
+              <AuthGateProvider>
+                <UiContext.Provider value={ui}>
+                  {children}
+                  <ConnectSheet open={connectOpen} onClose={() => setConnectOpen(false)} />
+                  <DevModeDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
+                </UiContext.Provider>
+              </AuthGateProvider>
             </ToastProvider>
           </PrefsProvider>
         </QueryClientProvider>

@@ -3,8 +3,8 @@ import { agentPayHubAbi } from "./abi";
 import { getPublicClient, readPublicProfile } from "./chain.server";
 import type { AppConfig } from "./config-types";
 import { formatFiatMinor, hexToFiat, isFiat, parseFiatMinor, type Fiat } from "./fiat";
-import { formatTokenAmount, sameAddress, shortAddress, tokenLabel } from "./format";
-import { NATIVE_TOKEN } from "./hub-calls";
+import { coinAmountText, coinForAddress, formatCoinAmount, type Coin } from "./coins";
+import { sameAddress, shortAddress } from "./format";
 import { findOrderByEscrow } from "./orderStore";
 import { ORDER_MEMO_PREFIX } from "./orders-shared";
 import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
@@ -16,7 +16,8 @@ export type ReceiptData = {
   mode: ReceiptMode;
   fiat: Fiat | null;
   fiatMinor: bigint | null;
-  isNative: boolean | null;
+  /** Settlement coin of the transaction (null when unverified or not one of the listed coins). */
+  coin: Coin | null;
   amountWei: bigint | null;
   from: Address | null;
   to: Address | null;
@@ -119,7 +120,7 @@ export async function loadReceipt(cfg: AppConfig, q: URLSearchParams): Promise<R
     mode: modeParam(q.get("mode")),
     fiat,
     fiatMinor: fiat ? parseFiatMinor(q.get("amount") ?? "") : null,
-    isNative: null,
+    coin: null,
     amountWei: null,
     from,
     to,
@@ -153,7 +154,7 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: "instant",
       fiat: hexToFiat(a.fiatCurrency),
       fiatMinor: a.fiatAmountMinor,
-      isNative: sameAddress(a.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, a.token),
       amountWei: a.amount,
       from: a.payer,
       to: a.recipient,
@@ -170,7 +171,7 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: "split",
       fiat: hexToFiat(s.fiatCurrency),
       fiatMinor: s.fiatShareMinor,
-      isNative: sameAddress(s.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, s.token),
       amountWei: s.shareAmount,
       from: share.args.payer,
       to: s.recipient,
@@ -192,7 +193,7 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: orderId ? "checkout" : "release",
       fiat: hexToFiat(e.fiatCurrency),
       fiatMinor: e.fiatAmountMinor,
-      isNative: sameAddress(e.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, e.token),
       amountWei: e.amount,
       from: e.payer,
       to: released.args.payee,
@@ -209,7 +210,7 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: "escrow",
       fiat: hexToFiat(a.fiatCurrency),
       fiatMinor: a.fiatAmountMinor,
-      isNative: sameAddress(a.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, a.token),
       amountWei: a.amount,
       from: a.payer,
       to: a.payee,
@@ -226,12 +227,12 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: "split-created",
       fiat: hexToFiat(a.fiatCurrency),
       fiatMinor: a.fiatShareMinor * BigInt(a.totalShares),
-      isNative: sameAddress(a.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, a.token),
       amountWei: a.shareAmount * BigInt(a.totalShares),
       from: a.creator,
       to: a.recipient,
       memo: receiptSafeText(a.memo),
-      detail: `Split #${a.id} · ${a.totalShares} × ${hexToFiat(a.fiatCurrency) ? formatFiatMinor(a.fiatShareMinor, hexToFiat(a.fiatCurrency)!) : formatTokenAmount(a.shareAmount)}`,
+      detail: `Split #${a.id} · ${a.totalShares} × ${hexToFiat(a.fiatCurrency) ? formatFiatMinor(a.fiatShareMinor, hexToFiat(a.fiatCurrency)!) : formatCoinAmount(a.shareAmount, coinForAddress(cfg.tokens, a.token))}`,
     };
   }
 
@@ -243,7 +244,7 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
       mode: closed.eventName === "EscrowRefunded" ? "refund" : "cancel",
       fiat: hexToFiat(e.fiatCurrency),
       fiatMinor: e.fiatAmountMinor,
-      isNative: sameAddress(e.token, NATIVE_TOKEN),
+      coin: coinForAddress(cfg.tokens, e.token),
       amountWei: e.amount,
       from: e.payee,
       to: e.payer,
@@ -257,12 +258,12 @@ async function verifyTx(cfg: AppConfig, hub: Address, hash: Hex): Promise<Verifi
 /** "₹50" (or the token amount when no fiat label is known). */
 export function receiptAmountText(r: ReceiptData): string {
   if (r.fiat && r.fiatMinor !== null) return formatFiatMinor(r.fiatMinor, r.fiat);
-  if (r.amountWei !== null) return `${formatTokenAmount(r.amountWei)} ${tokenLabel(r.isNative ?? true)}`;
+  if (r.amountWei !== null) return coinAmountText(r.amountWei, r.coin);
   return "Payment";
 }
 
-/** Token line for verified receipts, e.g. "0.000951 Native". */
+/** Token line for verified receipts, e.g. "0.000951 Native" or "0.000142 BTC". */
 export function receiptTokenText(r: ReceiptData): string | null {
-  if (r.amountWei === null || r.isNative === null) return null;
-  return `${formatTokenAmount(r.amountWei)} ${tokenLabel(r.isNative)}`;
+  if (r.amountWei === null || !r.verified) return null;
+  return coinAmountText(r.amountWei, r.coin);
 }

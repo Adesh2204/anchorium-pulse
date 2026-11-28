@@ -42,8 +42,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="flex items-start gap-3 border-t border-white/[0.06] pt-6 text-[13px] leading-relaxed text-mist-500">
             <LogoMark className="mt-0.5 size-4 shrink-0" />
             <p>
-              Anchorium Pulse · Payments are final once confirmed on-chain. No fees, no yield, no custody of your keys. Fiat amounts are receipt
-              labels; you pay in Native or USDT.
+              Anchorium Pulse · Payments are final once confirmed on-chain. Zero protocol fee, no yield, no custody of your keys. Fiat amounts are receipt
+              labels; you settle in USDT, Native, USDC, BTC, SOL, NEAR or ETH.
             </p>
           </div>
         </footer>

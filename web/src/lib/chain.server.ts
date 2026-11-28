@@ -93,3 +93,28 @@ export async function resolveOptedIn(cfg: AppConfig, raw: string): Promise<Publi
   const profile = await readPublicProfile(cfg, address);
   return profile.active ? profile : null;
 }
+
+const allowCache = new Map<string, { at: number; allowed: boolean | null }>();
+const ALLOW_TTL_MS = 60_000;
+const LOCAL_ALLOW_TTL_MS = 3_000;
+
+/**
+ * Whether the hub settles this token (`allowedToken`), cached 60 s (3 s on local Anvil, so a coin the owner just
+ * enabled shows up almost at once). NATIVE (the zero address) is always allowed by the hub's constructor. Returns
+ * null when the chain can't be read, so callers can tell "not enabled" from "unknown".
+ */
+export async function isTokenAllowed(cfg: AppConfig, token: Address): Promise<boolean | null> {
+  if (!cfg.hub) return null;
+  const key = `${cfg.chainId}:${cfg.hub}:${token.toLowerCase()}`;
+  const hit = allowCache.get(key);
+  if (hit && Date.now() - hit.at < (cfg.mode === "local" ? LOCAL_ALLOW_TTL_MS : ALLOW_TTL_MS)) return hit.allowed;
+  let allowed: boolean | null;
+  try {
+    allowed = await getPublicClient(cfg).readContract({ address: cfg.hub, abi: agentPayHubAbi, functionName: "allowedToken", args: [token] });
+  } catch {
+    allowed = null;
+  }
+  // Only cache real answers; an RPC hiccup is retried on the next request.
+  if (allowed !== null) allowCache.set(key, { at: Date.now(), allowed });
+  return allowed;
+}

@@ -5,6 +5,7 @@ import {
   CircleCheckBig,
   Download,
   ExternalLink,
+  Globe,
   HeartHandshake,
   LoaderCircle,
   LockOpen,
@@ -15,11 +16,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { displayHost } from "@/lib/connect-sites";
 import { formatDateTimeUtc, shortAddress, shortHash, timeLeft } from "@/lib/format";
 import { ApiError, apiJson, buyerKeyFor, downloadText, saveBuyerOrder, useChainNow, useOrder } from "@/lib/orders-client";
 import { BUYER_REF_MAX, STATUS_META, type OrderView } from "@/lib/orders-shared";
 import { useApp } from "./app-context";
 import { NonCustodialNotice } from "./checkout-view";
+import { FeeBreakdownList } from "./fee-breakdown";
 import { useToast } from "./toast";
 import { Button, Card, CopyButton, Field, Pill, Skeleton, cx, inputClass } from "./ui";
 
@@ -76,6 +79,22 @@ function TxLink({ hash }: { hash: string }) {
 
 function sponsorName(o: OrderView): string {
   return o.sponsor?.handle ?? (o.sponsor ? shortAddress(o.sponsor.address) : "your sponsor");
+}
+
+/** What the buyer sends the sponsor: item + the sponsor's convenience fee (orders made before fees: the item price). */
+const buyerTotal = (o: OrderView) => o.fees?.totalBuyerPayableFormatted ?? o.fiatAmountFormatted;
+
+function SiteLink({ o }: { o: OrderView }) {
+  if (!o.site) return null;
+  return (
+    <p className="flex min-w-0 items-center gap-1.5 text-xs text-mist-400">
+      <Globe className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span className="shrink-0">Connected website</span>
+      <a href={o.site.url} target="_blank" rel="noopener noreferrer" className="min-w-0 truncate font-medium text-mist-200 underline-offset-2 hover:underline">
+        {o.site.name} · {displayHost(o.site.host)} ↗
+      </a>
+    </p>
+  );
 }
 
 function EscrowVerified({ o, now }: { o: OrderView; now: number }) {
@@ -144,9 +163,16 @@ function PaySponsor({ o, buyerKey, onDone }: { o: OrderView; buyerKey: string; o
 
   return (
     <Card className="space-y-4">
-      <h2 className="text-lg font-semibold text-mist-50">
-        Pay {sponsorName(o)} {o.fiatAmountFormatted} privately
-      </h2>
+      <div>
+        <h2 className="text-lg font-semibold text-mist-50">
+          Pay {sponsorName(o)} {buyerTotal(o)} privately
+        </h2>
+        {o.fees ? (
+          <p className="tabular mt-1 text-xs text-mist-400">
+            {o.fiatAmountFormatted} item + {o.fees.sponsorFeeFormatted} sponsor convenience fee · Anchorium Pulse fee {o.fees.protocolFeeFormatted}
+          </p>
+        ) : null}
+      </div>
       <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
         <p className="text-[13px] font-medium text-mist-400">Sponsor&apos;s payout note</p>
         <p className="mt-1.5 break-words text-sm leading-relaxed text-mist-50">
@@ -176,7 +202,7 @@ function PaySponsor({ o, buyerKey, onDone }: { o: OrderView; buyerKey: string; o
         />
       </Field>
       <Button size="lg" className="h-auto! min-h-13 w-full py-3 leading-snug" loading={busy} onClick={() => void markPaid()}>
-        I&apos;ve Sent {o.fiatAmountFormatted} — Notify Sponsor
+        I&apos;ve Sent {buyerTotal(o)} — Notify Sponsor
       </Button>
     </Card>
   );
@@ -216,7 +242,8 @@ function Settled({ o }: { o: OrderView }) {
                       `Anchorium Pulse · ${o.item.name}`,
                       `${o.item.deliverable}: ${unlock}`,
                       "",
-                      `Order ${o.id} · ${o.fiatAmountFormatted} · ${o.tokenAmountFormatted} to ${o.merchant.handle}`,
+                      `Order ${o.id} · ${buyerTotal(o)} paid to your sponsor · ${o.tokenAmountFormatted} to ${o.merchant.handle}`,
+                      ...(o.site ? [`Connected website: ${o.site.name} (${o.site.url})`] : []),
                       `Escrow #${o.escrow?.id ?? "?"} released on-chain${o.release?.txHash ? ` in ${o.release.txHash}` : ""}`,
                     ].join("\n"),
                   )
@@ -351,10 +378,19 @@ export function OrderTracker({ id }: { id: string }) {
             {o.expired ? "Expired" : meta.label}
           </Pill>
         </div>
-        <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-4">
+        <div className="space-y-1.5 rounded-xl border border-white/[0.08] bg-ink-950 p-4">
+          <SiteLink o={o} />
           <p className="text-sm font-semibold text-mist-50">{o.item.name}</p>
-          <p className="tabular mt-1 text-xs text-mist-400">
-            {o.fiatAmountFormatted} to your sponsor · {o.tokenAmountFormatted} on-chain to {o.merchant.handle}
+          <p className="text-xs text-mist-400" data-testid="order-summary">
+            <b className="tabular font-semibold text-mist-100">{buyerTotal(o)}</b> to your sponsor
+            {o.fees ? (
+              <>
+                {" "}
+                (<span className="tabular">{o.fiatAmountFormatted} + {o.fees.sponsorFeeFormatted}</span> convenience fee)
+              </>
+            ) : null}{" "}
+            · <span className="tabular">{o.tokenAmountFormatted}</span> on-chain to {o.merchant.handle}
+            {o.site ? " (settlement relay)" : ""}
             {o.buyerName ? ` · for ${o.buyerName}` : ""}
           </p>
         </div>
@@ -404,14 +440,26 @@ export function OrderTracker({ id }: { id: string }) {
             {o.buyerRef ? <span className="font-mono text-sm text-ember-200">(Ref: {o.buyerRef})</span> : null}
           </p>
           <p className="text-sm leading-relaxed text-mist-400">
-            Waiting for {sponsorName(o)} to confirm your {o.fiatAmountFormatted} arrived and release the escrow on-chain. Your item unlocks
-            here automatically.
+            Waiting for {sponsorName(o)} to confirm your {buyerTotal(o)} arrived and release the escrow on-chain. Your item unlocks here
+            automatically.
           </p>
         </Card>
       ) : null}
 
       {o.status === "COMPLETED" ? <Settled o={o} /> : null}
       {o.status === "REFUNDED" || o.status === "CANCELLED" ? <Closed o={o} /> : null}
+
+      {o.fees ? (
+        <Card className="space-y-3">
+          <h2 className="text-sm font-semibold text-mist-50">Settlement breakdown</h2>
+          <FeeBreakdownList
+            fees={o.fees}
+            itemFormatted={o.fiatAmountFormatted}
+            itemCaption={`${o.fiatAmountFormatted} ≈ ${o.tokenAmountFormatted} on-chain for ${o.merchant.handle} · ${o.usdValueFormatted}`}
+            totalLabel={o.status === "OPEN" ? "Total you'll pay your sponsor" : "Total you pay your sponsor"}
+          />
+        </Card>
+      ) : null}
 
       {isBuyer ? (
         privateLink ? (

@@ -10,7 +10,8 @@ import { describeTxError } from "@/lib/errors";
 import { formatFiatMinor, parseFiatMinor } from "@/lib/fiat";
 import { shortAddress, utf8Bytes } from "@/lib/format";
 import { chainDeadline, fetchQuote, txPhaseLabel, useMe, useQuote, useRecipient, useSelfAccount, useTxRunner } from "@/lib/hooks";
-import { hubCalldata, NATIVE_TOKEN, type TxStep } from "@/lib/hub-calls";
+import { COIN_META, coinAddress } from "@/lib/coins";
+import { hubCalldata, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
 import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
 import { usePrefs } from "./prefs";
@@ -56,8 +57,8 @@ export function SplitForm() {
   async function build(): Promise<{ steps: TxStep[]; summary: string } | null> {
     if (!recipientAddress || !cfg.hub) return null;
     const q = await fetchQuote({ fiat, amount, token: asset, action: "split", shares: people });
-    const token = asset === "NATIVE" ? NATIVE_TOKEN : cfg.usdt;
-    if (!token) throw new Error("USDT address not configured");
+    const token = coinAddress(cfg.tokens, asset);
+    if (!token) throw new Error(`${COIN_META[asset].label} isn't deployed on this chain yet.`);
     const seconds = EXPIRY.find((e) => e.value === expiry)?.seconds ?? 3 * 86400;
     const deadline = await chainDeadline(publicClient, seconds);
     return {
@@ -86,7 +87,8 @@ export function SplitForm() {
     try {
       const built = await build();
       if (!built) return;
-      const result = await tx.run(built.steps);
+      // Creating a split moves no funds (each share is paid, and confirmed, separately), so there's nothing to authorize yet.
+      const result = await tx.run(built.steps, null);
       if (!result) return;
       const log = parseEventLogs({ abi: agentPayHubAbi, logs: result.receipt.logs, eventName: "SplitCreated" })[0];
       if (log) setCreated({ id: log.args.id.toString(), summary: built.summary });

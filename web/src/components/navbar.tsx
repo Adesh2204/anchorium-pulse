@@ -130,7 +130,7 @@ export function MetaChips() {
       >
         <Terminal className="size-4 text-mist-400" aria-hidden /> AI Agent CLI &amp; Dev Mode Guide
       </button>
-      <span className="ml-auto hidden shrink-0 text-[13px] text-mist-500 lg:inline">No fees · No yield · No custody</span>
+      <span className="ml-auto hidden shrink-0 text-[13px] text-mist-500 lg:inline">Zero protocol fee · No yield · No custody</span>
     </div>
   );
 }

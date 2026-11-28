@@ -9,7 +9,7 @@ import { TAB_LABEL, useDashboard, type ComposerTab } from "./shared";
 
 const TABS: ComposerTab[] = ["pay", "escrow", "split"];
 
-/** The payment composer: pick a rail, a fiat label and an asset, then pay, lock or split. */
+/** The payment composer: pick a rail, a fiat label and a settlement coin, then pay, lock or split. */
 export function Composer({ className }: { className?: string }) {
   const { tab, select } = useDashboard();
   return (
@@ -21,7 +21,7 @@ export function Composer({ className }: { className?: string }) {
       <h2 id="composer-title" className="text-lg font-semibold text-mist-50">
         New payment
       </h2>
-      <p className="mt-0.5 text-[13px] text-mist-400">Amounts in ₹, $ or €. You pay in Native or USDT.</p>
+      <p className="mt-0.5 text-[13px] text-mist-400">Amounts in ₹, $ or €. Settle in any of seven coins, from USDT to BTC.</p>
 
       <div role="tablist" aria-label="Payment type" className="mt-4 flex gap-5 border-b border-white/[0.08]">
         {TABS.map((id) => {

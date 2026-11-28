@@ -1,39 +1,117 @@
 "use client";
 
-import { BadgeCheck, Coins, LoaderCircle, Wallet, Zap } from "lucide-react";
+import { BadgeCheck, LoaderCircle, Wallet, Zap } from "lucide-react";
 import type { ReactNode } from "react";
-import { FIAT_META, sanitizeAmountInput, type Fiat } from "@/lib/fiat";
+import { COINS, COIN_META, type Coin } from "@/lib/coins";
+import { FIAT_META, formatUsd, sanitizeAmountInput, type Fiat } from "@/lib/fiat";
 import { shortAddress, utf8Bytes } from "@/lib/format";
-import { useChainHealth, useMe, useSelfAccount, type Quote, type RecipientState } from "@/lib/hooks";
+import { useChainHealth, useCoins, useMe, useSelfAccount, type CoinStatus, type Quote, type RecipientState } from "@/lib/hooks";
 import { useApp } from "./app-context";
 import { usePrefs } from "./prefs";
 import { useUi } from "./providers";
-import { Button, Field, Segmented, cx, inputClass } from "./ui";
+import { Button, Field, Pill, Segmented, cx, inputClass } from "./ui";
 import { SwitchChainButton } from "./wallet-button";
 
-export function FiatAssetBar() {
-  const { fiat, setFiat, asset, setAsset } = usePrefs();
+export function FiatSegmented({ className }: { className?: string }) {
+  const { fiat, setFiat } = usePrefs();
   return (
-    <div className="grid gap-2 @md:grid-cols-2">
-      <Segmented
-        label="Fiat currency"
-        value={fiat}
-        onChange={setFiat}
-        options={[
-          { value: "INR", label: "₹ INR" },
-          { value: "USD", label: "$ USD" },
-          { value: "EUR", label: "€ EUR" },
-        ]}
-      />
-      <Segmented
-        label="Asset"
-        value={asset}
-        onChange={setAsset}
-        options={[
-          { value: "NATIVE", label: (<><Zap className="size-4" aria-hidden /> 1-Click Native</>) },
-          { value: "USDT", label: (<><Coins className="size-4" aria-hidden /> USDT</>) },
-        ]}
-      />
+    <Segmented
+      label="Fiat currency"
+      value={fiat}
+      onChange={setFiat}
+      className={className}
+      options={[
+        { value: "INR", label: "₹ INR" },
+        { value: "USD", label: "$ USD" },
+        { value: "EUR", label: "€ EUR" },
+      ]}
+    />
+  );
+}
+
+/** "$59,706" for a coin's USD price ("$1.00" pegs, small coins with cents). */
+function priceText(usd: number | null): string | null {
+  if (usd === null || !Number.isFinite(usd) || usd <= 0) return null;
+  return usd >= 1000 ? `$${Math.round(usd).toLocaleString("en-US")}` : formatUsd(usd);
+}
+
+/** Badge for a coin the hub hasn't allowlisted yet: it quotes, but paying would revert until setTokenAllowed. */
+export function QuoteReadyBadge() {
+  return <Pill tone="amber">Quote Ready (Enable on Hub)</Pill>;
+}
+
+/**
+ * The seven settlement coins as a selector grid (USDT, 1-Click Native, USDC, BTC, SOL, NEAR, ETH), with the
+ * selected coin's name, live price and hub status underneath. Coins the hub hasn't allowlisted carry an amber dot.
+ */
+export function CoinPicker({
+  value,
+  onChange,
+  label = "Settlement coin",
+  className,
+}: {
+  value: Coin;
+  onChange: (coin: Coin) => void;
+  label?: string;
+  className?: string;
+}) {
+  const coins = useCoins();
+  const status = new Map<Coin, CoinStatus>((coins.data ?? []).map((c) => [c.coin, c]));
+  const selected = status.get(value);
+  const notEnabled = selected?.allowed === false;
+  const notDeployed = !!selected && !selected.address;
+  return (
+    <div className={className}>
+      <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1.5" data-testid="coin-picker">
+        {COINS.map((coin) => {
+          const meta = COIN_META[coin];
+          const st = status.get(coin);
+          const active = coin === value;
+          const off = st?.allowed === false || (!!st && !st.address);
+          return (
+            <button
+              key={coin}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              data-coin={coin}
+              onClick={() => onChange(coin)}
+              title={`${meta.name}${off ? " · Quote Ready (Enable on Hub)" : ""}`}
+              className={cx(
+                "relative flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl border text-[13px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/60",
+                active ? "border-pulse-400/60 bg-pulse-400/[0.07] text-mist-50" : "border-white/[0.08] bg-ink-950 text-mist-300 hover:border-white/20 hover:text-mist-50",
+              )}
+            >
+              {coin === "NATIVE" ? (
+                <Zap className={cx("size-3.5", active ? "text-pulse-300" : "text-mist-400")} strokeWidth={1.75} aria-hidden />
+              ) : (
+                <span aria-hidden className={cx("text-sm leading-none", active ? "text-pulse-300" : "text-mist-400")}>
+                  {meta.glyph}
+                </span>
+              )}
+              <span className="leading-none">{meta.short}</span>
+              {off ? <span className="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-ember-400" aria-hidden /> : null}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400" data-testid="coin-caption">
+        <span className="text-mist-200">{COIN_META[value].name}</span>
+        {priceText(selected?.usdPrice ?? null) ? <span className="tabular">· {priceText(selected?.usdPrice ?? null)}</span> : null}
+        {selected?.fallback && !COIN_META[value].stable ? <span className="text-ember-200">· live price unavailable</span> : null}
+        {notEnabled || notDeployed ? <QuoteReadyBadge /> : null}
+      </div>
+    </div>
+  );
+}
+
+/** Fiat label + settlement coin for the New Payment composer. */
+export function FiatAssetBar() {
+  const { asset, setAsset } = usePrefs();
+  return (
+    <div className="space-y-2">
+      <FiatSegmented />
+      <CoinPicker value={asset} onChange={setAsset} label="Pay with" />
     </div>
   );
 }
@@ -109,9 +187,12 @@ export function RecipientField({
 export function QuoteLine({ quote, isFetching, error }: { quote?: Quote; isFetching: boolean; error: Error | null }) {
   if (error) return <p className="text-xs text-rose-300">{error.message}</p>;
   if (!quote) return <p className="text-xs text-mist-500">{isFetching ? "Fetching live rate…" : "Enter an amount to see the live conversion."}</p>;
+  const coinPrice = !COIN_META[quote.token]?.stable ? priceText(quote.rates.coinUsd) : null;
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400">
-      <span className="tabular text-sm font-medium text-mist-100">≈ {quote.tokenAmountFormatted}</span>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400" data-testid="quote-line">
+      <span className="tabular text-sm font-medium text-mist-100">
+        {quote.fiatAmountFormatted} ≈ {quote.tokenAmountFormatted}
+      </span>
       <span>· {quote.usdValueFormatted}</span>
       {quote.fiat !== "USD" ? (
         <span>
@@ -119,8 +200,13 @@ export function QuoteLine({ quote, isFetching, error }: { quote?: Quote; isFetch
           {quote.rates.fiatPerUsd.toFixed(quote.fiat === "EUR" ? 4 : 2)}
         </span>
       ) : null}
-      {quote.rates.nativeUsd ? <span>· Native ${quote.rates.nativeUsd.toFixed(2)}</span> : null}
+      {coinPrice ? (
+        <span className="tabular">
+          · 1 {quote.tokenSymbol} = {coinPrice}
+        </span>
+      ) : null}
       {quote.rates.fallback ? <span className="text-ember-200">· offline fallback rate</span> : null}
+      {quote.tokenAllowed === false ? <QuoteReadyBadge /> : null}
       {isFetching ? <LoaderCircle className="size-3 animate-spin" aria-label="Refreshing rate" /> : null}
     </div>
   );

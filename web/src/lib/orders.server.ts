@@ -2,12 +2,15 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import { getAddress, isAddress, parseEventLogs, type Address, type Hex } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
-import { CATALOG, findItem } from "./catalog";
-import { getPublicClient, resolveOptedIn, type PublicProfile } from "./chain.server";
+import { CATALOG, DEFAULT_SHOP_MERCHANT, MERCHANT_PROFILES, findItem, merchantKey, type CatalogItem } from "./catalog";
+import { getPublicClient, isTokenAllowed, resolveOptedIn, type PublicProfile } from "./chain.server";
+import { coinAllowlist, getCoinStatus, priceUsable } from "./coins.server";
+import { COINS, COIN_META, coinAddress, coinAmountText, isCoin, parseCoin, type Coin } from "./coins";
 import type { AppConfig } from "./config-types";
-import { FIATS, fiatToHex, formatFiatMinor, formatUsd, isFiat, usdE8ToNumber, usdE8ToTokenWei } from "./fiat";
-import { formatTokenAmount, sameAddress, shortAddress, shortHash, tokenLabel } from "./format";
-import { NATIVE_TOKEN } from "./hub-calls";
+import { displayHost, normaliseSiteUrl, RELAY_KEYS, SITE_ITEM_MAX, SITE_NAME_MAX } from "./connect-sites";
+import { buildFeeBreakdown, inrMinorTo, sponsorFeeInrMinor, TAX_NOTE, toInrMinor, type FeeBreakdown } from "./fees";
+import { FIATS, fiatMinorToUsdE8, fiatToHex, formatFiatMinor, formatUsd, isFiat, usdE8ToNumber, usdE8ToWei, type Fiat } from "./fiat";
+import { sameAddress, shortAddress, shortHash } from "./format";
 import {
   countOrderRecords,
   DuplicateEscrowError,
@@ -35,10 +38,12 @@ import {
   sponsorAccessMessage,
   type CheckoutCatalogItem,
   type CheckoutInfo,
+  type CheckoutMerchant,
   type DeskResponse,
+  type OrderPreview,
   type OrderView,
 } from "./orders-shared";
-import { getNativeUsdE8 } from "./pricing.server";
+import { estimateNetworkFee, getCoinPrices, getFxRates } from "./pricing.server";
 
 /**
  * Guest Checkout domain logic. The chain is the source of truth: an order only moves to ESCROW_LOCKED, COMPLETED,
@@ -172,79 +177,290 @@ async function accessFor(cfg: AppConfig, record: OrderRecord, h: Headers): Promi
   return "public";
 }
 
-// ───────────────────────────── shop + pricing ─────────────────────────────
+// ───────────────────────────── marketplace + pricing ─────────────────────────────
 
-type Shop = { merchant: PublicProfile | null; unavailable: string | null };
+type MarketMerchant = { key: string; profile: PublicProfile };
+type Market = { merchants: MarketMerchant[]; primaryKey: string | null; unavailable: string | null };
 
-/** The Demo Shop merchant must hold an Agent ID AND have opted in (active profile). Throws if the chain is down. */
-async function loadShop(cfg: AppConfig): Promise<Shop> {
-  if (!cfg.hub) return { merchant: null, unavailable: "The hub isn't configured on this server yet." };
-  if (!cfg.demoMerchant) {
+/**
+ * Every configured merchant that holds an Agent ID AND has opted in (active profile). Merchants that haven't opted in
+ * are left out silently, so the shop is never a lookup directory. Throws if the chain is down.
+ */
+async function loadMarket(cfg: AppConfig): Promise<Market> {
+  if (!cfg.hub) return { merchants: [], primaryKey: null, unavailable: "The hub isn't configured on this server yet." };
+  if (!cfg.merchants.length) {
     return {
-      merchant: null,
+      merchants: [],
+      primaryKey: null,
       unavailable:
         cfg.mode === "mainnet"
           ? "The Demo Shop isn't set up on this deployment (set NEXT_PUBLIC_DEMO_MERCHANT)."
-          : "No demo merchant in contracts/deployments/31337.json. Re-run ./contracts/script/local-dev.sh.",
+          : "No demo merchants in contracts/deployments/31337.json. Re-run ./contracts/script/local-dev.sh.",
     };
   }
-  const merchant = await resolveOptedIn(cfg, cfg.demoMerchant);
-  return merchant
-    ? { merchant, unavailable: null }
-    : { merchant: null, unavailable: "The Demo Shop merchant hasn't opted in to an Anchorium Pulse profile yet." };
+  const resolved = await Promise.all(cfg.merchants.map(async (entry) => ({ key: merchantKey(entry), profile: await resolveOptedIn(cfg, entry) })));
+  const merchants = resolved.filter((m): m is MarketMerchant => !!m.profile);
+  return {
+    merchants,
+    primaryKey: cfg.demoMerchant ? merchantKey(cfg.demoMerchant) : null,
+    unavailable: merchants.length ? null : "No Demo Shop merchant has opted in to an Anchorium Pulse profile yet.",
+  };
+}
+
+/** The opted-in merchant selling `item`. The original Demo Shop items go to the primary merchant when "chai" isn't configured. */
+function merchantForItem(market: Market, item: CatalogItem): MarketMerchant | null {
+  const direct = market.merchants.find((m) => m.key === item.merchant);
+  if (direct) return direct;
+  if (item.merchant === DEFAULT_SHOP_MERCHANT && market.primaryKey) {
+    const primary = market.merchants.find((m) => m.key === market.primaryKey);
+    // Only when the primary merchant has no catalogue of its own.
+    if (primary && !CATALOG.some((i) => i.merchant === primary.key)) return primary;
+  }
+  return null;
 }
 
 const merchantLabel = (p: PublicProfile) => (p.handle ? `${p.handle}.ai` : shortAddress(p.address));
-const amountView = (wei: bigint, token: "NATIVE" | "USDT") => ({ wei: wei.toString(), formatted: `${formatTokenAmount(wei)} ${tokenLabel(token === "NATIVE")}` });
 
-async function livePrice(cfg: AppConfig): Promise<{ usdE8: bigint; source: string } | null> {
-  try {
-    const p = await getNativeUsdE8(cfg);
-    return !p.fallback && p.usdE8 > 0n ? { usdE8: p.usdE8, source: p.source } : null;
-  } catch {
-    return null;
-  }
+function merchantView(m: MarketMerchant): CheckoutMerchant {
+  const meta = MERCHANT_PROFILES[m.key];
+  return {
+    key: m.key,
+    address: m.profile.address,
+    handle: merchantLabel(m.profile),
+    trustScore: m.profile.uniqueTrustedPayers,
+    title: meta?.title ?? "Verified merchant",
+    blurb: meta?.blurb ?? "Opted-in Anchorium Pulse merchant.",
+  };
 }
 
-/** GET /api/checkout: catalogue with live on-chain amounts plus the merchant's public trust score. */
+/** GET /api/checkout: every opted-in merchant's catalogue with live amounts in all seven coins, plus live trust scores. */
 export async function getCheckoutInfo(cfg: AppConfig): Promise<CheckoutInfo> {
-  let shop: Shop;
+  let market: Market;
   try {
-    shop = await loadShop(cfg);
+    market = await loadMarket(cfg);
   } catch {
-    shop = { merchant: null, unavailable: chainDown(cfg) };
+    market = { merchants: [], primaryKey: null, unavailable: chainDown(cfg) };
   }
-  const native = shop.merchant ? await livePrice(cfg) : null;
-  const items: CheckoutCatalogItem[] = CATALOG.map((item) => ({
-    id: item.id,
-    name: item.name,
-    tagline: item.tagline,
-    deliverable: item.deliverable,
-    icon: item.icon,
-    price: Object.fromEntries(
-      FIATS.map((f) => [f, { minor: item.price[f].toString(), formatted: formatFiatMinor(item.price[f], f) }]),
-    ) as CheckoutCatalogItem["price"],
-    usdValueFormatted: formatUsd(usdE8ToNumber(item.usdE8)),
-    tokenAmounts: {
-      USDT: cfg.usdt ? amountView(usdE8ToTokenWei(item.usdE8, "USDT", 0n), "USDT") : null,
-      NATIVE: native ? amountView(usdE8ToTokenWei(item.usdE8, "NATIVE", native.usdE8), "NATIVE") : null,
-    },
-  }));
+  const live = market.merchants.length > 0;
+  const [prices, allow] = await Promise.all([
+    getCoinPrices(cfg).catch(() => null),
+    live ? coinAllowlist(cfg).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const coins = await getCoinStatus(cfg, { prices, allow });
+
+  const items: CheckoutCatalogItem[] = [];
+  for (const item of CATALOG) {
+    const merchant = merchantForItem(market, item);
+    if (!merchant) continue;
+    const tokenAmounts: CheckoutCatalogItem["tokenAmounts"] = {};
+    for (const coin of COINS) {
+      const price = prices?.[coin];
+      if (!price || !priceUsable(price) || !coinAddress(cfg.tokens, coin)) continue;
+      const wei = usdE8ToWei(item.usdE8, price.usdE8);
+      if (wei > 0n) tokenAmounts[coin] = { wei: wei.toString(), formatted: coinAmountText(wei, coin) };
+    }
+    items.push({
+      id: item.id,
+      name: item.name,
+      tagline: item.tagline,
+      deliverable: item.deliverable,
+      icon: item.icon,
+      merchantKey: merchant.key,
+      merchantHandle: merchantLabel(merchant.profile),
+      recommended: item.recommended,
+      price: Object.fromEntries(
+        FIATS.map((f) => [f, { minor: item.price[f].toString(), formatted: formatFiatMinor(item.price[f], f) }]),
+      ) as CheckoutCatalogItem["price"],
+      usdValueFormatted: formatUsd(usdE8ToNumber(item.usdE8)),
+      tokenAmounts,
+    });
+  }
+
+  const merchants = market.merchants.map(merchantView);
+  const native = prices?.NATIVE;
   return {
-    ok: !!shop.merchant,
-    merchant: shop.merchant
-      ? { address: shop.merchant.address, handle: merchantLabel(shop.merchant), trustScore: shop.merchant.uniqueTrustedPayers }
-      : null,
-    unavailable: shop.unavailable,
-    nativeUsd: native ? usdE8ToNumber(native.usdE8) : null,
+    ok: live,
+    merchant: merchants[0] ?? null,
+    merchants,
+    unavailable: market.unavailable,
+    nativeUsd: native && priceUsable(native) ? usdE8ToNumber(native.usdE8) : null,
     priceSource: native?.source ?? null,
+    coins,
     items,
+  };
+}
+
+type Priced = {
+  kind: "catalog" | "site";
+  itemId: string;
+  itemName: string;
+  deliverable: string;
+  merchant: MarketMerchant;
+  site: { url: string; name: string; host: string } | null;
+  fiat: Fiat;
+  fiatMinor: bigint;
+  usdE8: bigint;
+  token: Coin;
+  tokenAddress: Address;
+  tokenAmountWei: bigint;
+  coinUsd: number;
+  priceSource: string;
+  breakdown: FeeBreakdown;
+  networkFeeSource: string;
+  instance: string;
+};
+
+/** Smallest and largest order a connected website can create, in USD (8 decimals). */
+const SITE_MIN_USD_E8 = 10_000_000n; // $0.10
+const SITE_MAX_USD_E8 = 2_000_00000000n; // $2,000
+
+/** Reads priceMinor: a positive whole number of minor units (85000 = ₹850), as a number or a digit string. */
+function sitePriceMinor(body: Record<string, unknown>): bigint | null {
+  const minor = body.priceMinor;
+  if (typeof minor === "number" && Number.isSafeInteger(minor) && minor > 0) return BigInt(minor);
+  if (typeof minor === "string" && /^\d{1,14}$/.test(minor.trim()) && BigInt(minor.trim()) > 0n) return BigInt(minor.trim());
+  return null;
+}
+
+/**
+ * Validates an order request and prices it exactly as it will be stored: item or connected site, merchant or relay,
+ * coin (deployed + allowlisted on the hub + live price), the exact on-chain amount, and the fee breakdown.
+ * Shared by POST /api/orders/preview and POST /api/orders, so the buyer confirms the same numbers that get saved.
+ */
+async function priceOrder(cfg: AppConfig, body: Record<string, unknown>): Promise<Priced | ApiResult> {
+  const fiat = typeof body.fiat === "string" ? body.fiat.toUpperCase() : "";
+  if (!isFiat(fiat)) return fail(400, "fiat must be INR, USD or EUR.");
+  const token = parseCoin(body.token);
+  if (!token) return fail(400, `token must be one of ${COINS.join(", ")}.`);
+  const tokenAddress = coinAddress(cfg.tokens, token);
+  if (!tokenAddress) {
+    return fail(400, cfg.mode === "local" ? `${COIN_META[token].label} isn't deployed on this local chain. Re-run ./contracts/script/local-dev.sh.` : `${COIN_META[token].label} isn't configured on this network.`);
+  }
+  if (!cfg.hub) return fail(503, "The hub isn't configured on this server yet.");
+
+  const isSite = body.siteUrl !== undefined && body.siteUrl !== null && body.siteUrl !== "";
+  const item = isSite ? null : findItem(typeof body.itemId === "string" ? body.itemId : null);
+  if (!isSite && !item) return fail(400, "Unknown item.");
+
+  let market: Market;
+  let instance: string;
+  let allowed: boolean | null;
+  try {
+    [market, instance, allowed] = await Promise.all([loadMarket(cfg), chainInstance(cfg), isTokenAllowed(cfg, tokenAddress)]);
+  } catch {
+    return fail(503, chainDown(cfg));
+  }
+  if (allowed === null) return fail(503, chainDown(cfg));
+  if (!allowed) {
+    return fail(409, `${COIN_META[token].label} is quote-ready but not enabled on this hub yet (the hub owner enables it with setTokenAllowed). Pick another coin.`);
+  }
+  if (!market.merchants.length) return fail(503, market.unavailable ?? "The Demo Shop is unavailable.");
+
+  const [fx, prices] = await Promise.all([getFxRates(), getCoinPrices(cfg)]);
+  let merchant: MarketMerchant | null;
+  let site: Priced["site"] = null;
+  let itemId: string;
+  let itemName: string;
+  let deliverable: string;
+  let fiatMinor: bigint;
+  let usdE8: bigint;
+
+  if (item) {
+    merchant = merchantForItem(market, item);
+    if (!merchant) return fail(503, "This item's merchant isn't available right now.");
+    itemId = item.id;
+    itemName = item.name;
+    deliverable = item.deliverable;
+    fiatMinor = item.price[fiat];
+    usdE8 = item.usdE8;
+  } else {
+    const parsed = normaliseSiteUrl(body.siteUrl);
+    if ("error" in parsed) return fail(400, parsed.error);
+    const nameRaw = typeof body.itemName === "string" ? body.itemName : "";
+    if (Array.from(nameRaw.trim()).length > SITE_ITEM_MAX) return fail(400, `Item names are limited to ${SITE_ITEM_MAX} characters.`);
+    itemName = cleanText(nameRaw, SITE_ITEM_MAX);
+    if (!itemName) return fail(400, "Name the item or service you're buying.");
+    const siteNameRaw = typeof body.siteName === "string" ? body.siteName : "";
+    if (Array.from(siteNameRaw.trim()).length > SITE_NAME_MAX) return fail(400, `Website names are limited to ${SITE_NAME_MAX} characters.`);
+    const siteName = cleanText(siteNameRaw, SITE_NAME_MAX) || displayHost(parsed.host);
+    const minor = sitePriceMinor(body);
+    if (minor === null) return fail(400, "Enter the price as a positive amount.");
+    fiatMinor = minor;
+    usdE8 = fiatMinorToUsdE8(minor, fx.perUsd[fiat]);
+    if (usdE8 < SITE_MIN_USD_E8) return fail(400, `The smallest connected-site order is about ${formatUsd(0.1)}.`);
+    if (usdE8 > SITE_MAX_USD_E8) return fail(400, `Connected-site orders are capped at about ${formatUsd(2000)} in this demo.`);
+    const relayKey = typeof body.relay === "string" && body.relay.trim() ? merchantKey(body.relay) : null;
+    merchant = relayKey
+      ? (market.merchants.find((m) => m.key === relayKey) ?? null)
+      : (RELAY_KEYS.map((k) => market.merchants.find((m) => m.key === k)).find(Boolean) ?? market.merchants[0]);
+    if (!merchant) return fail(400, "Choose one of the verified settlement relays.");
+    site = { url: parsed.url, name: siteName, host: parsed.host };
+    itemId = `site:${parsed.host}`;
+    deliverable = `Fulfillment proof for ${siteName}`;
+  }
+
+  const price = prices[token];
+  if (!priceUsable(price)) return fail(503, `No live ${COIN_META[token].label} price right now. Choose USDT or try again shortly.`);
+  const tokenAmountWei = usdE8ToWei(usdE8, price.usdE8);
+  if (tokenAmountWei <= 0n) return fail(503, "Couldn't price this order right now.");
+
+  // ₹5 under ₹500, ₹10 from ₹500 (USD and EUR orders are tiered on their INR equivalent). Paid to the sponsor directly.
+  const sponsorFeeFiatMinor = inrMinorTo(fiat, sponsorFeeInrMinor(toInrMinor(fiat, fiatMinor, fx.perUsd)), fx.perUsd);
+  const network = await estimateNetworkFee(cfg, token, prices.NATIVE.usdE8, fx.perUsd.INR).catch(() => null);
+  const breakdown = buildFeeBreakdown({ fiat, itemFiatMinor: fiatMinor, sponsorFeeFiatMinor, estimatedNetworkFeeInr: network?.inr ?? null, taxNote: TAX_NOTE });
+
+  return {
+    kind: item ? "catalog" : "site",
+    itemId,
+    itemName,
+    deliverable,
+    merchant,
+    site,
+    fiat,
+    fiatMinor,
+    usdE8,
+    token,
+    tokenAddress,
+    tokenAmountWei,
+    coinUsd: usdE8ToNumber(price.usdE8),
+    priceSource: price.source,
+    breakdown,
+    networkFeeSource: network?.source ?? "estimate unavailable",
+    instance,
   };
 }
 
 // ───────────────────────────── views ─────────────────────────────
 
 type ViewExtras = { fulfillments: number | null; chainChecked: boolean };
+
+/** The order's coin (stored key first; orders from before the multi-coin upgrade hold NATIVE or USDT in `token`). */
+function coinOf(r: OrderRecord): Coin | null {
+  return parseCoin(r.coinSymbol) ?? (isCoin(r.token) ? r.token : null);
+}
+
+function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/** Stored fee lines, or null for orders created before transparent fees existed. */
+function feesOf(r: OrderRecord): OrderView["fees"] {
+  if (typeof r.sponsorFeeFiatMinor !== "number" || typeof r.totalBuyerPayableFiatMinor !== "number") return null;
+  const b = buildFeeBreakdown({
+    fiat: r.fiat,
+    itemFiatMinor: BigInt(r.fiatAmountMinor),
+    sponsorFeeFiatMinor: r.sponsorFeeFiatMinor,
+    estimatedNetworkFeeInr: r.estimatedNetworkFeeInr ?? null,
+    taxNote: r.taxNote ?? TAX_NOTE,
+  });
+  const { fiat: _f, itemFiatMinor: _i, itemFormatted: _t, ...fees } = b;
+  return { ...fees, totalBuyerPayableFiatMinor: r.totalBuyerPayableFiatMinor, totalBuyerPayableFormatted: formatFiatMinor(r.totalBuyerPayableFiatMinor, r.fiat) };
+}
 
 function toView(r: OrderRecord, access: OrderView["access"], extra: ViewExtras): OrderView {
   const priv = access !== "public";
@@ -262,12 +478,17 @@ function toView(r: OrderRecord, access: OrderView["access"], extra: ViewExtras):
     fiatAmountMinor: r.fiatAmountMinor,
     fiatAmountFormatted: formatFiatMinor(BigInt(r.fiatAmountMinor), r.fiat),
     token: r.token,
+    coinSymbol: coinOf(r) ? COIN_META[coinOf(r) as Coin].label : "Token",
     tokenAddress: r.tokenAddress,
     tokenAmountWei: r.tokenAmountWei,
-    tokenAmountFormatted: `${formatTokenAmount(BigInt(r.tokenAmountWei))} ${tokenLabel(r.token === "NATIVE")}`,
+    tokenAmountFormatted: coinAmountText(BigInt(r.tokenAmountWei), coinOf(r)),
     usdValueE8: r.usdValueE8,
     usdValueFormatted: formatUsd(usdE8ToNumber(BigInt(r.usdValueE8))),
     merchant: { address: r.merchantAddress, handle: r.merchantHandle },
+    fees: feesOf(r),
+    site: r.connectedSiteUrl
+      ? { url: r.connectedSiteUrl, name: r.connectedSiteName ?? displayHost(hostOf(r.connectedSiteUrl)), host: hostOf(r.connectedSiteUrl) }
+      : null,
     escrow: r.escrow
       ? { id: r.escrow.id, txHash: r.escrow.txHash, deadline: r.escrow.deadline, amountWei: r.escrow.amountWei, lockedAt: r.escrow.lockedAt }
       : null,
@@ -469,42 +690,55 @@ export async function orderExists(cfg: AppConfig, id: string): Promise<boolean |
   return loaded.error.status === 503 ? null : false;
 }
 
-/** POST /api/orders {itemId, fiat, token, buyerName?} → OPEN order + the buyer's private key (shown once). */
+function previewView(p: Priced): OrderPreview {
+  return {
+    kind: p.kind,
+    item: { id: p.itemId, name: p.itemName, deliverable: p.deliverable },
+    merchant: { address: p.merchant.profile.address, handle: merchantLabel(p.merchant.profile), trustScore: p.merchant.profile.uniqueTrustedPayers },
+    site: p.site,
+    fiat: p.fiat,
+    token: p.token,
+    coinSymbol: COIN_META[p.token].label,
+    tokenAddress: p.tokenAddress,
+    tokenAmountWei: p.tokenAmountWei.toString(),
+    tokenAmountFormatted: coinAmountText(p.tokenAmountWei, p.token),
+    usdValueFormatted: formatUsd(usdE8ToNumber(p.usdE8)),
+    coinUsd: p.coinUsd,
+    priceSource: p.priceSource,
+    breakdown: p.breakdown,
+    networkFeeSource: p.networkFeeSource,
+  };
+}
+
+/**
+ * POST /api/orders/preview: the Settlement Breakdown shown before an order exists (item price and exact coin amount,
+ * sponsor convenience fee, ₹0 protocol fee, network fee covered by the sponsor, tax note, total). Nothing is stored.
+ */
+export async function previewOrder(cfg: AppConfig, raw: unknown): Promise<ApiResult> {
+  const priced = await priceOrder(cfg, asObject(raw));
+  if ("status" in priced && "body" in priced) return priced;
+  return ok({ preview: previewView(priced) });
+}
+
+/**
+ * POST /api/orders → OPEN order + the buyer's private key (shown once). Either a marketplace item
+ * {itemId, fiat, token, buyerName?} or a connected website {siteUrl, siteName?, itemName, priceMinor, fiat, token,
+ * relay?, buyerName?}. token is any of the seven coins; the fee breakdown is stored with the order.
+ */
 export async function createOrder(cfg: AppConfig, raw: unknown): Promise<ApiResult> {
   const body = asObject(raw);
-  const item = findItem(typeof body.itemId === "string" ? body.itemId : null);
-  if (!item) return fail(400, "Unknown item.");
-  const fiat = typeof body.fiat === "string" ? body.fiat.toUpperCase() : "";
-  if (!isFiat(fiat)) return fail(400, "fiat must be INR, USD or EUR.");
-  const token = body.token === "USDT" || body.token === "NATIVE" ? body.token : null;
-  if (!token) return fail(400, "token must be NATIVE or USDT.");
-  if (token === "USDT" && !cfg.usdt) return fail(400, "USDT isn't configured on this network.");
   if (typeof body.buyerName === "string" && Array.from(body.buyerName.trim()).length > BUYER_NAME_MAX) {
     return fail(400, `Display names are limited to ${BUYER_NAME_MAX} characters.`);
   }
   const buyerName = cleanText(body.buyerName, BUYER_NAME_MAX) || null;
-  if (!cfg.hub) return fail(503, "The hub isn't configured on this server yet.");
+  const priced = await priceOrder(cfg, body);
+  if ("status" in priced && "body" in priced) return priced;
 
-  let shop: Shop;
-  let instance: string;
-  try {
-    [shop, instance] = await Promise.all([loadShop(cfg), chainInstance(cfg)]);
-  } catch {
-    return fail(503, chainDown(cfg));
+  const { merchant, instance, breakdown } = priced;
+  // The checkout sends back the total the buyer confirmed in the Settlement Breakdown; never save a different one.
+  if (body.confirmTotalMinor !== undefined && String(body.confirmTotalMinor) !== String(breakdown.totalBuyerPayableFiatMinor)) {
+    return fail(409, `The total changed to ${breakdown.totalBuyerPayableFormatted} since you reviewed it. Check the updated breakdown and confirm again.`);
   }
-  if (!shop.merchant) return fail(503, shop.unavailable ?? "The Demo Shop is unavailable.");
-
-  let tokenAmountWei: bigint;
-  if (token === "USDT") {
-    tokenAmountWei = usdE8ToTokenWei(item.usdE8, "USDT", 0n);
-  } else {
-    const price = await livePrice(cfg);
-    if (!price) return fail(503, "No live native price right now. Choose USDT or try again shortly.");
-    tokenAmountWei = usdE8ToTokenWei(item.usdE8, "NATIVE", price.usdE8);
-  }
-  if (tokenAmountWei <= 0n) return fail(503, "Couldn't price this item right now.");
-
-  const merchant = shop.merchant;
   const buyerKey = newKey();
   const scope: OrderScope = { chainId: cfg.chainId, instance };
   await purgeStaleOrders(scope); // a reset local chain's orders can never settle
@@ -518,22 +752,28 @@ export async function createOrder(cfg: AppConfig, raw: unknown): Promise<ApiResu
       updatedAt: now,
       chainId: cfg.chainId,
       hub: cfg.hub as Address,
-      itemId: item.id,
-      itemName: item.name,
-      deliverable: item.deliverable,
+      itemId: priced.itemId,
+      itemName: priced.itemName,
+      deliverable: priced.deliverable,
       buyerName,
       buyerKeyHash: hashKey(buyerKey),
-      fiat,
-      fiatCurrencyHex: fiatToHex(fiat),
-      fiatAmountMinor: item.price[fiat].toString(),
-      token,
-      tokenAddress: token === "USDT" ? (cfg.usdt as Address) : NATIVE_TOKEN,
-      tokenAmountWei: tokenAmountWei.toString(),
-      usdValueE8: item.usdE8.toString(),
-      merchantAddress: merchant.address,
-      merchantHandle: merchantLabel(merchant),
+      fiat: priced.fiat,
+      fiatCurrencyHex: fiatToHex(priced.fiat),
+      fiatAmountMinor: priced.fiatMinor.toString(),
+      token: priced.token,
+      tokenAddress: priced.tokenAddress,
+      tokenAmountWei: priced.tokenAmountWei.toString(),
+      usdValueE8: priced.usdE8.toString(),
+      merchantAddress: merchant.profile.address,
+      merchantHandle: merchantLabel(merchant.profile),
       status: "OPEN",
       unlockCode: newUnlockCode(),
+      coinSymbol: priced.token,
+      sponsorFeeFiatMinor: breakdown.sponsorFeeFiatMinor,
+      totalBuyerPayableFiatMinor: breakdown.totalBuyerPayableFiatMinor,
+      estimatedNetworkFeeInr: breakdown.estimatedNetworkFeeInr,
+      taxNote: breakdown.taxNote,
+      ...(priced.site ? { connectedSiteUrl: priced.site.url, connectedSiteName: priced.site.name } : {}),
     },
     candidateOrderIds(),
   );

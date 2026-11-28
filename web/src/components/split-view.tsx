@@ -4,8 +4,9 @@ import { CircleCheck, CircleX, Hourglass, Terminal, Users } from "lucide-react";
 import { useState } from "react";
 import { cliClipboardText } from "@/lib/cli-copy";
 import { formatFiatMinor } from "@/lib/fiat";
-import { formatDateTime, formatTokenAmount, sameAddress, shortAddress, timeLeft, tokenLabel } from "@/lib/format";
-import { readUsdtAllowance, txPhaseLabel, useMe, useNow, useSplit, useTxRunner } from "@/lib/hooks";
+import { coinAmountText, coinForAddress } from "@/lib/coins";
+import { formatDateTime, sameAddress, shortAddress, timeLeft } from "@/lib/format";
+import { readTokenAllowance, txPhaseLabel, useMe, useNow, useSplit, useTxRunner } from "@/lib/hooks";
 import { hubCalldata, NATIVE_TOKEN, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
 import { ActionGate } from "./form-parts";
@@ -44,24 +45,32 @@ export function SplitView({ id }: { id: bigint }) {
   }
 
   const isNative = sameAddress(s.token, NATIVE_TOKEN);
+  const coin = coinForAddress(cfg.tokens, s.token);
+  const coinText = coinAmountText(s.shareAmount, coin);
   const expired = now > s.deadline;
   const full = s.sharesPaid >= s.totalShares;
   const open = !s.closed && !expired && !full;
   const isCreator = !!me.address && sameAddress(me.address, s.creator);
   const isRecipient = !!me.address && sameAddress(me.address, s.recipient);
   const pct = Math.round((s.sharesPaid / s.totalShares) * 100);
-  const shareText = s.fiat ? formatFiatMinor(s.fiatShareMinor, s.fiat) : `${formatTokenAmount(s.shareAmount)} ${tokenLabel(isNative)}`;
+  const shareText = s.fiat ? formatFiatMinor(s.fiatShareMinor, s.fiat) : coinText;
   const status = s.closed ? (full ? "Fully paid" : "Closed") : expired ? "Expired" : "Open";
 
   async function paySteps(): Promise<TxStep[]> {
     const call: TxStep = { label: `Pay share of split #${id}`, to: cfg.hub!, data: hubCalldata.paySplitShare(id), value: isNative ? s!.shareAmount : 0n };
-    const allowance = me.address && !isNative ? await readUsdtAllowance(publicClient, cfg, me.address) : null;
-    return withApproval({ token: isNative ? "NATIVE" : "USDT", usdt: cfg.usdt, hub: cfg.hub!, amount: s!.shareAmount, allowance, call });
+    const allowance = me.address && !isNative ? await readTokenAllowance(publicClient, cfg, s!.token, me.address) : null;
+    // Any listed ERC-20 needs the exact approval first; the split stores the token address itself.
+    return withApproval({ token: coin ?? (isNative ? "NATIVE" : "USDT"), tokenAddress: s!.token, hub: cfg.hub!, amount: s!.shareAmount, allowance, call });
   }
 
   async function pay() {
     if (!me.address || !s) return;
-    const result = await tx.run(await paySteps());
+    const result = await tx.run(await paySteps(), {
+      action: `Pay split share #${id.toString()}`,
+      recipient: s.recipientLabel ?? shortAddress(s.recipient),
+      fiatTotal: s.fiat ? formatFiatMinor(s.fiatShareMinor, s.fiat) : null,
+      coin: coinText,
+    });
     if (result && s.fiat) {
       setReceipt({
         hash: result.hash,
@@ -71,7 +80,7 @@ export function SplitView({ id }: { id: bigint }) {
         from: me.address,
         to: s.recipient,
         memo: s.memo,
-        tokenText: `${formatTokenAmount(s.shareAmount)} ${tokenLabel(isNative)}`,
+        tokenText: coinText,
       });
     }
   }
@@ -95,7 +104,7 @@ export function SplitView({ id }: { id: bigint }) {
           <p className="text-xs font-medium text-mist-400">Your share</p>
           <p className="tabular text-4xl font-semibold tracking-tight text-mist-50">{shareText}</p>
           <p className="mt-1 text-xs text-mist-400">
-            {formatTokenAmount(s.shareAmount)} {tokenLabel(isNative)} · fixed when the split was created
+            {coinText} · fixed when the split was created
             {s.fiat ? ` · total ${formatFiatMinor(s.fiatShareMinor * BigInt(s.totalShares), s.fiat)}` : ""}
           </p>
         </div>
@@ -161,7 +170,7 @@ export function SplitView({ id }: { id: bigint }) {
               variant="danger"
               size="sm"
               loading={tx.busy}
-              onClick={() => void tx.run([{ label: "Close split", to: cfg.hub!, data: hubCalldata.closeSplitBill(id), value: 0n }])}
+              onClick={() => void tx.run([{ label: "Close split", to: cfg.hub!, data: hubCalldata.closeSplitBill(id), value: 0n }], null)}
             >
               <CircleX className="size-4" aria-hidden /> Close Split Early
             </Button>

@@ -1,4 +1,7 @@
 import type { Address, Hex } from "viem";
+import type { CatalogIcon } from "./catalog";
+import type { Coin } from "./coins";
+import type { FeeBreakdown } from "./fees";
 import type { Fiat } from "./fiat";
 
 /** Guest Checkout order lifecycle. Every transition after OPEN is checked against AgentPayHub on-chain. */
@@ -95,13 +98,19 @@ export type OrderView = {
   fiatCurrencyHex: Hex;
   fiatAmountMinor: string;
   fiatAmountFormatted: string;
-  token: "NATIVE" | "USDT";
+  token: Coin;
+  /** Display label of the settlement coin ("BTC", "Native"). */
+  coinSymbol: string;
   tokenAddress: Address;
   tokenAmountWei: string;
   tokenAmountFormatted: string;
   usdValueE8: string;
   usdValueFormatted: string;
   merchant: { address: Address; handle: string };
+  /** What the buyer pays the sponsor off-chain (item + sponsor convenience fee). Null on orders made before fees. */
+  fees: OrderFees | null;
+  /** Set when the buyer connected an external crypto website; the merchant above is its verified settlement relay. */
+  site: { url: string; name: string; host: string } | null;
   escrow: null | {
     id: string;
     txHash: Hex;
@@ -136,23 +145,78 @@ export type DeskResponse = {
   sponsor: { address: Address; authorized: boolean; fulfillments: number | null } | null;
 };
 
+/** Fee lines stored on an order (all in the order's fiat minor units, except the network fee in INR). */
+export type OrderFees = Omit<FeeBreakdown, "fiat" | "itemFiatMinor" | "itemFormatted">;
+
 export type CheckoutCatalogItem = {
   id: string;
   name: string;
   tagline: string;
   deliverable: string;
-  icon: "sparkles" | "key" | "ticket";
+  icon: CatalogIcon;
+  /** Catalogue key and display handle of the merchant selling it. */
+  merchantKey: string;
+  merchantHandle: string;
+  recommended: Coin[];
   price: Record<Fiat, { minor: string; formatted: string }>;
   usdValueFormatted: string;
-  tokenAmounts: { USDT: { wei: string; formatted: string } | null; NATIVE: { wei: string; formatted: string } | null };
+  /** Exact amount per coin at the live price (missing when the coin can't be priced or isn't deployed). */
+  tokenAmounts: Partial<Record<Coin, { wei: string; formatted: string }>>;
+};
+
+/** An opted-in merchant selling in Guest Checkout (never a holder who hasn't opted in). */
+export type CheckoutMerchant = {
+  key: string;
+  address: Address;
+  handle: string;
+  /** Soulbound Trust Score read live from the hub. */
+  trustScore: number;
+  title: string;
+  blurb: string;
+};
+
+/** A settlement coin as this chain sees it. */
+export type CheckoutCoin = {
+  coin: Coin;
+  label: string;
+  name: string;
+  address: Address | null;
+  /** hub.allowedToken: false = "Quote Ready (Enable on Hub)", null = unknown (chain unreadable or not deployed). */
+  allowed: boolean | null;
+  usdPrice: number | null;
+  priceSource: string | null;
+  /** True when the price is a last-resort fallback (orders in this coin are refused until a live price is back). */
+  fallback: boolean;
 };
 
 export type CheckoutInfo = {
   ok: boolean;
-  merchant: { address: Address; handle: string; trustScore: number } | null;
+  /** First available merchant (the original single-merchant Demo Shop field). */
+  merchant: CheckoutMerchant | null;
+  merchants: CheckoutMerchant[];
   /** Why the shop can't sell right now (not configured, merchant not opted in, chain down). */
   unavailable: string | null;
   nativeUsd: number | null;
   priceSource: string | null;
+  coins: CheckoutCoin[];
   items: CheckoutCatalogItem[];
+};
+
+/** POST /api/orders/preview: the exact numbers an order will be created with, shown before the buyer confirms. */
+export type OrderPreview = {
+  kind: "catalog" | "site";
+  item: { id: string; name: string; deliverable: string };
+  merchant: { address: Address; handle: string; trustScore: number };
+  site: { url: string; name: string; host: string } | null;
+  fiat: Fiat;
+  token: Coin;
+  coinSymbol: string;
+  tokenAddress: Address;
+  tokenAmountWei: string;
+  tokenAmountFormatted: string;
+  usdValueFormatted: string;
+  coinUsd: number;
+  priceSource: string;
+  breakdown: FeeBreakdown;
+  networkFeeSource: string;
 };

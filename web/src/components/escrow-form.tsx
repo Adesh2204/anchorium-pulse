@@ -7,11 +7,12 @@ import { agentPayHubAbi } from "@/lib/abi";
 import { cliClipboardText } from "@/lib/cli-copy";
 import { describeTxError } from "@/lib/errors";
 import { formatFiatMinor, parseFiatMinor } from "@/lib/fiat";
-import { utf8Bytes } from "@/lib/format";
+import { COIN_META, coinAddress } from "@/lib/coins";
+import { shortAddress, utf8Bytes } from "@/lib/format";
 import {
   chainDeadline,
   fetchQuote,
-  readUsdtAllowance,
+  readTokenAllowance,
   txPhaseLabel,
   useMe,
   useQuote,
@@ -19,7 +20,7 @@ import {
   useTxRunner,
   type Quote,
 } from "@/lib/hooks";
-import { hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
+import { hubCalldata, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
 import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
 import { usePrefs } from "./prefs";
@@ -49,14 +50,15 @@ export function EscrowForm() {
   const minor = parseFiatMinor(amount);
   const quote = useQuote(minor ? { fiat, amount, token: asset, action: "escrow" } : null);
   const tx = useTxRunner();
-  const ready = recipient.status === "ok" && minor !== null && utf8Bytes(memo) <= 64;
+  const notEnabled = !!minor && quote.data?.token === asset && quote.data.tokenAllowed === false;
+  const ready = recipient.status === "ok" && minor !== null && utf8Bytes(memo) <= 64 && !notEnabled;
 
   async function build(from: Address | null): Promise<{ steps: TxStep[]; q: Quote } | null> {
     if (recipient.status !== "ok" || !cfg.hub) return null;
     const q = await fetchQuote({ fiat, amount, token: asset, action: "escrow" });
     const amountWei = BigInt(q.tokenAmountWei);
-    const token = asset === "NATIVE" ? NATIVE_TOKEN : cfg.usdt;
-    if (!token) throw new Error("USDT address not configured");
+    const token = coinAddress(cfg.tokens, asset);
+    if (!token) throw new Error(`${COIN_META[asset].label} isn't deployed on this chain yet.`);
     const seconds = DEADLINES.find((d) => d.value === deadlineKey)?.seconds ?? 86400;
     const deadline = await chainDeadline(publicClient, seconds);
     const call: TxStep = {
@@ -73,8 +75,8 @@ export function EscrowForm() {
       }),
       value: valueFor(asset, amountWei),
     };
-    const allowance = from && asset === "USDT" ? await readUsdtAllowance(publicClient, cfg, from) : null;
-    return { q, steps: withApproval({ token: asset, usdt: cfg.usdt, hub: cfg.hub, amount: amountWei, allowance, call }) };
+    const allowance = from && asset !== "NATIVE" ? await readTokenAllowance(publicClient, cfg, token, from) : null;
+    return { q, steps: withApproval({ token: asset, tokenAddress: token, hub: cfg.hub, amount: amountWei, allowance, call }) };
   }
 
   async function lock() {
@@ -82,7 +84,12 @@ export function EscrowForm() {
     try {
       const built = await build(me.address);
       if (!built) return;
-      const result = await tx.run(built.steps);
+      const result = await tx.run(built.steps, {
+        action: "Lock Smart Escrow",
+        recipient: recipient.handle ? `${recipient.handle}.ai` : shortAddress(recipient.address),
+        fiatTotal: built.q.fiatAmountFormatted,
+        coin: built.q.tokenAmountFormatted,
+      });
       if (!result) return;
       const created = parseEventLogs({ abi: agentPayHubAbi, logs: result.receipt.logs, eventName: "EscrowCreated" })[0];
       setReceipt({

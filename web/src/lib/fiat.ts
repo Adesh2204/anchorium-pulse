@@ -67,11 +67,13 @@ export function fiatMinorToUsdE8(minor: bigint, fiatPerUsd: number): bigint {
   return (minor * 1_000_000n * E8) / rateE8;
 }
 
-/** USD (8 decimals) → token wei. USDT is 18 decimals and $1; native uses the native/USD price (8 decimals). */
-export function usdE8ToTokenWei(usdE8: bigint, token: "NATIVE" | "USDT", nativeUsdE8: bigint): bigint {
-  if (token === "USDT") return usdE8 * 10_000_000_000n;
-  if (nativeUsdE8 <= 0n) return 0n;
-  return (usdE8 * 10n ** 18n) / nativeUsdE8;
+/**
+ * USD (8 decimals) → wei of an 18-decimal coin priced at `priceUsdE8` (USD per whole coin, 8 decimals). A $1
+ * stablecoin gives exactly usdE8 × 1e10, the same conversion the hub uses for USDT.
+ */
+export function usdE8ToWei(usdE8: bigint, priceUsdE8: bigint): bigint {
+  if (priceUsdE8 <= 0n) return 0n;
+  return (usdE8 * 10n ** 18n) / priceUsdE8;
 }
 
 export function usdE8ToNumber(usdE8: bigint): number {

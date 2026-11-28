@@ -6,9 +6,10 @@ import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import { cliClipboardText } from "@/lib/cli-copy";
 import { formatFiatMinor } from "@/lib/fiat";
-import { formatTokenAmount, sameAddress, shortAddress, timeLeft, tokenLabel } from "@/lib/format";
-import { txPhaseLabel, useMe, useMyEscrows, useNow, usePublicLabel, useTxRunner, type EscrowRow } from "@/lib/hooks";
-import { hubCalldata, NATIVE_TOKEN, type TxStep } from "@/lib/hub-calls";
+import { coinAmountText, coinForAddress } from "@/lib/coins";
+import { shortAddress, timeLeft } from "@/lib/format";
+import { fetchPublicProfile, txPhaseLabel, useMe, useMyEscrows, useNow, usePublicLabel, useTxRunner, type EscrowRow } from "@/lib/hooks";
+import { hubCalldata, type TxStep } from "@/lib/hub-calls";
 import { apiJson } from "@/lib/orders-client";
 import type { DeskResponse } from "@/lib/orders-shared";
 import { useApp } from "./app-context";
@@ -51,10 +52,11 @@ function EscrowCard({
   onCopy: () => void;
 }) {
   const name = useCounterpartyLabel(row);
-  const isNative = sameAddress(row.token, NATIVE_TOKEN);
+  const { cfg } = useApp();
+  const coinText = coinAmountText(row.amount, coinForAddress(cfg.tokens, row.token));
   const expired = now > row.deadline;
   const soon = !expired && row.deadline - now <= SOON_SEC;
-  const amount = row.fiat ? formatFiatMinor(row.fiatMinor, row.fiat) : `${formatTokenAmount(row.amount)} ${tokenLabel(isNative)}`;
+  const amount = row.fiat ? formatFiatMinor(row.fiatMinor, row.fiat) : coinText;
   const payer = row.role === "payer";
   const spin = <RefreshCw className="size-4 animate-spin" aria-hidden />;
   return (
@@ -72,7 +74,7 @@ function EscrowCard({
         </div>
         <p className="tabular mt-4 truncate text-2xl font-semibold tracking-tight text-mist-50">{amount}</p>
         <p className="mt-1 truncate text-[13px] text-mist-300">
-          {row.memo ? `“${row.memo}”` : `${formatTokenAmount(row.amount)} ${tokenLabel(isNative)} locked`}
+          {row.memo ? `“${row.memo}”` : `${coinText} locked`}
         </p>
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
           <span className={cx("inline-flex items-center gap-1.5 font-medium", expired ? "text-rose-300" : soon ? "text-ember-200" : "text-mist-100")}>
@@ -132,7 +134,7 @@ function useOpenGuestOrders() {
 
 /** "Your escrows": open escrows where the connected wallet pays or receives, with their deadlines and one-tap actions. */
 export function MyEscrows() {
-  const { cfg } = useApp();
+  const { cfg, publicClient } = useApp();
   const me = useMe();
   const escrows = useMyEscrows();
   const now = useNow();
@@ -176,8 +178,27 @@ export function MyEscrows() {
           ? hubCalldata.cancelEscrowByPayee(row.id)
           : hubCalldata.refundExpiredEscrow(row.id);
     const labels = { release: "Release escrow", cancel: "Cancel escrow", refund: "Refund expired escrow" } as const;
+    const labelFor = async (account: EscrowRow["payee"]) => {
+      try {
+        const p = await fetchPublicProfile(publicClient, cfg, account);
+        return p.active && p.handle ? `${p.handle}.ai` : null;
+      } catch {
+        return null;
+      }
+    };
     setBusyId(`${row.id}:${kind}`);
-    const result = await tx.run([{ label: labels[kind], to: cfg.hub, data, value: 0n }]);
+    const coinText = coinAmountText(row.amount, coinForAddress(cfg.tokens, row.token));
+    // Releasing pays the payee, so it goes through the Touch ID / PIN gate; cancel and refund only return funds to the payer.
+    const summary =
+      kind === "release"
+        ? {
+            action: `Release escrow #${row.id.toString()}`,
+            recipient: (await labelFor(row.payee)) ?? shortAddress(row.payee),
+            fiatTotal: row.fiat ? formatFiatMinor(row.fiatMinor, row.fiat) : null,
+            coin: coinText,
+          }
+        : null;
+    const result = await tx.run([{ label: labels[kind], to: cfg.hub, data, value: 0n }], summary);
     setBusyId(null);
     if (!result) return;
     if (kind === "release" && row.fiat) {
@@ -189,7 +210,7 @@ export function MyEscrows() {
         from: row.payer,
         to: row.payee,
         memo: row.memo,
-        tokenText: `${formatTokenAmount(row.amount)} ${tokenLabel(sameAddress(row.token, NATIVE_TOKEN))}`,
+        tokenText: coinText,
         extra: row.firstRelease ? (
           <p className="rounded-xl border border-pulse-400/30 bg-pulse-400/[0.08] p-3 text-center text-sm text-pulse-100">
             +1 Soulbound Trust Score for the payee. Trust counts unique payers, so it can&apos;t be farmed.

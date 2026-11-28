@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import {
   CircleCheckBig,
+  Globe,
   HeartHandshake,
   Hourglass,
   KeyRound,
@@ -19,8 +20,10 @@ import { erc20Abi, parseEventLogs, type Address, type Hex } from "viem";
 import { useSignMessage } from "wagmi";
 import { agentPayHubAbi } from "@/lib/abi";
 import { describeTxError, isUserRejection } from "@/lib/errors";
-import { formatTokenAmount, sameAddress, shortAddress, timeLeft, tokenLabel } from "@/lib/format";
-import { chainDeadline, readUsdtAllowance, txPhaseLabel, useChainHealth, useMe, useMyEscrows, useSelfAccount, useTxRunner } from "@/lib/hooks";
+import { merchantKey } from "@/lib/catalog";
+import { COIN_META, coinAmountText } from "@/lib/coins";
+import { sameAddress, shortAddress, timeLeft } from "@/lib/format";
+import { chainDeadline, readTokenAllowance, txPhaseLabel, useChainHealth, useMe, useMyEscrows, useSelfAccount, useTxRunner } from "@/lib/hooks";
 import { hubCalldata, valueFor, withApproval } from "@/lib/hub-calls";
 import { apiJson, sponsorHeaders, useChainNow, useDesk, useSponsorAccess, type SponsorAccess } from "@/lib/orders-client";
 import {
@@ -49,6 +52,31 @@ function ago(ms: number): string {
 }
 
 const counterparty = (o: OrderView) => o.sponsor?.handle ?? (o.sponsor ? shortAddress(o.sponsor.address) : "sponsor");
+
+/** What the buyer sends the sponsor off-chain: item price + the sponsor's convenience tip (older orders: price only). */
+const buyerSends = (o: OrderView) => o.fees?.totalBuyerPayableFormatted ?? o.fiatAmountFormatted;
+
+/** "Your Convenience Tip: +₹10" — paid by the buyer straight to the sponsor, never to Anchorium Pulse. */
+function TipChip({ o }: { o: OrderView }) {
+  if (!o.fees) return null;
+  return (
+    <Pill tone="pulse" className="tabular">
+      Your Convenience Tip: +{o.fees.sponsorFeeFormatted}
+    </Pill>
+  );
+}
+
+function SiteLine({ o }: { o: OrderView }) {
+  if (!o.site) return null;
+  return (
+    <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-mist-400">
+      <Globe className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+      <span className="truncate">
+        Connected website: <span className="text-mist-200">{o.site.name}</span> · {o.site.host.replace(/^www\./, "")}
+      </span>
+    </p>
+  );
+}
 
 function GateCard({ title, children, tone = "neutral" }: { title: string; children?: ReactNode; tone?: "neutral" | "rose" }) {
   return (
@@ -145,11 +173,11 @@ function AcceptSheet({
   const [note, setNote] = useState("");
   const order = target?.order ?? null;
   const balance = useQuery({
-    queryKey: ["hub", "balance", order?.token, me.address],
+    queryKey: ["hub", "balance", order?.tokenAddress, me.address],
     enabled: !!order && !!me.address,
     queryFn: async () =>
-      order?.token === "USDT" && cfg.usdt
-        ? publicClient.readContract({ address: cfg.usdt, abi: erc20Abi, functionName: "balanceOf", args: [me.address as Address] })
+      order && order.token !== "NATIVE"
+        ? publicClient.readContract({ address: order.tokenAddress, abi: erc20Abi, functionName: "balanceOf", args: [me.address as Address] })
         : publicClient.getBalance({ address: me.address as Address }),
   });
   if (!order) return null;
@@ -158,7 +186,23 @@ function AcceptSheet({
   const enough = bindOnly || balance.data === undefined || balance.data >= need;
   const steps = bindOnly
     ? ["Sign to bind the order (free)"]
-    : [...(order.token === "USDT" ? ["Approve the exact USDT amount"] : []), "Lock escrow for 2 hours", "Sign to bind the order (free)"];
+    : [...(order.token !== "NATIVE" ? [`Approve the exact ${COIN_META[order.token]?.label ?? "token"} amount`] : []), "Lock escrow for 2 hours", "Sign to bind the order (free)"];
+  const rows: [string, string][] = [
+    ["Item", order.item.name],
+    ...(order.site ? ([["Connected website", `${order.site.name} · ${order.site.host.replace(/^www\./, "")}`]] as [string, string][]) : []),
+    ["Item price (merchant's on-chain label)", order.fiatAmountFormatted],
+    ...(order.fees
+      ? ([
+          ["Your Convenience Tip", `+${order.fees.sponsorFeeFormatted}`],
+          ["Buyer sends you (off-chain)", order.fees.totalBuyerPayableFormatted],
+          ["Chain Network Fee", `${order.fees.networkFeeFormatted ?? "small"} · you cover it`],
+          ["Anchorium Pulse Protocol Fee", order.fees.protocolFeeFormatted],
+        ] as [string, string][])
+      : ([["Buyer pays you (off-chain)", order.fiatAmountFormatted]] as [string, string][])),
+    ["You lock on-chain", order.tokenAmountFormatted],
+    ["For merchant", order.merchant.handle],
+    ["Escrow window", "2 hours · release any time, refund after expiry"],
+  ];
   const chars = Array.from(note).length;
 
   return (
@@ -170,23 +214,17 @@ function AcceptSheet({
     >
       <div className="space-y-5">
         <dl className="divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink-950 text-sm">
-          {[
-            ["Item", order.item.name],
-            ["Buyer pays you (off-chain)", order.fiatAmountFormatted],
-            ["You lock on-chain", order.tokenAmountFormatted],
-            ["For merchant", order.merchant.handle],
-            ["Escrow window", "2 hours · release any time, refund after expiry"],
-          ].map(([k, v]) => (
+          {rows.map(([k, v]) => (
             <div key={k} className="flex items-center justify-between gap-4 px-4 py-2.5">
               <dt className="text-mist-400">{k}</dt>
-              <dd className="tabular text-right font-semibold text-mist-50">{v}</dd>
+              <dd className={cx("min-w-0 break-words text-right font-semibold text-mist-50", /^[+~<₹$€\d]/.test(v) && "tabular")}>{v}</dd>
             </div>
           ))}
         </dl>
         {!bindOnly ? (
           <p className={cx("text-xs", enough ? "text-mist-400" : "text-rose-300")}>
             Your balance:{" "}
-            {balance.data === undefined ? "checking…" : `${formatTokenAmount(balance.data)} ${tokenLabel(order.token === "NATIVE")}`}
+            {balance.data === undefined ? "checking…" : coinAmountText(balance.data, order.token)}
             {enough ? "" : " · not enough to lock this order"}
           </p>
         ) : null}
@@ -225,10 +263,19 @@ function AcceptSheet({
 
 function OrderLine({ o }: { o: OrderView }) {
   return (
-    <p className="tabular mt-1 text-xs leading-relaxed text-mist-400">
-      Buyer pays <b className="text-mist-100">{o.fiatAmountFormatted}</b> off-chain · <b className="text-mist-100">{o.tokenAmountFormatted}</b> on-chain to{" "}
-      {o.merchant.handle}
-    </p>
+    <>
+      <p className="mt-1 text-xs leading-relaxed text-mist-400">
+        Buyer sends you <b className="tabular text-mist-100">{buyerSends(o)}</b> off-chain
+        {o.fees ? (
+          <>
+            {" "}
+            (<span className="tabular">{o.fiatAmountFormatted} + {o.fees.sponsorFeeFormatted}</span> tip)
+          </>
+        ) : null}{" "}
+        · you lock <b className="tabular text-mist-100">{o.tokenAmountFormatted}</b> on-chain for {o.merchant.handle}
+      </p>
+      <SiteLine o={o} />
+    </>
   );
 }
 
@@ -255,8 +302,9 @@ function DeskBody() {
   const authorized = !!data?.sponsor?.authorized;
   const reported = mine.filter((o) => o.status === "PAYMENT_REPORTED");
   const handle = self.data?.handle ? `${self.data.handle}.ai` : shortAddress(address);
-  const isShopMerchant =
-    !!cfg.demoMerchant && (sameAddress(cfg.demoMerchant, address) || (self.data?.handle ?? "").toLowerCase() === cfg.demoMerchant.toLowerCase());
+  const isShopMerchant = cfg.merchants.some(
+    (m) => sameAddress(m, address) || (!!self.data?.handle && merchantKey(m) === self.data.handle.toLowerCase()),
+  );
   const unbound = (escrows.data ?? [])
     .filter((e) => e.role === "payer" && e.memo.startsWith(ORDER_MEMO_PREFIX))
     .map((e) => ({ escrow: e, order: open.find((o) => o.memo === e.memo) }))
@@ -332,8 +380,16 @@ function DeskBody() {
         }),
         value: valueFor(order.token, amount),
       };
-      const allowance = order.token === "USDT" ? await readUsdtAllowance(publicClient, cfg, address) : null;
-      const result = await tx.run(withApproval({ token: order.token, usdt: cfg.usdt, hub: cfg.hub, amount, allowance, call }));
+      const allowance = order.token !== "NATIVE" ? await readTokenAllowance(publicClient, cfg, order.tokenAddress, address) : null;
+      const result = await tx.run(withApproval({ token: order.token, tokenAddress: order.tokenAddress, hub: cfg.hub, amount, allowance, call }), {
+        action: `Sponsor lock · ${order.id}`,
+        recipient: `${order.merchant.handle} · Smart Escrow (2 h)`,
+        coin: order.tokenAmountFormatted,
+        fiatDetail: order.fees
+          ? `Item ${order.fiatAmountFormatted} · the buyer then sends you ${order.fees.totalBuyerPayableFormatted} off-chain (incl. your ${order.fees.sponsorFeeFormatted} tip)`
+          : `Item ${order.fiatAmountFormatted} · the buyer then pays you off-chain`,
+        site: order.site ? `${order.site.name} · ${order.site.host.replace(/^www\./, "")}` : null,
+      });
       if (!result) return;
       const created = parseEventLogs({ abi: agentPayHubAbi, eventName: "EscrowCreated", logs: result.receipt.logs }).find((l) =>
         sameAddress(l.address, cfg.hub),
@@ -383,7 +439,13 @@ function DeskBody() {
     if (!cfg.hub || !order.escrow) return;
     setBusyOrder(order.id);
     try {
-      const result = await tx.run([{ label: "Release escrow", to: cfg.hub, data: hubCalldata.releaseEscrow(BigInt(order.escrow.id)), value: 0n }]);
+      const result = await tx.run([{ label: "Release escrow", to: cfg.hub, data: hubCalldata.releaseEscrow(BigInt(order.escrow.id)), value: 0n }], {
+        action: `Release escrow #${order.escrow.id} · ${order.id}`,
+        recipient: order.merchant.handle,
+        coin: order.tokenAmountFormatted,
+        fiatDetail: `Release only once the buyer's ${buyerSends(order)} is in your account.`,
+        site: order.site ? `${order.site.name} · ${order.site.host.replace(/^www\./, "")}` : null,
+      });
       if (!result) return;
       try {
         await apiJson(`/api/orders/${order.id}/confirm-release`, {
@@ -406,11 +468,15 @@ function DeskBody() {
     const id = BigInt(order.escrow.id);
     setBusyOrder(order.id);
     try {
-      const result = await tx.run([
-        kind === "refund"
-          ? { label: "Refund expired escrow", to: cfg.hub, data: hubCalldata.refundExpiredEscrow(id), value: 0n }
-          : { label: "Cancel escrow", to: cfg.hub, data: hubCalldata.cancelEscrowByPayee(id), value: 0n },
-      ]);
+      // Refund and cancel only return the crypto to the sponsor, so they need no payment confirmation.
+      const result = await tx.run(
+        [
+          kind === "refund"
+            ? { label: "Refund expired escrow", to: cfg.hub, data: hubCalldata.refundExpiredEscrow(id), value: 0n }
+            : { label: "Cancel escrow", to: cfg.hub, data: hubCalldata.cancelEscrowByPayee(id), value: 0n },
+        ],
+        null,
+      );
       if (!result) return;
       await apiJson(`/api/orders/${order.id}/sync`, { method: "POST" }).catch(() => undefined);
       toast({
@@ -462,7 +528,7 @@ function DeskBody() {
             {o.buyerRef ? <span className="font-mono">(Ref: {o.buyerRef})</span> : authorized ? <span>(no reference given)</span> : <span>(unlock to see the reference)</span>}
           </p>
           <p className="mt-1 text-sm leading-relaxed text-ember-50/90">
-            {o.id} · {o.fiatAmountFormatted}
+            {o.id} · {buyerSends(o)}
             {o.buyerName ? ` from ${o.buyerName}` : ""} for {o.item.name}. Check it arrived in your account, then release {o.tokenAmountFormatted}{" "}
             to {o.merchant.handle}.
           </p>
@@ -496,6 +562,11 @@ function DeskBody() {
                     {o.buyerName ? <span className="text-mist-400"> · for {o.buyerName}</span> : null}
                   </p>
                   <OrderLine o={o} />
+                  {o.fees ? (
+                    <div className="mt-2">
+                      <TipChip o={o} />
+                    </div>
+                  ) : null}
                   {o.payoutNote ? <p className="mt-1 break-words text-xs text-mist-500">Your payout note: {o.payoutNote}</p> : null}
                   {locked ? (
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -569,6 +640,7 @@ function DeskBody() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-sm font-semibold text-mist-50">{o.id}</span>
                   <span className="text-xs text-mist-500">{ago(o.createdAt)}</span>
+                  <TipChip o={o} />
                 </div>
                 <p className="mt-1 text-sm font-medium text-mist-100">{o.item.name}</p>
                 <OrderLine o={o} />
@@ -655,7 +727,8 @@ export function SponsorDesk() {
         <h1 className="mt-2 text-balance text-3xl font-semibold tracking-tight text-mist-50">Sponsor a guest checkout</h1>
         <p className="mt-3 max-w-2xl text-pretty text-[15px] leading-relaxed text-mist-300">
           Lock crypto in AgentPayHub escrow for the merchant, let the buyer pay you privately off-chain, then release. Every escrow is verified
-          on-chain before the buyer is told to pay. Zero protocol fees.
+          on-chain before the buyer is told to pay. Anchorium Pulse charges zero protocol fees; the buyer adds a small convenience tip (₹5 under
+          ₹500, ₹10 from ₹500) that goes straight to you.
         </p>
       </section>
       <DeskGate>

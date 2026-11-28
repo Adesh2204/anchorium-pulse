@@ -6,17 +6,20 @@
 //
 // Functions:
 //   activateProfile | deactivateProfile
-//   payInstant      --recipient 0x.. --token NATIVE|USDT --amountWei N --fiat INR|USD|EUR --fiatMinor N [--memo ".."]
-//   createEscrow    --payee 0x.. --token NATIVE|USDT --amountWei N (--hours H | --deadline UNIX) --fiat .. --fiatMinor N [--memo]
+//   payInstant      --recipient 0x.. --token <COIN> --amountWei N --fiat INR|USD|EUR --fiatMinor N [--memo ".."]
+//   createEscrow    --payee 0x.. --token <COIN> --amountWei N (--hours H | --deadline UNIX) --fiat .. --fiatMinor N [--memo]
 //   releaseEscrow | cancelEscrowByPayee | refundExpiredEscrow   --id N
-//   createSplitBill --recipient 0x.. --token NATIVE|USDT --shareWei N --shares 2..50 (--hours H | --deadline UNIX)
+//   createSplitBill --recipient 0x.. --token <COIN> --shareWei N --shares 2..50 (--hours H | --deadline UNIX)
 //                   --fiat .. --fiatShareMinor N [--memo]
-//   paySplitShare   --id N [--token NATIVE|USDT --shareWei N]   (or omit both to read them from the chain)
+//   paySplitShare   --id N [--token <COIN> --shareWei N]   (or omit both to read them from the chain)
 //   closeSplitBill  --id N
-//   approve         --amountWei N            (exact USDT approval for the hub)
+//   approve         --amountWei N [--token <COIN>]   (exact approval for the hub; USDT by default)
+//
+// <COIN> is NATIVE, USDT, USDC, BTC, SOL, NEAR, ETH or a token address. Every coin except NATIVE is two transactions:
+// an exact approve of that token, then the hub call.
 //   decodeTx        --tx 0xHASH              (prints the hub events of a mined transaction, e.g. the new split id)
 import { createPublicClient, formatEther, http, parseEventLogs } from "viem";
-import { BAW_EXECUTE, bawPreview, deadlineFromHours, encode, hubAbi, loadConfig, NATIVE, addr, tokenAddress } from "./lib.mjs";
+import { BAW_EXECUTE, bawPreview, deadlineFromHours, encode, hubAbi, loadConfig, NATIVE, addr, tokenAddress, tokenSymbol } from "./lib.mjs";
 
 function parseArgs(argv) {
   const [fn, ...rest] = argv;
@@ -81,7 +84,9 @@ async function main() {
   const hub = cfg.hub;
   const steps = [];
   const call = (label, data, value = 0n) => steps.push({ label, to: hub, value, data });
-  const usdtApprove = (amount) => steps.push({ label: "Approve exact USDT amount", to: tokenAddress("USDT", cfg), value: 0n, data: encode.approve({ spender: hub, amount }) });
+  // Every coin except NATIVE needs an exact approval of the token being paid, then the hub call.
+  const tokenApprove = (token, amount) =>
+    steps.push({ label: `Approve exact ${tokenSymbol(token, cfg)} amount`, to: token, value: 0n, data: encode.approve({ spender: hub, amount }) });
 
   switch (fn) {
     case "activateProfile":
@@ -93,7 +98,7 @@ async function main() {
     case "payInstant": {
       const token = tokenAddress(flags.token, cfg);
       const amount = wei(flags, "amountWei");
-      if (token !== NATIVE) usdtApprove(amount);
+      if (token !== NATIVE) tokenApprove(token, amount);
       const data = encode.payInstant({
         recipient: addr(flags.recipient, "recipient"),
         token,
@@ -110,7 +115,7 @@ async function main() {
       const amount = wei(flags, "amountWei");
       const deadline = deadlineOf(flags);
       rangeCheck(deadline, 3600, 90 * 86400, "Escrow");
-      if (token !== NATIVE) usdtApprove(amount);
+      if (token !== NATIVE) tokenApprove(token, amount);
       const data = encode.createEscrow({
         payee: addr(flags.payee, "payee"),
         token,
@@ -159,12 +164,12 @@ async function main() {
         token = s.token;
         share = s.shareAmount;
       }
-      if (token !== NATIVE) usdtApprove(share);
+      if (token !== NATIVE) tokenApprove(token, share);
       call(`Pay share of split #${id}`, encode.paySplitShare({ id }), token === NATIVE ? share : 0n);
       break;
     }
     case "approve":
-      usdtApprove(wei(flags, "amountWei"));
+      tokenApprove(tokenAddress(flags.token ?? "USDT", cfg), wei(flags, "amountWei"));
       break;
     default:
       throw new Error(`unknown function: ${fn}`);

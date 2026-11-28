@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { isCoin } from "@/lib/coins";
 import { isFiat, type Fiat } from "@/lib/fiat";
 import type { TokenKind } from "@/lib/hub-calls";
 
@@ -11,7 +12,7 @@ const KEY = "anchorium-pulse.prefs";
 const DEFAULTS: Prefs = { fiat: "INR", asset: "NATIVE" };
 const PrefsContext = createContext<PrefsValue | null>(null);
 
-/** Display preferences (fiat label, native vs USDT). Per-browser convenience only. */
+/** Display preferences (fiat label, settlement coin). Per-browser convenience only. */
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
 
@@ -22,7 +23,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
       const parsed = JSON.parse(raw) as Partial<Prefs>;
       setPrefs({
         fiat: isFiat(parsed.fiat) ? parsed.fiat : DEFAULTS.fiat,
-        asset: parsed.asset === "USDT" ? "USDT" : "NATIVE",
+        asset: isCoin(parsed.asset) ? parsed.asset : DEFAULTS.asset,
       });
     } catch {
       /* storage unavailable */

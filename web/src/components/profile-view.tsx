@@ -1,13 +1,25 @@
 "use client";
 
-import { ExternalLink, FlaskConical, Power, PowerOff, Share2, UserRound } from "lucide-react";
+import { ExternalLink, Fingerprint, FlaskConical, KeyRound, Power, PowerOff, Share2, UserRound } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useConnect, useConnectors } from "wagmi";
 import { describeTxError } from "@/lib/errors";
 import { shortAddress } from "@/lib/format";
 import { txPhaseLabel, useMe, useSelfAccount, useTxRunner } from "@/lib/hooks";
 import { hubCalldata } from "@/lib/hub-calls";
+import {
+  DEMO_PIN,
+  ensureDefaultPin,
+  forgetPasskey,
+  isPinShape,
+  PIN_LENGTH,
+  platformAuthAvailable,
+  readAuthStatus,
+  setPin,
+  verifyPin,
+  type AuthStatus,
+} from "@/lib/payment-auth";
 import { xIntentUrl } from "@/lib/receipt-shared";
 import { isAnvilConnector } from "@/lib/wagmi";
 import { useApp } from "./app-context";
@@ -15,7 +27,167 @@ import { ActionGate } from "./form-parts";
 import { useUi } from "./providers";
 import { useToast } from "./toast";
 import { TrustBadge, VerifiedAgentId } from "./trust-badge";
-import { Button, Card, CodeBlock, CopyButton, Pill, Skeleton, Stat } from "./ui";
+import { Button, Card, CodeBlock, CopyButton, Field, Pill, Sheet, Skeleton, Stat, inputClass } from "./ui";
+
+/** Mock settlement coins local-dev.sh deploys next to mock USDT (18 decimals each). */
+const MOCK_COIN_MINTS = [
+  ["USDC", "10000000000000000000000", "10,000 mock USDC"],
+  ["BTC", "2000000000000000000", "2 mock BTC"],
+  ["SOL", "500000000000000000000", "500 mock SOL"],
+  ["NEAR", "20000000000000000000000", "20,000 mock NEAR"],
+  ["ETH", "30000000000000000000", "30 mock ETH"],
+] as const;
+
+function PinField({ id, label, value, onChange, autoFocus }: { id: string; label: string; value: string; onChange: (v: string) => void; autoFocus?: boolean }) {
+  return (
+    <Field label={label} htmlFor={id}>
+      <input
+        id={id}
+        type="password"
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+        maxLength={PIN_LENGTH}
+        autoFocus={autoFocus}
+        className={`${inputClass} tabular tracking-[0.5em]`}
+        value={value}
+        onChange={(e) => onChange(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))}
+      />
+    </Field>
+  );
+}
+
+/** Touch ID / PIN status for this device, with Change PIN. Payment confirmation is local: no keys, no server. */
+function PaymentSecurityCard() {
+  const { cfg } = useApp();
+  const toast = useToast();
+  const [status, setStatus] = useState<AuthStatus | null>(null);
+  const [bio, setBio] = useState<boolean | null>(null);
+  const [open, setOpen] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const refresh = useCallback(async () => {
+    await ensureDefaultPin(cfg.mode === "local");
+    setStatus(readAuthStatus());
+  }, [cfg.mode]);
+
+  useEffect(() => {
+    void refresh();
+    void platformAuthAvailable().then(setBio);
+  }, [refresh]);
+
+  function close() {
+    setOpen(false);
+    setCurrent("");
+    setNext("");
+    setConfirm("");
+    setError(null);
+  }
+
+  async function save() {
+    setError(null);
+    if (!isPinShape(next)) return setError(`The new PIN must be exactly ${PIN_LENGTH} digits.`);
+    if (next !== confirm) return setError("The new PIN and its confirmation don't match.");
+    setSaving(true);
+    try {
+      if (status?.pinSet) {
+        const check = await verifyPin(current);
+        if (!check.ok) {
+          setError(
+            check.reason === "locked"
+              ? "Too many wrong tries. Wait 30 seconds and try again."
+              : check.reason === "wrong"
+                ? `Your current PIN is wrong · ${check.triesLeft} ${check.triesLeft === 1 ? "try" : "tries"} left`
+                : "Couldn't check your current PIN.",
+          );
+          return;
+        }
+      }
+      await setPin(next);
+      await refresh();
+      close();
+      toast({ kind: "success", title: "Security PIN changed", body: "Payments on this device now ask for your new PIN." });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const bioText = status?.passkeyEnrolled
+    ? "Ready · a passkey for payment confirmation is saved on this device"
+    : bio
+      ? "Available · it's set up the first time you choose Touch ID on a payment"
+      : bio === false
+        ? "Not available in this browser (it needs localhost or HTTPS and a platform authenticator)"
+        : "Checking…";
+  const pinText = !status ? "Checking…" : !status.pinSet ? "Not set yet · you'll choose one on your first payment" : status.pinIsDefault ? `Local demo PIN ${DEMO_PIN}` : "Your own PIN is set";
+
+  return (
+    <Card>
+      <div className="flex items-center gap-2">
+        <KeyRound className="size-5 text-pulse-300" strokeWidth={1.75} aria-hidden />
+        <h2 className="text-base font-semibold text-mist-50">Payment security</h2>
+      </div>
+      <p className="mt-1 text-sm text-mist-400">
+        Every payment asks for Touch ID or your {PIN_LENGTH}-digit PIN on this device before anything is sent. It&apos;s a local check only: your
+        wallet still signs every transaction, and Anchorium Pulse never asks for a seed phrase or private key.
+      </p>
+      <dl className="mt-4 divide-y divide-white/[0.06] rounded-xl border border-white/[0.08] bg-ink-950 text-sm">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 p-3">
+          <dt className="inline-flex items-center gap-2 font-medium text-mist-100">
+            <Fingerprint className="size-4 text-mist-400" strokeWidth={1.75} aria-hidden /> Touch ID / device biometrics
+          </dt>
+          <dd className="text-mist-400 sm:max-w-[60%] sm:text-right">{bioText}</dd>
+        </div>
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 p-3">
+          <dt className="inline-flex items-center gap-2 font-medium text-mist-100">
+            <KeyRound className="size-4 text-mist-400" strokeWidth={1.75} aria-hidden /> Security PIN
+          </dt>
+          <dd className="text-mist-400 sm:text-right" data-testid="pin-status">
+            {pinText}
+          </dd>
+        </div>
+      </dl>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setOpen(true)} data-testid="change-pin">
+          <KeyRound className="size-4" aria-hidden /> {status?.pinSet ? "Change PIN" : "Set PIN"}
+        </Button>
+        {status?.passkeyEnrolled ? (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              forgetPasskey();
+              void refresh();
+              toast({ kind: "info", title: "Touch ID passkey forgotten", body: "The next Touch ID payment sets it up again." });
+            }}
+          >
+            Forget Touch ID passkey
+          </Button>
+        ) : null}
+      </div>
+      <Sheet open={open} onClose={close} title={status?.pinSet ? "Change security PIN" : "Set a security PIN"} description="Stored on this device only, as a salted SHA-256 hash.">
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void save();
+          }}
+        >
+          {status?.pinSet ? <PinField id="pin-current" label={status.pinIsDefault ? `Current PIN (local demo PIN is ${DEMO_PIN})` : "Current PIN"} value={current} onChange={setCurrent} autoFocus /> : null}
+          <PinField id="pin-new" label={`New ${PIN_LENGTH}-digit PIN`} value={next} onChange={setNext} autoFocus={!status?.pinSet} />
+          <PinField id="pin-confirm" label="Confirm new PIN" value={confirm} onChange={setConfirm} />
+          {error ? <p className="text-sm text-rose-200">{error}</p> : null}
+          <Button type="submit" size="lg" className="w-full" loading={saving}>
+            Save PIN
+          </Button>
+        </form>
+      </Sheet>
+    </Card>
+  );
+}
 
 function LocalTestHelper() {
   const { cfg } = useApp();
@@ -26,9 +198,12 @@ function LocalTestHelper() {
   if (cfg.mode !== "local") return null;
   const deployer = cfg.testAccounts[0]?.address ?? "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
   const mintCmd = [
-    `# Give your own browser wallet a mock Agent ID, 10,000 mock USDT and 10 test coins (Anvil only):`,
+    `# Give your own browser wallet a mock Agent ID, mock USDT, USDC, BTC, SOL, NEAR and ETH, and 10 test coins (Anvil only):`,
     `cast send ${cfg.agentId ?? "<MOCK_AGENT_ID>"} "mint(address,string)" <YOUR_ADDRESS> "yourname" --from ${deployer} --unlocked --rpc-url ${cfg.rpcUrl}`,
     `cast send ${cfg.usdt ?? "<MOCK_USDT>"} "mint(address,uint256)" <YOUR_ADDRESS> 10000000000000000000000 --from ${deployer} --unlocked --rpc-url ${cfg.rpcUrl}`,
+    ...MOCK_COIN_MINTS.filter(([coin]) => cfg.tokens[coin]).map(
+      ([coin, wei, label]) => `cast send ${cfg.tokens[coin]} "mint(address,uint256)" <YOUR_ADDRESS> ${wei} --from ${deployer} --unlocked --rpc-url ${cfg.rpcUrl}   # ${label}`,
+    ),
     `cast send <YOUR_ADDRESS> --value 10ether --from ${deployer} --unlocked --rpc-url ${cfg.rpcUrl}`,
   ].join("\n");
   return (
@@ -118,6 +293,7 @@ export function ProfileView() {
             Connect wallet
           </Button>
         </Card>
+        <PaymentSecurityCard />
         <LocalTestHelper />
       </div>
     );
@@ -174,7 +350,7 @@ export function ProfileView() {
                     <Button
                       variant="danger"
                       loading={tx.busy}
-                      onClick={() => void tx.run([{ label: "Deactivate profile", to: cfg.hub!, data: hubCalldata.deactivateProfile(), value: 0n }])}
+                      onClick={() => void tx.run([{ label: "Deactivate profile", to: cfg.hub!, data: hubCalldata.deactivateProfile(), value: 0n }], null)}
                     >
                       <PowerOff className="size-4" aria-hidden /> {tx.busy ? txPhaseLabel(tx.state) : "Deactivate profile"}
                     </Button>
@@ -182,7 +358,7 @@ export function ProfileView() {
                     <Button
                       loading={tx.busy}
                       disabled={!data.holder}
-                      onClick={() => void tx.run([{ label: "Activate profile", to: cfg.hub!, data: hubCalldata.activateProfile(), value: 0n }])}
+                      onClick={() => void tx.run([{ label: "Activate profile", to: cfg.hub!, data: hubCalldata.activateProfile(), value: 0n }], null)}
                     >
                       <Power className="size-4" aria-hidden /> {tx.busy ? txPhaseLabel(tx.state) : "Activate profile"}
                     </Button>
@@ -222,6 +398,7 @@ export function ProfileView() {
         </Card>
       ) : null}
 
+      <PaymentSecurityCard />
       <LocalTestHelper />
     </div>
   );

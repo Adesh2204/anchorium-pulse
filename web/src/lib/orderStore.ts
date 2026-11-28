@@ -2,6 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Collection, Filter, MongoServerError } from "mongodb";
 import { getAddress, type Address, type Hex } from "viem";
+import type { Coin } from "./coins";
 import type { Fiat } from "./fiat";
 import { sameAddress } from "./format";
 import { getDb, isMongoConfigured } from "./mongodb";
@@ -36,7 +37,8 @@ export type OrderRecord = {
   fiat: Fiat;
   fiatCurrencyHex: Hex;
   fiatAmountMinor: string;
-  token: "NATIVE" | "USDT";
+  /** Settlement coin. Orders made before the multi-coin upgrade only ever hold "NATIVE" or "USDT". */
+  token: Coin;
   tokenAddress: Address;
   tokenAmountWei: string;
   usdValueE8: string;
@@ -45,6 +47,20 @@ export type OrderRecord = {
   merchantHandle: string;
   status: OrderStatus;
   unlockCode: string;
+  // Added with transparent fees. All optional, so orders stored before them still load unchanged.
+  /** Settlement coin key at order time ("BTC", "SOL", "NATIVE"…). */
+  coinSymbol?: string;
+  /** Convenience fee the buyer pays the sponsor directly, off-chain (₹5 under ₹500, ₹10 from ₹500), fiat minor units. */
+  sponsorFeeFiatMinor?: number;
+  /** Item price + sponsor convenience fee: everything the buyer sends the sponsor off-chain, fiat minor units. */
+  totalBuyerPayableFiatMinor?: number;
+  /** Estimated chain network fee in INR for the sponsor's escrow transactions (the buyer pays ₹0 gas). */
+  estimatedNetworkFeeInr?: number | null;
+  /** Informational tax note shown with the breakdown. */
+  taxNote?: string;
+  /** External crypto website the buyer connected (https only); the merchant is its verified settlement relay. */
+  connectedSiteUrl?: string;
+  connectedSiteName?: string;
   escrow?: {
     id: string;
     txHash: Hex;

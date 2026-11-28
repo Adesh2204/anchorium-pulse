@@ -37,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(base),
     title: { default: "Anchorium Pulse: pay any verified Agent ID in ₹, $ or €", template: "%s · Anchorium Pulse" },
     description:
-      "Instant payments, smart escrow and split bills on BSC, gated to verified Agent ID holders. Fiat-labelled, settled on-chain, no fees.",
+      "Instant payments, smart escrow and split bills on BSC, gated to verified Agent ID holders. Fiat-labelled, settled on-chain, zero protocol fee.",
     applicationName: "Anchorium Pulse",
     openGraph: { siteName: "Anchorium Pulse", type: "website" },
     twitter: { card: "summary_large_image" },

@@ -12,7 +12,7 @@ agent can do it for them through the Agentic Wallet CLI (`baw`).
 The whole stack runs on a local Anvil chain for **₹0**. Setting one environment variable points the same code at
 BSC mainnet (chain ID 56).
 
-> No fees · No yield · No custody of keys · Profiles are strictly opt-in
+> Zero protocol fee · No yield · No custody of keys · Profiles are strictly opt-in
 
 ## The pitch
 
@@ -28,6 +28,13 @@ crypto wallet.
   soulbound trust score.
 - **Guest Checkout for buyers without a wallet.** A verified peer sponsor pays the merchant through escrow, and the
   buyer settles with the sponsor off-chain. The merchant is paid on-chain, and Anchorium Pulse never touches fiat.
+  Buyers shop three verified merchants or connect any crypto-only website (BitLaunch, Bitrefill and others) through a
+  verified settlement relay. Before every order a Settlement Breakdown shows each line: the item, the sponsor's ₹5 or
+  ₹10 convenience fee, ₹0 network fee for the buyer, ₹0 tax and a ₹0 protocol fee.
+- **Seven settlement coins.** USDT, Native, USDC, BTC, SOL, NEAR and ETH all settle through the same audited hub, each
+  enabled with its existing `setTokenAllowed`. Quotes use live prices.
+- **A device check before every payment.** Touch ID (a WebAuthn platform passkey) or a 4-digit PIN confirms each
+  payment on the device. It's a local check only: the wallet still signs, and no key or seed phrase is ever asked for.
 - **People and agents on the same rails.** The web app and the AI agent skill build byte-identical transactions. The
   agent always shows a preview and waits for a human "yes" before it executes.
 - **Receipts anyone can check.** Instant payments, escrow releases, split shares and guest orders each get a shareable
@@ -36,14 +43,19 @@ crypto wallet.
 **Live demo (about 3 minutes, on local Anvil):**
 1. Start the stack with the two [Quickstart](#quickstart-local-anvil-0) commands and open
    <http://localhost:3000/checkout>.
-2. As **Guest Rohan**, buy the ₹850 AI Prompt Engineering Pack. You land on his private order page.
-3. **Switch Local Anvil Role → Sponsor priya.ai.** On `/sponsor`, tap **Accept & Lock Escrow**, then confirm each step
-   (approve, lock, sign).
+2. As **Guest Rohan**, pick the ₹850 AI Prompt Engineering Pack and tap **No Crypto Wallet? Pay via Verified Peer
+   Sponsor**. The **Settlement breakdown** shows ₹850 + ₹10 sponsor convenience fee = ₹860 and a ₹0 protocol fee. Tap
+   **Confirm with Touch ID / PIN** and use Touch ID or the local demo PIN **1234**. You land on his private order page.
+3. **Switch Local Anvil Role → Sponsor priya.ai.** On `/sponsor` the order shows **Your Convenience Tip: +₹10**. Tap
+   **Accept & Lock Escrow**, confirm with Touch ID or the PIN, then confirm each step (approve, lock, sign).
 4. **Switch back to Guest Rohan** and open the order under **Your orders on this device**. It now shows **On-Chain
-   Escrow Verified**. Tap **I've Sent ₹850 — Notify Sponsor**.
-5. **Switch to Sponsor priya.ai** and tap **Confirm Receipt & Release Escrow**. Rohan's order completes with an unlock
-   code, and chai.ai receives the 10 USDT. On priya's first release to chai.ai, the trust score on `/pay/chai.ai` goes
-   up by 1.
+   Escrow Verified**. Tap **I've Sent ₹860 — Notify Sponsor**.
+5. **Switch to Sponsor priya.ai**, tap **Confirm Receipt & Release Escrow** and confirm with Touch ID or the PIN.
+   Rohan's order completes with an unlock code, and chai.ai receives the 10 USDT. On priya's first release to chai.ai,
+   the trust score on `/pay/chai.ai` goes up by 1.
+
+To show the other coins and an outside store, open **Connect Any Crypto Website** on `/checkout`, pick **BitLaunch**,
+choose **BTC** and pay the same way: the sponsor locks the exact BTC amount for the relay cloudnode.ai.
 
 ## Architecture
 
@@ -73,10 +85,12 @@ crypto wallet.
 
 How a payment flows:
 
-1. `/api/quote` turns ₹/$/€ into the exact Native or USDT amount. It uses live FX plus the hub's on-chain price feed,
-   cached for 60 s, and returns the calldata.
+1. `/api/quote` turns ₹/$/€ into the exact amount of the chosen coin (USDT, Native, USDC, BTC, SOL, NEAR or ETH). It
+   uses live FX, the hub's on-chain price feed for Native and live market prices for the rest, cached for 60 s, and
+   returns the calldata.
 2. The payer's own wallet signs. In the web app that's the browser wallet. An agent runs `baw contract-call preview`,
-   waits for an explicit "yes", then runs `execute`. USDT adds one exact-amount `approve` step first.
+   waits for an explicit "yes", then runs `execute`. Every coin except Native adds one exact-amount `approve` step
+   first. In the web app, Touch ID or the 4-digit PIN confirms each payment on the device before the wallet is asked.
 3. `AgentPayHub` checks that both sides hold an Agent ID and that the recipient opted in, then settles.
 4. `/api/receipt?tx=…` checks the transaction against the hub's events and renders a shareable PNG receipt.
 
@@ -93,23 +107,28 @@ anvil
 ```
 
 Open <http://localhost:3000>. In local mode the **Switch Local Anvil Role** pill in the top bar plays each part of the
-demo in one tap: **Guest Rohan** (no wallet), **Sponsor priya.ai** and **Merchant chai.ai**. Anvil signs with its
-unlocked dev accounts, so no key or seed phrase is involved anywhere.
+demo in one tap: **Guest Rohan** (no wallet), **Sponsor priya.ai** and the merchants **chai.ai**, **cloudnode.ai** and
+**globalpass.ai**. Anvil signs with its unlocked dev accounts, so no key or seed phrase is involved anywhere. Payments
+ask for Touch ID or a 4-digit PIN first; in local mode the PIN starts as **1234** (change it on `/profile`).
 
 `local-dev.sh` refuses to run against any chain except 31337. It deploys:
 - a mock Agent ID
-- mock USDT
+- mock USDT, plus mock USDC, BTC, SOL, NEAR and ETH (18 decimals each), which it enables on the hub with the hub's
+  existing `setTokenAllowed`
 - a price feed, seeded from a live price when one is reachable
 - the hub
 
-It then writes `contracts/deployments/31337.json`, which the web app reads directly in local mode. It no longer touches
+It then opts in the three merchants (chai.ai, cloudnode.ai and globalpass.ai) and writes
+`contracts/deployments/31337.json`, which the web app reads directly in local mode. It no longer touches
 `web/.env.local`. Anvil keeps its state in memory, so re-run the script every time you restart Anvil.
 
 | Account | Handle | Demo role | Starts with |
 | --- | --- | --- | --- |
-| #0 | `chai.ai` | Demo Merchant, profile pre-activated | 1 mock Agent ID, 10,000 mock USDT, 10,000 test coins |
+| #0 | `chai.ai` | Merchant: indie AI tools, profile active | 1 mock Agent ID, 10,000 mock USDT and USDC, 2 BTC, 500 SOL, 20,000 NEAR, 30 ETH, 10,000 test coins |
 | #1 | `priya.ai` | Peer Sponsor (holder, profile inactive) | same |
 | #2 | `ravi.ai` | Holder who never opts in | same |
+| #3 | `cloudnode.ai` | Merchant: cloud, VPS and privacy, profile active | same |
+| #4 | `globalpass.ai` | Merchant: eSIMs, gift cards and compute, profile active | same |
 
 ravi.ai shows the opt-in rule: `/pay/ravi.ai` answers *"This Agent ID has not activated an Anchorium Pulse profile."*
 
@@ -129,8 +148,13 @@ It runs:
 - a check that the web app's quote and `encode.mjs` build byte-identical calldata and `baw` commands
 - privacy and bad-input probes
 - a full ₹850 guest order (OPEN → ESCROW_LOCKED → PAYMENT_REPORTED → COMPLETED), plus the cancel and refund paths
+- quotes for all seven coins in ₹, $ and €, a SOL Instant Pay, a NEAR guest escrow, and the "Quote Ready" state when a
+  coin is switched off on the hub
+- the three merchants, the Settlement Breakdown and its fee tiers, and a BitLaunch order paid in BTC
 - all four receipt types, `tsc` and `npm run build`
-- a headless Chrome sweep of seven pages at 390 px and 1280 px for console errors and overflow
+- a headless Chrome sweep of every page at 390 px and 1280 px for console errors and overflow, plus the checkout, PIN,
+  Touch ID (a virtual passkey) and SOL payment flows
+- hygiene checks for fee wording, restricted words and secrets in committable files
 
 It ends with a pass/fail table per node. The flags are:
 - `--skip-forge`, `--skip-build` and `--skip-browser` skip those stages.
@@ -273,10 +297,14 @@ Only do this when you're ready to spend real gas. Until then, everything above c
   for a seed phrase or a private key.
 - **Zero fiat custody.** Guest Checkout never touches ₹, $ or €: buyer and sponsor settle off-chain, and only the
   sponsor's crypto moves, through the hub's escrow.
-- **No fees, no yield.**
+- **Zero protocol fee, no yield.**
   - The hub takes nothing and promises nothing.
+  - In Guest Checkout the buyer adds a ₹5 (under ₹500) or ₹10 convenience fee that goes straight to their sponsor,
+    off-chain. The sponsor covers the chain's network fee, so the buyer pays ₹0 gas.
   - The owner cannot move user funds, and there is no proxy.
   - Payments are final once confirmed.
+- **A device check before every payment.** Touch ID (a WebAuthn platform passkey with user verification) or a 4-digit
+  PIN, stored only as a salted hash in the browser. It never replaces the wallet's own signature.
 
 ## API
 
@@ -285,9 +313,11 @@ Only do this when you're ready to spend real gas. Until then, everything above c
 | `GET /api/quote` | The exact token amount for a fiat amount, ready to sign. See the parameters below. |
 | `GET /api/stats` | `{ uniqueUsers, totalActions, totalUsdVolume }`, read live from the hub's `stats()`. |
 | `GET /api/receipt?tx=0x…` | A 1200×630 PNG receipt, checked against the hub's events. Without `tx` it renders a preview labelled unverified. |
-| `GET /api/config` | Public chain config: chain ID, hub, Agent ID and USDT addresses. |
-| `GET /api/checkout` | Demo Shop catalog with live on-chain amounts and the opted-in merchant. |
-| `POST /api/orders` | Creates a guest order (`itemId`, `fiat`, `token`, optional `buyerName`). Returns the order and a one-time buyer key. |
+| `GET /api/config` | Public chain config: chain ID, hub, Agent ID and USDT addresses, plus the coin addresses and the merchants. |
+| `GET /api/coins` | The seven settlement coins: address on this chain, `allowedToken` on the hub and live USD price. |
+| `GET /api/checkout` | Every opted-in merchant's catalog with live amounts in all seven coins, plus live trust scores. |
+| `POST /api/orders/preview` | The Settlement Breakdown for an order (same body as `POST /api/orders`). Stores nothing. |
+| `POST /api/orders` | Creates a guest order: `itemId`, `fiat`, `token`, or for a connected website `siteUrl`, `itemName`, `priceMinor`, `fiat`, `token` and optional `siteName` and `relay`. Both take an optional `buyerName`. Returns the order and a one-time buyer key. |
 | `GET /api/orders` | Sponsor Desk: open orders, plus your sponsorships (`sponsor=0x…`) and orders paying you (`merchant=0x…`). |
 | `GET /api/orders/[id]` | One order, synced with `getEscrow`. Private fields need the `x-buyer-key` or a signed sponsor session. |
 | `POST /api/orders/[id]/bind-escrow` | Binds an on-chain escrow to an order after checking it against `getEscrow` and the transaction's events. |
@@ -296,12 +326,14 @@ Only do this when you're ready to spend real gas. Until then, everything above c
 | `POST /api/orders/[id]/sync` | Re-reads the escrow, for example after a refund or cancel. |
 
 `/api/quote` parameters:
-- **Required:** `fiat` (INR, USD or EUR), `amount`, `token` (NATIVE or USDT) and `action` (pay, escrow, split or share).
+- **Required:** `fiat` (INR, USD or EUR), `amount`, `token` (NATIVE, USDT, USDC, BTC, SOL, NEAR or ETH) and `action`
+  (pay, escrow, split or share).
 - **Optional:** `recipient`, `memo` (64 bytes max), `from`, and `durationHours`, `shares` (2–50) or `id`, depending on
   the action.
 
 The response includes `tokenAmountWei`, `fiatCurrencyHex`, `fiatAmountMinor`, `usdValueFormatted`, `calldata`,
-`steps` and the `baw` preview command in `cli`.
+`steps` and the `baw` preview command in `cli`. `tokenAllowed: false` means the coin quotes but the hub hasn't enabled
+it yet ("Quote Ready"), so paying would revert until the owner calls `setTokenAllowed`.
 
 ## Repository layout
 

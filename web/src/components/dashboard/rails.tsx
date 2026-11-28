@@ -69,7 +69,7 @@ export function PaymentRails() {
 
   return (
     <section aria-labelledby="rails-title" className="min-w-0 space-y-4">
-      <SectionHeader id="rails-title" title="Payment rails" caption="Every rail settles on AgentPayHub in Native or USDT." />
+      <SectionHeader id="rails-title" title="Payment rails" caption="Every rail settles on AgentPayHub in any of seven coins." />
       <ul className="scrollbar-none -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
         {RAILS.map((r) => {
           const active = "tab" in r.go && r.go.tab === tab;

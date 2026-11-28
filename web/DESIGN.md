@@ -40,6 +40,8 @@ The direction comes from the project itself (its gold-and-black brand and the da
 
 - Outfit (variable) for all text. Inter only for numbers that tick (`.tabular`, tabular figures). System mono for commands,
   addresses and hashes.
+- Put `.tabular` on the amount itself, never on a whole sentence: Inter widens the hyphen under tabular figures, so
+  "on-chain" turns into "on - chain".
 - Scale: 12, 13, 14, 15, 18, 24 and 32px, plus two display sizes: the wordmark (40 to 72px) and the live stats (28 to 40px, weight 300).
 - Weights: 400 for body, 500 for labels and buttons, 600 for headings.
 - Sentence case everywhere. No letter-spaced all-caps labels; the wordmark is the only all-caps text.

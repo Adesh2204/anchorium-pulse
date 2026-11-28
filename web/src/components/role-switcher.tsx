@@ -4,6 +4,7 @@ import { ChevronDown, HeartHandshake, Store, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useConnect, useConnectors, useDisconnect } from "wagmi";
+import { merchantKey } from "@/lib/catalog";
 import type { TestAccount } from "@/lib/config-types";
 import { describeTxError } from "@/lib/errors";
 import { sameAddress } from "@/lib/format";
@@ -12,7 +13,7 @@ import { useApp } from "./app-context";
 import { useToast } from "./toast";
 import { Sheet, cx } from "./ui";
 
-type Role = { id: "guest" | "sponsor" | "merchant"; label: string; sub: string; href: string; account: TestAccount | null; icon: typeof UserRound };
+type Role = { id: string; label: string; sub: string; href: string; account: TestAccount | null; icon: typeof UserRound };
 
 /**
  * Local Anvil only: one tap to play each part of the Guest Checkout demo. Sponsor and merchant are Anvil's unlocked
@@ -32,15 +33,23 @@ export function RoleSwitcher() {
 
   const find = (handle: string | null) => (handle ? (cfg.testAccounts.find((a) => a.handle === handle) ?? null) : null);
   const sponsor = find(cfg.demoSponsor);
-  const merchant = find(cfg.demoMerchant);
+  // Every configured shop merchant that has a local test account (chai, cloudnode and globalpass in the local demo).
+  const merchants = [...new Set(cfg.merchants.map(merchantKey))]
+    .map((key) => find(key))
+    .filter((a): a is TestAccount => !!a && (!sponsor || !sameAddress(a.address, sponsor.address)));
   const roles: Role[] = [
     { id: "guest", label: "Guest Rohan", sub: "No wallet · shops in the Demo Shop", href: "/checkout", account: null, icon: UserRound },
     ...(sponsor
-      ? [{ id: "sponsor" as const, label: `Sponsor ${sponsor.handle}.ai`, sub: `Anvil #${sponsor.index} · locks escrow for guests`, href: "/sponsor", account: sponsor, icon: HeartHandshake }]
+      ? [{ id: "sponsor", label: `Sponsor ${sponsor.handle}.ai`, sub: `Anvil #${sponsor.index} · locks escrow for guests`, href: "/sponsor", account: sponsor, icon: HeartHandshake }]
       : []),
-    ...(merchant
-      ? [{ id: "merchant" as const, label: `Merchant ${merchant.handle}.ai`, sub: `Anvil #${merchant.index} · receives USDT and trust`, href: "/sponsor", account: merchant, icon: Store }]
-      : []),
+    ...merchants.map((m) => ({
+      id: `merchant:${m.handle}`,
+      label: `Merchant ${m.handle}.ai`,
+      sub: `Anvil #${m.index} · receives crypto and trust`,
+      href: "/sponsor",
+      account: m,
+      icon: Store,
+    })),
   ];
   const current: Role | undefined = !me.isConnected
     ? roles[0]

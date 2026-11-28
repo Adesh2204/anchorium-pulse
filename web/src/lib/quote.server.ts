@@ -1,6 +1,7 @@
 import { erc20Abi, getAddress, isAddress, type Address } from "viem";
 import { agentPayHubAbi } from "./abi";
-import { getPublicClient, resolveOptedIn } from "./chain.server";
+import { getPublicClient, isTokenAllowed, resolveOptedIn } from "./chain.server";
+import { COINS, COIN_META, coinAddress, coinAmountText, coinForAddress, parseCoin, type Coin } from "./coins";
 import type { AppConfig } from "./config-types";
 import {
   FIAT_META,
@@ -12,22 +13,12 @@ import {
   isFiat,
   parseFiatMinor,
   usdE8ToNumber,
-  usdE8ToTokenWei,
+  usdE8ToWei,
   type Fiat,
 } from "./fiat";
-import { formatTokenAmount, sameAddress, tokenLabel, utf8Bytes } from "./format";
-import {
-  bawPreviewCommand,
-  bawScript,
-  castSendCommand,
-  hubCalldata,
-  NATIVE_TOKEN,
-  valueFor,
-  withApproval,
-  type TokenKind,
-  type TxStep,
-} from "./hub-calls";
-import { getFxRates, getNativeUsdE8, RATE_CACHE_SECONDS } from "./pricing.server";
+import { sameAddress, utf8Bytes } from "./format";
+import { bawPreviewCommand, bawScript, castSendCommand, hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "./hub-calls";
+import { getCoinPrices, getFxRates, RATE_CACHE_SECONDS, type CoinPrice } from "./pricing.server";
 
 export const NOT_ACTIVATED_MESSAGE = "This Agent ID has not activated an Anchorium Pulse profile.";
 const ACTIONS = ["pay", "escrow", "split", "share"] as const;
@@ -55,6 +46,12 @@ async function chainNow(cfg: AppConfig): Promise<number> {
   }
 }
 
+function notDeployed(cfg: AppConfig, coin: Coin): string {
+  return cfg.mode === "local"
+    ? `${COIN_META[coin].label} isn't deployed on this local chain yet. Re-run ./contracts/script/local-dev.sh`
+    : `${COIN_META[coin].label} isn't configured on this network`;
+}
+
 function stepJson(step: TxStep, from: string | null, cfg: AppConfig) {
   return {
     label: step.label,
@@ -67,8 +64,9 @@ function stepJson(step: TxStep, from: string | null, cfg: AppConfig) {
 }
 
 /**
- * GET /api/quote. Converts a fiat amount into the exact token amount (wei) and, when a recipient (or split id) is
- * given, returns ready-to-sign calldata plus the copy-ready `baw contract-call preview` command.
+ * GET /api/quote. Converts a fiat amount into the exact amount (wei) of any of the seven settlement coins and, when a
+ * recipient (or split id) is given, returns ready-to-sign calldata plus the copy-ready `baw contract-call preview`
+ * command. Coins the hub hasn't allowlisted yet still quote, flagged with tokenAllowed: false.
  */
 export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<QuoteResult> {
   if (!cfg.hub) {
@@ -80,9 +78,9 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
   const action = (q.get("action") ?? "pay") as Action;
   if (!ACTIONS.includes(action)) return fail(400, "action must be pay, escrow, split or share");
 
-  const tokenParam = (q.get("token") ?? "NATIVE").toUpperCase();
-  if (tokenParam !== "NATIVE" && tokenParam !== "USDT") return fail(400, "token must be NATIVE or USDT");
-  let token: TokenKind = tokenParam;
+  const parsedToken = parseCoin(q.get("token") ?? "NATIVE");
+  if (!parsedToken) return fail(400, `token must be one of ${COINS.join(", ")}`);
+  let token: Coin = parsedToken;
 
   const memo = q.get("memo") ?? "";
   if (utf8Bytes(memo) > 64) return fail(400, "memo must be at most 64 bytes");
@@ -103,8 +101,8 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
   let call: TxStep | null = null;
   let recipientInfo: Record<string, unknown> | null = null;
   let deadline: bigint | null = null;
-  const fx = await getFxRates();
-  let price: Awaited<ReturnType<typeof getNativeUsdE8>> | null = null;
+  const [fx, prices] = await Promise.all([getFxRates(), getCoinPrices(cfg)]);
+  let price: CoinPrice;
 
   if (action === "share") {
     const idRaw = q.get("id");
@@ -121,15 +119,13 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
     const splitFiat = hexToFiat(split.fiatCurrency);
     if (!splitFiat) return fail(422, "Split uses an unknown fiat label");
     fiat = splitFiat;
-    token = sameAddress(split.token, NATIVE_TOKEN) ? "NATIVE" : "USDT";
+    const splitCoin = coinForAddress(cfg.tokens, split.token);
+    if (!splitCoin) return fail(422, "This split settles in a token this app doesn't list");
+    token = splitCoin;
+    price = prices[token];
     fiatMinor = split.fiatShareMinor;
     amountWei = split.shareAmount;
-    if (token === "USDT") {
-      usdE8 = amountWei / 10_000_000_000n;
-    } else {
-      price = await getNativeUsdE8(cfg);
-      usdE8 = (amountWei * price.usdE8) / 10n ** 18n;
-    }
+    usdE8 = (amountWei * price.usdE8) / 10n ** 18n;
     call = { label: `Pay share of split #${idRaw}`, to: hub, data: hubCalldata.paySplitShare(id), value: valueFor(token, amountWei) };
     recipientInfo = { address: split.recipient };
   } else {
@@ -150,8 +146,8 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
     }
 
     usdE8 = fiatMinorToUsdE8(fiatMinor, fx.perUsd[fiat]);
-    if (token === "NATIVE") price = await getNativeUsdE8(cfg);
-    amountWei = usdE8ToTokenWei(usdE8, token, price?.usdE8 ?? 0n);
+    price = prices[token];
+    amountWei = usdE8ToWei(usdE8, price.usdE8);
     if (amountWei === 0n) return fail(400, "amount is too small to convert");
 
     const recipientRaw = q.get("recipient");
@@ -180,8 +176,8 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       }
       if (from && sameAddress(from, recipient)) return fail(400, "You can't pay yourself");
 
-      const tokenAddress = token === "NATIVE" ? NATIVE_TOKEN : cfg.usdt;
-      if (!tokenAddress) return fail(503, "USDT address not configured");
+      const tokenAddress = coinAddress(cfg.tokens, token);
+      if (!tokenAddress) return fail(503, notDeployed(cfg, token));
       const fiatCurrency = fiatToHex(fiat);
       if (action === "pay") {
         call = {
@@ -232,22 +228,30 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
     }
   }
 
-  // USDT approvals: creating a split moves no funds, so it never needs one.
+  // Token approvals (every coin but NATIVE): creating a split moves no funds, so it never needs one.
+  const tokenAddress = coinAddress(cfg.tokens, token);
   let steps: TxStep[] = [];
   if (call) {
-    const needsApproval = token === "USDT" && action !== "split";
+    const needsApproval = token !== "NATIVE" && action !== "split";
     let allowance: bigint | null = null;
-    if (needsApproval && from && cfg.usdt) {
+    if (needsApproval && from && tokenAddress) {
       try {
-        allowance = await client.readContract({ address: cfg.usdt, abi: erc20Abi, functionName: "allowance", args: [from, hub] });
+        allowance = await client.readContract({ address: tokenAddress, abi: erc20Abi, functionName: "allowance", args: [from, hub] });
       } catch {
         allowance = null;
       }
     }
-    steps = needsApproval ? withApproval({ token, usdt: cfg.usdt, hub, amount: amountWei, allowance, call }) : [call];
+    steps = needsApproval ? withApproval({ token, tokenAddress, hub, amount: amountWei, allowance, call }) : [call];
   }
 
-  const label = tokenLabel(token === "NATIVE");
+  // The hub settles only allowlisted tokens. A coin the owner hasn't enabled yet still quotes, clearly marked.
+  const allowed = tokenAddress ? await isTokenAllowed(cfg, tokenAddress) : false;
+  if (allowed === false) {
+    warnings.push(
+      `${COIN_META[token].label} isn't enabled on this hub yet (the owner enables it with setTokenAllowed). The quote is ready; paying reverts until then.`,
+    );
+  }
+
   return {
     status: 200,
     body: {
@@ -269,19 +273,26 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
           }
         : {}),
       token,
-      tokenAddress: token === "NATIVE" ? NATIVE_TOKEN : cfg.usdt,
+      tokenSymbol: COIN_META[token].label,
+      tokenName: COIN_META[token].name,
+      tokenAddress,
+      tokenAllowed: allowed,
+      tokenStatus: allowed === false ? "quote-ready" : allowed ? "enabled" : "unknown",
       tokenAmountWei: amountWei.toString(),
-      tokenAmountFormatted: `${formatTokenAmount(amountWei)} ${label}`,
+      tokenAmountFormatted: coinAmountText(amountWei, token),
+      usdPrice: usdE8ToNumber(price.usdE8),
       usdValueE8: usdE8.toString(),
       usdValueFormatted: formatUsd(usdE8ToNumber(usdE8)),
       rates: {
         fiatPerUsd: fx.perUsd[fiat],
         fxSource: fx.source,
-        nativeUsd: price ? usdE8ToNumber(price.usdE8) : null,
-        priceSource: price?.source ?? null,
-        fallback: fx.fallback || !!price?.fallback,
+        coinUsd: usdE8ToNumber(price.usdE8),
+        coinSpotUsd: price.spotUsd,
+        nativeUsd: token === "NATIVE" ? usdE8ToNumber(price.usdE8) : null,
+        priceSource: price.source,
+        fallback: fx.fallback || price.fallback,
         cacheSeconds: RATE_CACHE_SECONDS,
-        fetchedAt: new Date(Math.min(fx.fetchedAt, price?.fetchedAt ?? fx.fetchedAt)).toISOString(),
+        fetchedAt: new Date(Math.min(fx.fetchedAt, price.fetchedAt)).toISOString(),
       },
       recipient: recipientInfo,
       memo,
@@ -298,7 +309,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       warnings: [
         ...warnings,
         ...(fx.fallback ? ["Live FX unavailable; using a fallback rate."] : []),
-        ...(price?.fallback ? ["Live native price unavailable; using a fallback price."] : []),
+        ...(price.fallback ? [`Live ${COIN_META[token].label} price unavailable; using a fallback price.`] : []),
       ],
     },
   };

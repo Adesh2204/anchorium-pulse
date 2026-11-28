@@ -4,10 +4,11 @@
 #   terminal 1:  anvil
 #   terminal 2:  ./contracts/script/local-dev.sh
 #
-# Deploys MockAgentID, mock USDT (18 decimals), MockAggregator and AgentPayHub; mints Agent IDs chai / priya / ravi
-# and 10,000 mock USDT to Anvil accounts #0 / #1 / #2; opts chai.ai in as the Demo Merchant; writes
-# contracts/deployments/31337.json, which the web app and the skill read in local mode. It never touches
-# web/.env.local, and it refuses to run against any chain other than 31337.
+# Deploys MockAgentID, six 18-decimal mock tokens (USDT, USDC, BTC, SOL, NEAR, ETH), MockAggregator and AgentPayHub;
+# allowlists the five extra tokens with the hub's existing setTokenAllowed; mints Agent IDs chai / priya / ravi /
+# cloudnode / globalpass and a test balance of every token to Anvil accounts #0-#4; opts the three merchants
+# (chai.ai, cloudnode.ai, globalpass.ai) in; writes contracts/deployments/31337.json, which the web app and the skill
+# read in local mode. It never touches web/.env.local, and it refuses to run against any chain other than 31337.
 set -euo pipefail
 
 RPC_URL="${RPC_URL:-http://127.0.0.1:8545}"
@@ -61,9 +62,12 @@ rm -f "$LOG"
 TMP="$(mktemp -t anchorium-json.XXXXXX)"
 jq --arg rpc "$RPC_URL" '
   . + { rpcUrl: $rpc }
+  | .tokens = ({ NATIVE: "0x0000000000000000000000000000000000000000", USDT: .usdt }
+      + ([ range(0; .extraTokenSymbols | length) as $i | { key: .extraTokenSymbols[$i], value: .extraTokenAddresses[$i] } ]
+         | from_entries))
   | .testAccounts = [ range(0; .testAccountAddresses | length) as $i
       | { index: $i, address: .testAccountAddresses[$i], handle: .testAccountHandles[$i] } ]
-  | del(.testAccountAddresses, .testAccountHandles)' "$OUT" >"$TMP"
+  | del(.testAccountAddresses, .testAccountHandles, .extraTokenSymbols, .extraTokenAddresses)' "$OUT" >"$TMP"
 mv "$TMP" "$OUT"
 
 HUB=$(jq -r .AgentPayHub "$OUT")
@@ -71,7 +75,22 @@ AGENT=$(jq -r .agentId "$OUT")
 USDT=$(jq -r .usdt "$OUT")
 FEED=$(jq -r .nativeUsdFeed "$OUT")
 
-# 5) The web app reads deployments/31337.json directly in local mode; web/.env.local is left alone.
+# 5) Opt the two extra merchants in. Anvil signs for its own unlocked dev accounts, so no key is involved.
+for i in 3 4; do
+  ADDR=$(jq -r ".testAccounts[$i].address" "$OUT")
+  HANDLE=$(jq -r ".testAccounts[$i].handle" "$OUT")
+  if ! cast send "$HUB" "activateProfile()" --from "$ADDR" --unlocked --rpc-url "$RPC_URL" >/dev/null 2>&1; then
+    echo "✗ Couldn't activate $HANDLE.ai (Anvil #$i)."
+    exit 1
+  fi
+  RESOLVED=$(cast call "$HUB" "resolveActiveProfile(string)(address)" "$HANDLE" --rpc-url "$RPC_URL")
+  if [[ "$(echo "$RESOLVED" | tr '[:upper:]' '[:lower:]')" != "$(echo "$ADDR" | tr '[:upper:]' '[:lower:]')" ]]; then
+    echo "✗ $HANDLE.ai didn't resolve to Anvil #$i after activation."
+    exit 1
+  fi
+done
+
+# 6) The web app reads deployments/31337.json directly in local mode; web/.env.local is left alone.
 ENV_FILE="$WEB_DIR/.env.local"
 ENV_NOTE=""
 if [[ -f "$ENV_FILE" ]] && grep -q "anchorium-pulse local-dev" "$ENV_FILE" 2>/dev/null; then
@@ -86,11 +105,16 @@ cat <<EOF
   AgentPayHub     $HUB
   MockAgentID     $AGENT
   Mock USDT       $USDT
+  Mock coins      $(jq -r '.tokens | to_entries | map(select(.key != "NATIVE" and .key != "USDT")) | map("\(.key) \(.value)") | join("\n                  ")' "$OUT")
+                  (all allowlisted on the hub with setTokenAllowed)
   MockAggregator  $FEED   (native/USD price: $PRICE_E8 e8, $PRICE_SRC)
-  Test accounts   #0 chai.ai   0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266   Demo Merchant (profile active)
-                  #1 priya.ai  0x70997970C51812dc3A010C7d01b50e0d17dc79C8   Peer Sponsor (holder)
-                  #2 ravi.ai   0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC   holder, never opted in
-                  (each: 1 mock Agent ID + 10,000 mock USDT + Anvil's 10,000 native test coins)
+  Test accounts   #0 chai.ai        0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266   merchant (profile active)
+                  #1 priya.ai       0x70997970C51812dc3A010C7d01b50e0d17dc79C8   Peer Sponsor (holder)
+                  #2 ravi.ai        0x3C44CdDdB6a900fa2b585dd299e03d12FA4293BC   holder, never opted in
+                  #3 cloudnode.ai   0x90F79bf6EB2c4f870365E785982E1f101E93b906   merchant (profile active)
+                  #4 globalpass.ai  0x15d34AAf54267DB7D7c367839AAf71A00a2C6A65   merchant (profile active)
+                  (each: 1 mock Agent ID, 10,000 mock USDT and USDC, 2 BTC, 500 SOL, 20,000 NEAR, 30 ETH,
+                   plus Anvil's 10,000 native test coins)
   Wrote           $OUT$ENV_NOTE
 
 Next: cd web && npm run dev      →  http://localhost:3000

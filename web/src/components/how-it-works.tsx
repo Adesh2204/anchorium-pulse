@@ -44,7 +44,7 @@ const AGENT_STEPS: Step[] = [
     title: "Execute",
     body: (
       <>
-        <C>baw contract-call execute</C>: AgentPayHub checks both Agent IDs (SPACE ID) and settles Native or USDT in one transaction.
+        <C>baw contract-call execute</C>: AgentPayHub checks both Agent IDs (SPACE ID) and settles any allowlisted coin in one transaction.
       </>
     ),
   },
@@ -78,7 +78,7 @@ const GUEST_STEPS: Step[] = [
   },
   {
     title: "Settle privately",
-    body: "Rohan pays priya ₹850 off-chain with reference AP-4821 and taps “I've Sent”. Anchorium Pulse never touches the fiat.",
+    body: "Rohan pays priya ₹860 off-chain (the ₹850 price plus priya's ₹10 convenience fee) with reference AP-4821 and taps “I've Sent”. Anchorium Pulse takes no fee and never touches the fiat.",
   },
   {
     title: "Release",

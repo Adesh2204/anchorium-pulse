@@ -10,7 +10,11 @@ export async function GET(request: NextRequest) {
   return respond("api/orders GET", () => listDesk(getAppConfig(), request.headers, request.nextUrl.searchParams));
 }
 
-/** POST /api/orders {itemId, fiat: INR|USD|EUR, token: USDT|NATIVE, buyerName?} → new OPEN order + buyer key. */
+/**
+ * POST /api/orders → new OPEN order + buyer key. Marketplace: {itemId, fiat: INR|USD|EUR, token, buyerName?}.
+ * Connected website: {siteUrl, siteName?, itemName, priceMinor, fiat, token, relay?, buyerName?}.
+ * token: NATIVE|USDT|USDC|BTC|SOL|NEAR|ETH.
+ */
 export async function POST(request: NextRequest) {
   const body = await readJsonBody(request);
   return respond("api/orders POST", () => createOrder(getAppConfig(), body));

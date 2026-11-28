@@ -6,10 +6,11 @@ import type { Address } from "viem";
 import { cliClipboardText } from "@/lib/cli-copy";
 import { describeTxError } from "@/lib/errors";
 import { formatFiatMinor, parseFiatMinor } from "@/lib/fiat";
-import { utf8Bytes } from "@/lib/format";
+import { COIN_META, coinAddress } from "@/lib/coins";
+import { shortAddress, utf8Bytes } from "@/lib/format";
 import {
   fetchQuote,
-  readUsdtAllowance,
+  readTokenAllowance,
   txPhaseLabel,
   useMe,
   useQuote,
@@ -18,7 +19,7 @@ import {
   type Quote,
   type RecipientState,
 } from "@/lib/hooks";
-import { hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
+import { hubCalldata, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
 import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
 import { usePrefs } from "./prefs";
@@ -44,14 +45,15 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
   const minor = parseFiatMinor(amount);
   const quote = useQuote(minor ? { fiat, amount, token: asset, action: "pay" } : null);
   const tx = useTxRunner();
-  const ready = recipient.status === "ok" && minor !== null && utf8Bytes(memo) <= 64;
+  const notEnabled = !!minor && quote.data?.token === asset && quote.data.tokenAllowed === false;
+  const ready = recipient.status === "ok" && minor !== null && utf8Bytes(memo) <= 64 && !notEnabled;
 
   async function build(from: Address | null): Promise<{ steps: TxStep[]; q: Quote } | null> {
     if (recipient.status !== "ok" || !cfg.hub) return null;
     const q = await fetchQuote({ fiat, amount, token: asset, action: "pay" });
     const amountWei = BigInt(q.tokenAmountWei);
-    const token = asset === "NATIVE" ? NATIVE_TOKEN : cfg.usdt;
-    if (!token) throw new Error("USDT address not configured");
+    const token = coinAddress(cfg.tokens, asset);
+    if (!token) throw new Error(`${COIN_META[asset].label} isn't deployed on this chain yet.`);
     const call: TxStep = {
       label: "Instant pay",
       to: cfg.hub,
@@ -65,8 +67,8 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
       }),
       value: valueFor(asset, amountWei),
     };
-    const allowance = from && asset === "USDT" ? await readUsdtAllowance(publicClient, cfg, from) : null;
-    return { q, steps: withApproval({ token: asset, usdt: cfg.usdt, hub: cfg.hub, amount: amountWei, allowance, call }) };
+    const allowance = from && asset !== "NATIVE" ? await readTokenAllowance(publicClient, cfg, token, from) : null;
+    return { q, steps: withApproval({ token: asset, tokenAddress: token, hub: cfg.hub, amount: amountWei, allowance, call }) };
   }
 
   async function pay() {
@@ -74,7 +76,12 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
     try {
       const built = await build(me.address);
       if (!built) return;
-      const result = await tx.run(built.steps);
+      const result = await tx.run(built.steps, {
+        action: "Instant Pay",
+        recipient: recipient.handle ? `${recipient.handle}.ai` : shortAddress(recipient.address),
+        fiatTotal: built.q.fiatAmountFormatted,
+        coin: built.q.tokenAmountFormatted,
+      });
       if (!result) return;
       setReceipt({
         hash: result.hash,
@@ -126,8 +133,8 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
           <Terminal className="size-5" aria-hidden /> Copy baw CLI
         </Button>
       </div>
-      {asset === "USDT" ? (
-        <p className="text-xs text-mist-500">USDT is two transactions: an exact-amount approval, then the payment.</p>
+      {asset !== "NATIVE" ? (
+        <p className="text-xs text-mist-500">{COIN_META[asset].label} is two transactions: an exact-amount approval, then the payment.</p>
       ) : null}
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
