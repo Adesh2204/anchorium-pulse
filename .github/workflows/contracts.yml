@@ -7,10 +7,14 @@ jobs:
       run:
         working-directory: contracts
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
+      # Same Foundry release that recorded .gas-snapshot. Other releases report different gas for the fuzz tests,
+      # which makes `forge snapshot --check` fail even when every test passes.
       - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.10.1
       - run: forge build --sizes
       - run: forge test -vvv
       - run: forge snapshot --no-match-path "test/fork/*" --check
