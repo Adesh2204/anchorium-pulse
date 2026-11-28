@@ -20,7 +20,7 @@ export function Card({ className, children }: { className?: string; children: Re
   return (
     <section
       className={cx(
-        "rounded-3xl border border-white/[0.07] bg-ink-900/85 p-4 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.8)] backdrop-blur sm:p-6",
+        "rounded-[28px] border border-white/[0.07] bg-ink-900/85 p-4 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.9)] backdrop-blur sm:p-6",
         className,
       )}
     >
@@ -37,16 +37,16 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const VARIANTS = {
   primary:
-    "bg-gradient-to-r from-pulse-400 to-sky-400 text-ink-950 shadow-[0_10px_30px_-12px_rgba(52,229,168,0.7)] hover:brightness-110 active:brightness-95",
-  secondary: "border border-white/10 bg-white/[0.04] text-mist-50 hover:bg-white/[0.08]",
+    "bg-gold text-ink-950 shadow-[0_12px_32px_-14px_rgba(226,176,68,0.75)] hover:brightness-110 hover:shadow-[0_16px_40px_-14px_rgba(226,176,68,0.9)] active:brightness-95",
+  secondary: "border border-white/10 bg-white/[0.04] text-mist-50 hover:border-pulse-400/35 hover:bg-white/[0.08]",
   ghost: "text-mist-200 hover:bg-white/[0.06] hover:text-mist-50",
   danger: "border border-rose-400/30 bg-rose-500/10 text-rose-200 hover:bg-rose-500/20",
 } as const;
 
 const SIZES = {
-  sm: "h-9 rounded-xl px-3 text-sm",
-  md: "h-11 rounded-2xl px-4 text-sm",
-  lg: "h-13 rounded-2xl px-5 text-base",
+  sm: "h-9 rounded-full px-3.5 text-sm",
+  md: "h-11 rounded-full px-5 text-sm",
+  lg: "h-13 rounded-full px-6 text-base",
 } as const;
 
 export function Button({ variant = "primary", size = "md", loading, className, children, disabled, ...rest }: ButtonProps) {
@@ -56,7 +56,7 @@ export function Button({ variant = "primary", size = "md", loading, className, c
       {...rest}
       disabled={disabled || loading}
       className={cx(
-        "inline-flex select-none items-center justify-center gap-2 font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/70 disabled:cursor-not-allowed disabled:opacity-50",
+        "inline-flex select-none items-center justify-center gap-2 font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/70 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100",
         VARIANTS[variant],
         SIZES[size],
         className,
@@ -68,18 +68,97 @@ export function Button({ variant = "primary", size = "md", loading, className, c
   );
 }
 
+type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> & {
+  label: string;
+  tone?: "glass" | "gold" | "dark" | "light";
+  size?: "sm" | "md" | "lg";
+  children: ReactNode;
+};
+
+const ICON_TONES = {
+  glass: "border border-white/10 bg-white/[0.05] text-mist-100 hover:border-pulse-400/40 hover:text-pulse-200",
+  gold: "bg-gold text-ink-950 shadow-[0_10px_24px_-12px_rgba(226,176,68,0.8)] hover:brightness-110",
+  dark: "border border-white/[0.08] bg-ink-950 text-mist-50 hover:border-pulse-400/40 hover:text-pulse-200",
+  light: "bg-mist-50 text-ink-950 hover:bg-white",
+} as const;
+
+const ICON_SIZES = { sm: "size-9", md: "size-11", lg: "size-12" } as const;
+
+/** Round icon-only button (the reference design's circles). `label` is its accessible name and tooltip. */
+export function IconButton({ label, tone = "glass", size = "md", className, children, ...rest }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      {...rest}
+      className={cx(
+        "grid shrink-0 place-items-center rounded-full transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/70 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40",
+        ICON_TONES[tone],
+        ICON_SIZES[size],
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function Pill({ tone = "neutral", className, children }: { tone?: "neutral" | "pulse" | "amber" | "rose" | "sky"; className?: string; children: ReactNode }) {
   const tones = {
     neutral: "border-white/10 bg-white/[0.04] text-mist-200",
-    pulse: "border-pulse-400/30 bg-pulse-400/10 text-pulse-200",
-    amber: "border-amber-300/30 bg-amber-300/10 text-amber-200",
+    pulse: "border-pulse-400/35 bg-pulse-400/10 text-pulse-200",
+    amber: "border-ember-400/35 bg-ember-400/10 text-ember-200",
     rose: "border-rose-400/30 bg-rose-400/10 text-rose-200",
-    sky: "border-sky-400/30 bg-sky-400/10 text-sky-200",
+    sky: "border-bronze-300/30 bg-bronze-300/10 text-bronze-100",
   } as const;
   return (
     <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-medium", tones[tone], className)}>
       {children}
     </span>
+  );
+}
+
+/** Row of filter pills (single choice). The active pill is solid gold. */
+export function FilterPills<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+  className,
+}: {
+  options: { value: T; label: ReactNode; count?: number }[];
+  value: T;
+  onChange: (v: T) => void;
+  label: string;
+  className?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cx("flex items-center gap-1.5", className)}>
+      {options.map((o) => {
+        const active = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(o.value)}
+            className={cx(
+              "inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition duration-300",
+              active
+                ? "bg-gold text-ink-950 shadow-[0_8px_22px_-12px_rgba(226,176,68,0.9)]"
+                : "border border-white/[0.08] bg-white/[0.03] text-mist-300 hover:border-pulse-400/30 hover:text-mist-50",
+            )}
+          >
+            {o.label}
+            {o.count !== undefined ? (
+              <span className={cx("tabular text-[11px]", active ? "text-ink-950/60" : "text-mist-500")}>{o.count}</span>
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -99,7 +178,7 @@ export function Segmented<T extends string>({
   size?: "sm" | "md";
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className={cx("flex rounded-2xl border border-white/[0.07] bg-ink-950/60 p-1", className)}>
+    <div role="radiogroup" aria-label={label} className={cx("flex rounded-full border border-white/[0.07] bg-ink-950/70 p-1", className)}>
       {options.map((o) => {
         const active = o.value === value;
         return (
@@ -110,9 +189,9 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cx(
-              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/60",
+              "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full font-semibold transition duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pulse-300/60",
               size === "sm" ? "h-8 px-2.5 text-xs" : "h-10 px-3 text-sm",
-              active ? "bg-ink-700 text-mist-50 shadow-sm" : "text-mist-400 hover:text-mist-100",
+              active ? "bg-pulse-400/[0.14] text-pulse-100 shadow-sm ring-1 ring-pulse-400/40" : "text-mist-400 hover:text-mist-100",
             )}
           >
             {o.label}
@@ -127,7 +206,7 @@ export function Field({ label, hint, htmlFor, children, aside }: { label: string
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={htmlFor} className="text-xs font-semibold uppercase tracking-wider text-mist-400">
+        <label htmlFor={htmlFor} className="text-[11px] font-semibold uppercase tracking-[0.14em] text-mist-400">
           {label}
         </label>
         {aside}
@@ -256,7 +335,7 @@ export function Sheet({
   if (!mounted || !open) return null;
   return createPortal(
     <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center" role="presentation">
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} aria-hidden />
       <div
         ref={panelRef}
         role="dialog"
@@ -264,15 +343,15 @@ export function Sheet({
         aria-labelledby={titleId}
         tabIndex={-1}
         className={cx(
-          "relative flex max-h-[92dvh] w-full flex-col overflow-hidden border border-white/10 bg-ink-900 shadow-2xl outline-none",
+          "gold-edge relative flex max-h-[92dvh] w-full animate-pop flex-col overflow-hidden border border-white/10 bg-ink-900 shadow-[0_40px_120px_-30px_rgba(0,0,0,1)] outline-none",
           side === "right"
-            ? "rounded-t-3xl sm:fixed sm:inset-y-0 sm:right-0 sm:max-h-none sm:max-w-md sm:rounded-tr-none sm:rounded-bl-3xl"
-            : "rounded-t-3xl sm:max-w-lg sm:rounded-3xl",
+            ? "rounded-t-[28px] sm:fixed sm:inset-y-0 sm:right-0 sm:max-h-none sm:max-w-md sm:rounded-tr-none sm:rounded-bl-[28px]"
+            : "rounded-t-[28px] sm:max-w-lg sm:rounded-[28px]",
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.06] px-5 py-4">
           <div>
-            <h2 id={titleId} className="text-base font-semibold text-mist-50">
+            <h2 id={titleId} className="text-lg font-semibold text-mist-50">
               {title}
             </h2>
             {description ? <p className="mt-0.5 text-sm text-mist-400">{description}</p> : null}
@@ -280,10 +359,10 @@ export function Sheet({
           <button
             type="button"
             onClick={onClose}
-            className="-mr-1 rounded-xl p-2 text-mist-400 hover:bg-white/5 hover:text-mist-50"
+            className="-mr-1 grid size-9 shrink-0 place-items-center rounded-full border border-white/10 text-mist-300 transition hover:border-pulse-400/40 hover:text-pulse-200"
             aria-label="Close"
           >
-            <X className="size-5" />
+            <X className="size-4" />
           </button>
         </div>
         <div className="overflow-y-auto px-5 py-5">{children}</div>
@@ -294,7 +373,14 @@ export function Sheet({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cx("animate-pulse rounded-xl bg-white/[0.06]", className)} />;
+  return (
+    <div
+      className={cx(
+        "animate-shimmer rounded-2xl bg-[linear-gradient(90deg,rgba(255,255,255,0.03)_0%,rgba(242,205,114,0.08)_50%,rgba(255,255,255,0.03)_100%)] bg-[length:200%_100%]",
+        className,
+      )}
+    />
+  );
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {

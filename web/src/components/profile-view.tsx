@@ -32,9 +32,9 @@ function LocalTestHelper() {
     `cast send <YOUR_ADDRESS> --value 10ether --from ${deployer} --unlocked --rpc-url ${cfg.rpcUrl}`,
   ].join("\n");
   return (
-    <Card className="border-amber-300/25!">
+    <Card className="border-ember-300/25!">
       <div className="mb-4 flex items-center gap-2">
-        <FlaskConical className="size-5 text-amber-200" aria-hidden />
+        <FlaskConical className="size-5 text-ember-200" aria-hidden />
         <h2 className="text-base font-semibold text-mist-50">Local Anvil Test Helper</h2>
         <Pill tone="amber" className="ml-auto">
           ₹0 · chain 31337
@@ -52,7 +52,7 @@ function LocalTestHelper() {
             return (
               <li key={a.address} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/[0.07] bg-ink-950/50 p-3">
                 <div className="flex min-w-48 flex-1 items-center gap-3">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-sm font-bold text-amber-200">#{a.index}</span>
+                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-ink-800 text-sm font-bold text-ember-200">#{a.index}</span>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-mist-50">{a.handle ? `${a.handle}.ai` : `Account #${a.index}`}</p>
                     <p className="truncate font-mono text-xs text-mist-400">{a.address}</p>
@@ -140,7 +140,7 @@ export function ProfileView() {
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap items-start gap-4">
-              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-sky-400 text-2xl font-extrabold text-ink-950">
+              <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-2xl font-extrabold text-ink-950">
                 {(data.handle ?? me.address.slice(2, 3)).slice(0, 1).toUpperCase()}
               </span>
               <div className="min-w-0 flex-1">

@@ -21,8 +21,8 @@ export function TrustBadge({ score, size = "md" }: { score: number; size?: "sm" 
 
 export function VerifiedAgentId() {
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold text-sky-200">
-      <BadgeCheck className="size-4 text-sky-300" aria-hidden /> Verified Agent ID
+    <span className="inline-flex items-center gap-1 text-xs font-semibold text-bronze-200">
+      <BadgeCheck className="size-4 text-bronze-300" aria-hidden /> Verified Agent ID
     </span>
   );
 }

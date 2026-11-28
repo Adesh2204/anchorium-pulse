@@ -118,7 +118,7 @@ export function SplitView({ id }: { id: bigint }) {
             aria-valuenow={s.sharesPaid}
             aria-label="Shares paid"
           >
-            <div className="h-full rounded-full bg-gradient-to-r from-pulse-400 to-sky-400 transition-all" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-gradient-to-r from-pulse-400 to-bronze-400 transition-all" style={{ width: `${pct}%` }} />
           </div>
           <p className="mt-1 text-xs text-mist-500">Expires {formatDateTime(s.deadline)}</p>
         </div>
@@ -151,7 +151,7 @@ export function SplitView({ id }: { id: bigint }) {
           <p className="rounded-2xl border border-white/[0.07] bg-ink-950/60 p-3 text-sm text-mist-300">This split no longer accepts payments.</p>
         )}
         {!s.recipientActive && open ? (
-          <p className="text-xs text-amber-200">The recipient has deactivated their profile, so shares can&apos;t be paid right now.</p>
+          <p className="text-xs text-ember-200">The recipient has deactivated their profile, so shares can&apos;t be paid right now.</p>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-4">

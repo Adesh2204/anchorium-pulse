@@ -40,19 +40,23 @@ const GUEST_STEPS: Step[] = [
 
 function StepList({ steps, tone }: { steps: Step[]; tone: "pulse" | "sky" }) {
   return (
-    <ol className="space-y-3">
+    <ol className="relative space-y-4">
+      <span
+        className={cx("absolute bottom-3 left-[15px] top-3 w-px", tone === "pulse" ? "bg-gradient-to-b from-pulse-400/60 to-pulse-400/5" : "bg-gradient-to-b from-bronze-300/50 to-bronze-300/5")}
+        aria-hidden
+      />
       {steps.map((s, i) => (
-        <li key={s.title} className="flex gap-3">
+        <li key={s.title} className="relative flex gap-3">
           <span
             className={cx(
-              "tabular grid size-7 shrink-0 place-items-center rounded-full text-xs font-bold",
-              tone === "pulse" ? "bg-pulse-400/15 text-pulse-200" : "bg-sky-400/15 text-sky-200",
+              "tabular relative grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold ring-4 ring-ink-900",
+              tone === "pulse" ? "bg-gold text-ink-950" : "bg-bronze-200 text-ink-950",
             )}
             aria-hidden
           >
             {i + 1}
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 pt-1">
             <p className="text-sm font-semibold text-mist-50">{s.title}</p>
             <p className="mt-0.5 text-xs leading-relaxed text-mist-400">{s.body}</p>
           </div>
@@ -91,26 +95,35 @@ export function GuestFlowSteps({ order }: { order?: GuestFlowOrder | null } = {}
 /** Both flows side by side: the AI agent paying directly, and a guest paying through a verified peer sponsor. */
 export function HowItWorks() {
   return (
-    <section aria-labelledby="how-it-works" className="space-y-3">
-      <h2 id="how-it-works" className="text-lg font-bold tracking-tight text-mist-50">
-        How it works
-      </h2>
+    <section aria-labelledby="how-it-works" className="space-y-4">
+      <div className="flex items-baseline gap-3">
+        <h2 id="how-it-works" className="text-[22px] font-semibold tracking-tight text-mist-50 sm:text-2xl">
+          How it works
+        </h2>
+        <span className="text-xs text-mist-400 underline decoration-mist-600 underline-offset-4">2 flows</span>
+      </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-3xl border border-white/[0.07] bg-ink-900/70 p-5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-pulse-200">
-            <Bot className="size-4" aria-hidden /> AI agent pays directly · 6 steps
+        <div className="rounded-[26px] border border-white/[0.07] bg-ink-900/85 p-5">
+          <p className="flex items-center gap-2.5 text-sm font-semibold text-pulse-200">
+            <span className="grid size-9 place-items-center rounded-full bg-gold text-ink-950">
+              <Bot className="size-4" aria-hidden />
+            </span>
+            AI agent pays directly · 6 steps
           </p>
-          <p className="mt-1 text-xs text-mist-500">An agent with an Agent ID pays chai.ai ₹50 from its own wallet.</p>
-          <div className="mt-4">
+          <p className="mt-2 text-xs text-mist-500">An agent with an Agent ID pays chai.ai ₹50 from its own wallet.</p>
+          <div className="mt-5">
             <StepList steps={AGENT_STEPS} tone="pulse" />
           </div>
         </div>
-        <div className="rounded-3xl border border-white/[0.07] bg-ink-900/70 p-5">
-          <p className="flex items-center gap-2 text-sm font-semibold text-sky-200">
-            <HeartHandshake className="size-4" aria-hidden /> Guest Checkout via a peer sponsor · 4 steps
+        <div className="rounded-[26px] border border-white/[0.07] bg-ink-900/85 p-5">
+          <p className="flex items-center gap-2.5 text-sm font-semibold text-bronze-100">
+            <span className="grid size-9 place-items-center rounded-full bg-bronze-200 text-ink-950">
+              <HeartHandshake className="size-4" aria-hidden />
+            </span>
+            Guest Checkout via a peer sponsor · 4 steps
           </p>
-          <p className="mt-1 text-xs text-mist-500">A buyer with no crypto wallet gets a digital item from chai.ai.</p>
-          <div className="mt-4">
+          <p className="mt-2 text-xs text-mist-500">A buyer with no crypto wallet gets a digital item from chai.ai.</p>
+          <div className="mt-5">
             <GuestFlowSteps />
           </div>
         </div>

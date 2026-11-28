@@ -42,14 +42,15 @@ function loadFonts(): Promise<LoadedFont[]> {
   return fontsPromise;
 }
 
+// Gold on black, matching the app. "pulse" is the gold accent; "amber" (unverified previews) is copper.
 const C = {
-  bg: "#060A13",
-  text: "#EAF1FB",
-  muted: "#8EA2C0",
-  faint: "#6B7C99",
-  pulse: "#34E5A8",
-  amber: "#FBBF24",
-  line: "rgba(148, 163, 184, 0.18)",
+  bg: "#050505",
+  text: "#F8F4EA",
+  muted: "#BCB19B",
+  faint: "#968C79",
+  pulse: "#E2B044",
+  amber: "#F98B45",
+  line: "rgba(242, 205, 114, 0.16)",
 };
 
 function Mark({ size }: { size: number }) {
@@ -57,16 +58,18 @@ function Mark({ size }: { size: number }) {
     <svg width={size} height={size} viewBox="0 0 48 48">
       <defs>
         <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5EF2C0" />
-          <stop offset="1" stopColor="#38BDF8" />
+          <stop offset="0" stopColor="#F9E2A6" />
+          <stop offset="0.42" stopColor="#E2B044" />
+          <stop offset="0.78" stopColor="#B8862A" />
+          <stop offset="1" stopColor="#F2CD72" />
         </linearGradient>
       </defs>
-      <rect width="48" height="48" rx="14" fill="url(#g)" />
+      <circle cx="24" cy="24" r="23" fill="url(#g)" />
       <path
-        d="M8 26h8l3.5-9 6 18 4.5-13 3 4h7"
+        d="M8.5 25h7.5l3.2-8.4 6 16.8 4.2-11.6 2.9 3.2h7.2"
         fill="none"
-        stroke="#05130E"
-        strokeWidth="3.6"
+        stroke="#0B0B0B"
+        strokeWidth="3.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -88,7 +91,7 @@ function ReceiptCard({ r }: { r: ReceiptData }) {
         flexDirection: "column",
         backgroundColor: C.bg,
         backgroundImage:
-          "radial-gradient(circle at 88% 0%, rgba(52,229,168,0.30), rgba(6,10,19,0) 55%), radial-gradient(circle at 0% 100%, rgba(56,189,248,0.20), rgba(6,10,19,0) 50%)",
+          "radial-gradient(circle at 88% 0%, rgba(226,176,68,0.30), rgba(5,5,5,0) 55%), radial-gradient(circle at 0% 100%, rgba(191,147,88,0.18), rgba(5,5,5,0) 50%)",
         padding: "52px 64px",
         color: C.text,
         fontFamily: "Inter",
@@ -111,8 +114,8 @@ function ReceiptCard({ r }: { r: ReceiptData }) {
             fontSize: 22,
             fontWeight: 600,
             color: r.verified ? C.pulse : C.amber,
-            backgroundColor: r.verified ? "rgba(52,229,168,0.12)" : "rgba(251,191,36,0.12)",
-            border: `2px solid ${r.verified ? "rgba(52,229,168,0.45)" : "rgba(251,191,36,0.45)"}`,
+            backgroundColor: r.verified ? "rgba(226,176,68,0.12)" : "rgba(249,139,69,0.12)",
+            border: `2px solid ${r.verified ? "rgba(226,176,68,0.45)" : "rgba(249,139,69,0.45)"}`,
           }}
         >
           {r.verified ? "✓ Verified on-chain" : "Unverified preview"}

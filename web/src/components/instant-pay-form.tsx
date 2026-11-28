@@ -116,7 +116,7 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
         <QuoteLine quote={minor ? quote.data : undefined} isFetching={quote.isFetching} error={minor ? quote.error : null} />
       </AmountField>
       <MemoField id="pay-memo" value={memo} onChange={setMemo} />
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void pay()} disabled={!ready} loading={tx.busy}>
             {tx.busy ? txPhaseLabel(tx.state) : (<><Send className="size-5" aria-hidden /> {payLabel}</>)}

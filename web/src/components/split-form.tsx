@@ -124,7 +124,7 @@ export function SplitForm() {
       </Field>
       {collect === "me" ? (
         me.isConnected && self.data && !myProfileActive ? (
-          <p className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm text-amber-100">
+          <p className="rounded-2xl border border-ember-300/30 bg-ember-300/10 p-3 text-sm text-ember-100">
             To collect split shares, activate your profile first on the{" "}
             <Link href="/profile" className="font-semibold underline underline-offset-2">
               Profile
@@ -162,7 +162,7 @@ export function SplitForm() {
         <Segmented label="Split expiry" value={expiry} onChange={setExpiry} options={EXPIRY.map((e) => ({ value: e.value, label: e.label }))} />
       </Field>
       <MemoField id="split-memo" value={memo} onChange={setMemo} placeholder="e.g. Friday dinner at Toit" />
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void create()} disabled={!ready} loading={tx.busy}>
             {tx.busy ? txPhaseLabel(tx.state) : (<><SplitIcon className="size-5" aria-hidden /> Create split &amp; get link</>)}

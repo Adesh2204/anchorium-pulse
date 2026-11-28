@@ -95,7 +95,7 @@ function EscrowVerified({ o, now }: { o: OrderView; now: number }) {
           <dt className="text-xs text-mist-400">Sponsor</dt>
           <dd className="flex flex-wrap items-center gap-1.5 font-semibold text-mist-50">
             <span className="truncate">{sponsorName(o)}</span>
-            <BadgeCheck className="size-4 shrink-0 text-sky-300" aria-label="Verified Agent ID" />
+            <BadgeCheck className="size-4 shrink-0 text-bronze-300" aria-label="Verified Agent ID" />
           </dd>
         </div>
         <div>
@@ -160,7 +160,7 @@ function PaySponsor({ o, buyerKey, onDone }: { o: OrderView; buyerKey: string; o
         </div>
         <CopyButton text={o.id} label="Copy reference" />
       </div>
-      <p className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-3 text-sm leading-relaxed text-amber-100">
+      <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-sm leading-relaxed text-ember-100">
         Anchorium Pulse never holds fiat funds. Your sponsor has locked crypto in an immutable smart-contract escrow; settle directly with your
         sponsor off-chain.
       </p>
@@ -360,7 +360,7 @@ export function OrderTracker({ id }: { id: string }) {
         </div>
         <Stepper o={o} />
         {!o.chainChecked ? (
-          <p className="flex items-center gap-1.5 text-xs text-amber-200">
+          <p className="flex items-center gap-1.5 text-xs text-ember-200">
             <TriangleExclamationPoint className="size-3.5" aria-hidden /> Couldn&apos;t reach the chain just now; showing the last verified state.
           </p>
         ) : null}
@@ -371,21 +371,21 @@ export function OrderTracker({ id }: { id: string }) {
           <Card className="space-y-3 text-center">
             <p className="text-base font-semibold text-mist-50">This order expired before a sponsor picked it up.</p>
             <p className="text-sm text-mist-400">Nothing was locked and no money moved. You can place a new order any time.</p>
-            <Link href="/checkout" className="inline-flex h-11 items-center justify-center rounded-2xl bg-gradient-to-r from-pulse-400 to-sky-400 px-5 text-sm font-semibold text-ink-950">
+            <Link href="/checkout" className="inline-flex h-11 items-center justify-center rounded-2xl bg-gradient-to-r from-pulse-400 to-bronze-400 px-5 text-sm font-semibold text-ink-950">
               Start a new order
             </Link>
           </Card>
         ) : (
           <Card className="space-y-3">
             <p className="flex items-center gap-2 text-base font-semibold text-mist-50">
-              <HeartHandshake className="size-5 text-sky-300" aria-hidden /> Waiting for a verified peer sponsor
+              <HeartHandshake className="size-5 text-bronze-300" aria-hidden /> Waiting for a verified peer sponsor
             </p>
             <p className="text-sm leading-relaxed text-mist-400">
               Sponsors with a verified Agent ID see this order on the Sponsor Desk. As soon as one locks {o.tokenAmountFormatted} in escrow for{" "}
               {o.merchant.handle}, this page turns green and shows how to pay them. Don&apos;t send any money before that.
             </p>
             {cfg.mode === "local" ? (
-              <p className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-3 text-xs leading-relaxed text-amber-100">
+              <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-xs leading-relaxed text-ember-100">
                 Local demo: use <b>Switch Local Anvil Role</b> → Sponsor in the top bar, then accept {o.id} on the Sponsor Desk.
               </p>
             ) : null}
@@ -399,9 +399,9 @@ export function OrderTracker({ id }: { id: string }) {
 
       {o.status === "PAYMENT_REPORTED" ? (
         <Card className="space-y-2">
-          <p className="flex items-center gap-2 text-base font-semibold text-amber-100">
-            <LoaderCircle className="size-5 animate-spin text-amber-300" aria-hidden /> Payment reported
-            {o.buyerRef ? <span className="font-mono text-sm text-amber-200">(Ref: {o.buyerRef})</span> : null}
+          <p className="flex items-center gap-2 text-base font-semibold text-ember-100">
+            <LoaderCircle className="size-5 animate-spin text-ember-300" aria-hidden /> Payment reported
+            {o.buyerRef ? <span className="font-mono text-sm text-ember-200">(Ref: {o.buyerRef})</span> : null}
           </p>
           <p className="text-sm leading-relaxed text-mist-400">
             Waiting for {sponsorName(o)} to confirm your {o.fiatAmountFormatted} arrived and release the escrow on-chain. Your item unlocks

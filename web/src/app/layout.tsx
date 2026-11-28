@@ -1,8 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
-import { HealthBanner } from "@/components/health-banner";
-import { Navbar } from "@/components/navbar";
+import { AppShell } from "@/components/app-shell";
 import { Providers } from "@/components/providers";
 import { getBaseUrl } from "@/lib/base-url.server";
 import { getAppConfig } from "@/lib/config.server";
@@ -23,6 +22,24 @@ const inter = localFont({
   display: "swap",
 });
 
+/** Display and UI face (variable, 100–900). */
+const outfit = localFont({
+  src: "./fonts/Outfit-Variable.woff2",
+  weight: "100 900",
+  style: "normal",
+  variable: "--font-outfit",
+  display: "swap",
+});
+
+/** Italic serif for the occasional gold accent word. */
+const instrumentSerif = localFont({
+  src: "./fonts/InstrumentSerif-Italic.woff2",
+  weight: "400",
+  style: "italic",
+  variable: "--font-serif-italic",
+  display: "swap",
+});
+
 export async function generateMetadata(): Promise<Metadata> {
   const base = await getBaseUrl();
   return {
@@ -37,7 +54,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#05080f",
+  themeColor: "#050505",
   width: "device-width",
   initialScale: 1,
   colorScheme: "dark",
@@ -46,18 +63,10 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const config = getAppConfig();
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={`${inter.variable} ${outfit.variable} ${instrumentSerif.variable}`}>
       <body className="min-h-dvh font-sans text-mist-50">
         <Providers config={config}>
-          <Navbar />
-          <HealthBanner />
-          <main className="mx-auto w-full max-w-5xl px-4 pb-20 pt-6">{children}</main>
-          <footer className="mx-auto max-w-5xl px-4 pb-[calc(6rem_+_env(safe-area-inset-bottom))] md:pb-10 text-xs leading-relaxed text-mist-500">
-            <p>
-              Anchorium Pulse · Payments are final once confirmed on-chain. No fees, no yield, no custody of your keys. Fiat amounts are receipt
-              labels; you pay in Native or USDT.
-            </p>
-          </footer>
+          <AppShell>{children}</AppShell>
         </Providers>
       </body>
     </html>

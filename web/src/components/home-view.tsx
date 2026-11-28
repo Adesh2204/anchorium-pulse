@@ -1,93 +1,83 @@
 "use client";
 
-import { HandCoins, Lock, ShieldCheck, Split as SplitIcon, Zap } from "lucide-react";
-import { useEffect, useState } from "react";
-import { EscrowForm } from "./escrow-form";
-import { FiatAssetBar } from "./form-parts";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { AgentConsole } from "./dashboard/agent-console";
+import { Composer } from "./dashboard/composer";
+import { LiveStats, NewMenu, Wordmark } from "./dashboard/header";
+import { PulseNotes } from "./dashboard/pulse-notes";
+import { PaymentRails } from "./dashboard/rails";
+import { DashboardContext, TAB_LABEL, type ComposerTab } from "./dashboard/shared";
 import { HowItWorks } from "./how-it-works";
-import { InstantPayForm } from "./instant-pay-form";
 import { MyEscrows } from "./my-escrows";
-import { SplitForm } from "./split-form";
-import { Card, cx } from "./ui";
+import { useToast } from "./toast";
 
-const TABS = [
-  { id: "pay", label: "Instant Pay", icon: Zap },
-  { id: "escrow", label: "Smart Escrow", icon: Lock },
-  { id: "split", label: "Split Bill", icon: SplitIcon },
-] as const;
-type TabId = (typeof TABS)[number]["id"];
+const TAB_IDS: readonly ComposerTab[] = ["pay", "escrow", "split"];
+const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 0.08}s` });
 
+/**
+ * The dashboard. Phones read it top to bottom (overview, composer, rails, escrows, agent session, notes, how it
+ * works); from 1280px the composer, agent session and notes move to a right-hand column.
+ */
 export function HomeView() {
-  const [tab, setTab] = useState<TabId>("pay");
+  const toast = useToast();
+  const [tab, setTab] = useState<ComposerTab>("pay");
+
   useEffect(() => {
     const fromHash = window.location.hash.replace("#", "");
-    if (TABS.some((t) => t.id === fromHash)) setTab(fromHash as TabId);
+    if (TAB_IDS.includes(fromHash as ComposerTab)) setTab(fromHash as ComposerTab);
   }, []);
-  const choose = (id: TabId) => {
-    setTab(id);
-    window.history.replaceState(null, "", `#${id}`);
-  };
+
+  const select = useCallback(
+    (next: ComposerTab, opts: { scroll?: boolean; announce?: boolean } = {}) => {
+      setTab(next);
+      window.history.replaceState(null, "", `#${next}`);
+      if (opts.scroll) {
+        const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        document.getElementById("composer")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+      }
+      if (opts.announce) toast({ kind: "success", title: `Composer → ${TAB_LABEL[next]}` });
+    },
+    [toast],
+  );
+  const value = useMemo(() => ({ tab, select }), [tab, select]);
 
   return (
-    <div className="space-y-6">
-      <section className="pt-2">
-        <h1 className="max-w-xl text-3xl font-extrabold tracking-tight text-mist-50 sm:text-4xl">
-          Pay any verified Agent ID in{" "}
-          <span className="bg-gradient-to-r from-pulse-300 to-sky-300 bg-clip-text text-transparent">₹, $ or €</span>
-        </h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-mist-300 sm:text-base">
-          Instant payments, smart escrow and split bills, settled on-chain. Every sender and recipient holds a soulbound Agent ID.
-        </p>
-      </section>
-
-      <Card className="space-y-5">
-        <FiatAssetBar />
-        <div role="tablist" aria-label="Payment type" className="grid grid-cols-3 gap-1 rounded-2xl bg-ink-950/60 p-1">
-          {TABS.map((t) => {
-            const Icon = t.icon;
-            const active = tab === t.id;
-            return (
-              <button
-                key={t.id}
-                role="tab"
-                type="button"
-                id={`tab-${t.id}`}
-                aria-selected={active}
-                aria-controls={`panel-${t.id}`}
-                onClick={() => choose(t.id)}
-                className={cx(
-                  "flex h-11 items-center justify-center gap-1.5 rounded-xl text-[13px] font-semibold transition sm:text-sm",
-                  active ? "bg-gradient-to-r from-pulse-400/90 to-sky-400/90 text-ink-950 shadow" : "text-mist-300 hover:text-mist-50",
-                )}
-              >
-                <Icon className="hidden size-4 min-[400px]:block" aria-hidden />
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-          {tab === "pay" ? <InstantPayForm /> : tab === "escrow" ? <EscrowForm /> : <SplitForm />}
-        </div>
-      </Card>
-
-      {tab === "escrow" ? <MyEscrows /> : null}
-
-      <section className="grid gap-3 sm:grid-cols-3" aria-label="How it works">
-        {[
-          { icon: ShieldCheck, title: "Agent ID gated", body: "Only verified Agent ID holders can send or receive, on every single action." },
-          { icon: HandCoins, title: "Fiat in, crypto out", body: "Type ₹, $ or €. We quote the exact Native or USDT amount from live rates." },
-          { icon: Lock, title: "Escrow builds trust", body: "Every first release from a new payer adds +1 to the payee's soulbound trust score." },
-        ].map((f) => (
-          <div key={f.title} className="rounded-2xl border border-white/[0.06] bg-ink-900/50 p-4">
-            <f.icon className="size-5 text-pulse-300" aria-hidden />
-            <p className="mt-2 text-sm font-semibold text-mist-50">{f.title}</p>
-            <p className="mt-1 text-xs leading-relaxed text-mist-400">{f.body}</p>
+    <DashboardContext.Provider value={value}>
+      <div className="flex flex-col gap-9 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-10">
+          <section aria-label="Overview" className="order-1 min-w-0 animate-rise space-y-5" style={rise(0)}>
+            <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-4">
+                <Wordmark />
+                <NewMenu />
+              </div>
+              <LiveStats />
+            </div>
+            <div className="max-w-2xl">
+              <h1 className="text-xl font-normal leading-snug tracking-tight text-mist-200 sm:text-2xl">
+                Pay any <span className="font-serif-accent text-gold text-[1.2em]">verified</span> Agent ID in ₹, $ or €
+              </h1>
+              <p className="mt-1.5 text-sm leading-relaxed text-mist-400">
+                Instant payments, smart escrow and split bills, settled on-chain. Every sender and recipient holds a soulbound Agent ID.
+              </p>
+            </div>
+          </section>
+          <div className="order-3 min-w-0 animate-rise" style={rise(2)}>
+            <PaymentRails />
           </div>
-        ))}
-      </section>
-
-      <HowItWorks />
-    </div>
+          <div className="order-4 min-w-0 animate-rise" style={rise(3)}>
+            <MyEscrows />
+          </div>
+          <div className="order-7 min-w-0 animate-rise" style={rise(6)}>
+            <HowItWorks />
+          </div>
+        </div>
+        <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-5">
+          <Composer className="order-2 animate-rise" />
+          <AgentConsole className="order-5 animate-rise [animation-delay:0.32s]" />
+          <PulseNotes className="order-6 animate-rise [animation-delay:0.4s]" />
+        </div>
+      </div>
+    </DashboardContext.Provider>
   );
 }

@@ -128,7 +128,7 @@ export function EscrowForm() {
         <Segmented label="Escrow deadline" value={deadlineKey} onChange={setDeadlineKey} options={DEADLINES.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>
       <MemoField id="escrow-memo" value={memo} onChange={setMemo} placeholder="e.g. Logo design, 2 revisions" />
-      <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+      <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void lock()} disabled={!ready} loading={tx.busy}>
             {tx.busy ? txPhaseLabel(tx.state) : (<><Lock className="size-5" aria-hidden /> {minor ? `Lock ${formatFiatMinor(minor, fiat)} in escrow` : "Lock in escrow"}</>)}

@@ -14,7 +14,7 @@ import { SwitchChainButton } from "./wallet-button";
 export function FiatAssetBar() {
   const { fiat, setFiat, asset, setAsset } = usePrefs();
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid gap-2 @md:grid-cols-2">
       <Segmented
         label="Fiat currency"
         value={fiat}
@@ -72,7 +72,7 @@ export function RecipientField({
       hint = <span className="text-rose-300">{state.message}</span>;
       break;
     case "inactive":
-      hint = <span className="text-amber-200">This Agent ID has not activated an Anchorium Pulse profile.</span>;
+      hint = <span className="text-ember-200">This Agent ID has not activated an Anchorium Pulse profile.</span>;
       break;
     case "ok":
       hint = state.active ? (
@@ -120,7 +120,7 @@ export function QuoteLine({ quote, isFetching, error }: { quote?: Quote; isFetch
         </span>
       ) : null}
       {quote.rates.nativeUsd ? <span>· Native ${quote.rates.nativeUsd.toFixed(2)}</span> : null}
-      {quote.rates.fallback ? <span className="text-amber-200">· offline fallback rate</span> : null}
+      {quote.rates.fallback ? <span className="text-ember-200">· offline fallback rate</span> : null}
       {isFetching ? <LoaderCircle className="size-3 animate-spin" aria-label="Refreshing rate" /> : null}
     </div>
   );

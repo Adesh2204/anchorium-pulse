@@ -23,7 +23,7 @@ export function PayTargetView({ target }: { target: PayTarget }) {
     <div className="mx-auto max-w-xl space-y-5">
       <Card>
         <div className="flex items-center gap-4">
-          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-sky-400 text-3xl font-extrabold text-ink-950">
+          <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-3xl font-extrabold text-ink-950">
             {(target.handle ?? "#").slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
@@ -42,7 +42,7 @@ export function PayTargetView({ target }: { target: PayTarget }) {
           </span>
         </div>
       </Card>
-      <Card className="space-y-5">
+      <Card className="@container space-y-5">
         <FiatAssetBar />
         <InstantPayForm fixedRecipient={{ address: target.address, handle: target.handle, trust: target.trust }} />
       </Card>

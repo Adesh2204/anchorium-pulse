@@ -30,8 +30,8 @@ const ICONS = { sparkles: Sparkles, key: KeyRound, ticket: Ticket } as const;
 /** Shown wherever a guest is about to deal with a sponsor. */
 export function NonCustodialNotice({ className }: { className?: string }) {
   return (
-    <div className={cx("flex gap-3 rounded-2xl border border-sky-400/25 bg-sky-400/[0.06] p-4 text-sm leading-relaxed text-sky-100", className)}>
-      <ShieldCheck className="mt-0.5 size-5 shrink-0 text-sky-300" aria-hidden />
+    <div className={cx("flex gap-3 rounded-2xl border border-bronze-400/25 bg-bronze-400/[0.06] p-4 text-sm leading-relaxed text-bronze-100", className)}>
+      <ShieldCheck className="mt-0.5 size-5 shrink-0 text-bronze-300" aria-hidden />
       <p>
         <b className="font-semibold text-mist-50">Non-custodial.</b> Anchorium Pulse never collects, holds, converts or processes fiat money.
         You settle directly and privately with a verified peer sponsor using your order reference. Their crypto stays locked in an immutable
@@ -45,14 +45,14 @@ function MerchantStrip({ info }: { info: CheckoutInfo | undefined }) {
   if (!info) return <Skeleton className="h-14 w-full" />;
   if (!info.merchant) {
     return (
-      <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">
+      <div className="rounded-2xl border border-ember-300/30 bg-ember-300/10 p-4 text-sm text-ember-100">
         {info.unavailable ?? "The Demo Shop is unavailable right now."}
       </div>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-white/[0.07] bg-ink-950/50 px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-pulse-400 to-sky-400 text-base font-extrabold text-ink-950">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-pulse-400 to-bronze-400 text-base font-extrabold text-ink-950">
         {info.merchant.handle.slice(0, 1).toUpperCase()}
       </span>
       <div className="min-w-0">
@@ -256,7 +256,7 @@ export function CheckoutView() {
         </Pill>
         <h1 className="mt-3 max-w-2xl text-3xl font-extrabold tracking-tight text-mist-50 sm:text-4xl">
           Buy from a verified Agent ID,{" "}
-          <span className="bg-gradient-to-r from-pulse-300 to-sky-300 bg-clip-text text-transparent">no crypto wallet needed</span>
+          <span className="bg-gradient-to-r from-pulse-300 to-bronze-300 bg-clip-text text-transparent">no crypto wallet needed</span>
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist-300 sm:text-base">
           A verified peer sponsor locks the payment in on-chain escrow for the merchant. You settle with the sponsor privately, and your item

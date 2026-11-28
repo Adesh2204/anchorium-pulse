@@ -12,7 +12,7 @@ const PREVIEW_TEMPLATE =
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <li className="relative pl-11">
-      <span className="absolute left-0 top-0 grid size-8 place-items-center rounded-full bg-gradient-to-br from-pulse-400 to-sky-400 text-sm font-bold text-ink-950">
+      <span className="absolute left-0 top-0 grid size-8 place-items-center rounded-full bg-gradient-to-br from-pulse-400 to-bronze-400 text-sm font-bold text-ink-950">
         {n}
       </span>
       <h3 className="pt-1 text-sm font-semibold text-mist-50">{title}</h3>
@@ -58,7 +58,7 @@ export function DevModeDrawer({ open, onClose }: { open: boolean; onClose: () =>
           Hub ({cfg.mode === "mainnet" ? "BSC mainnet" : "local Anvil, for reference"}): <span className="break-all font-mono text-mist-100">{hub}</span>
         </p>
         {cfg.mode === "local" ? (
-          <p className="text-amber-200/90">
+          <p className="text-ember-200/90">
             Local ₹0 mode: baw only talks to BSC mainnet (56). Switch <code>NEXT_PUBLIC_CHAIN_MODE=mainnet</code> to get runnable commands.
           </p>
         ) : null}

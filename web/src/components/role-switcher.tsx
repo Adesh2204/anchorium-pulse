@@ -73,7 +73,7 @@ export function RoleSwitcher() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label={`Switch Local Anvil Role (now: ${current?.label ?? "custom wallet"})`}
-        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-xs font-medium text-amber-100 transition hover:bg-amber-300/20"
+        className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-ember-300/30 bg-ember-300/10 px-2.5 py-1 text-xs font-medium text-ember-100 transition hover:bg-ember-300/20"
       >
         <UserRound className="size-3.5" aria-hidden />
         Switch Local Anvil Role

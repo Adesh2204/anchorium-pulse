@@ -68,7 +68,7 @@ function DeskGate({ children }: { children: ReactNode }) {
   const { openConnect } = useUi();
   const hint =
     cfg.mode === "local" && cfg.demoSponsor ? (
-      <p className="rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-3 text-xs leading-relaxed text-amber-100">
+      <p className="rounded-2xl border border-ember-300/25 bg-ember-300/[0.07] p-3 text-xs leading-relaxed text-ember-100">
         Local demo: use <b>Switch Local Anvil Role</b> → Sponsor {cfg.demoSponsor}.ai in the top bar. Anvil signs for its test accounts, so no key is
         involved.
       </p>
@@ -430,7 +430,7 @@ function DeskBody() {
     <div className="space-y-5">
       <Card className="space-y-4">
         <div className="flex flex-wrap items-center gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-sky-400 to-pulse-400 text-xl font-extrabold text-ink-950">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-bronze-400 to-pulse-400 text-xl font-extrabold text-ink-950">
             {handle.slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0">
@@ -456,12 +456,12 @@ function DeskBody() {
       </Card>
 
       {reported.map((o) => (
-        <div key={o.id} role="alert" className="rounded-3xl border border-amber-300/40 bg-amber-300/10 p-4 sm:p-5">
-          <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-amber-100">
+        <div key={o.id} role="alert" className="rounded-3xl border border-ember-300/40 bg-ember-300/10 p-4 sm:p-5">
+          <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ember-100">
             <TriangleExclamationPoint className="size-5" aria-hidden /> Payment Reported
             {o.buyerRef ? <span className="font-mono">(Ref: {o.buyerRef})</span> : authorized ? <span>(no reference given)</span> : <span>(unlock to see the reference)</span>}
           </p>
-          <p className="mt-1 text-sm leading-relaxed text-amber-50/90">
+          <p className="mt-1 text-sm leading-relaxed text-ember-50/90">
             {o.id} · {o.fiatAmountFormatted}
             {o.buyerName ? ` from ${o.buyerName}` : ""} for {o.item.name}. Check it arrived in your account, then release {o.tokenAmountFormatted}{" "}
             to {o.merchant.handle}.
@@ -517,7 +517,7 @@ function DeskBody() {
                     </Link>
                   )}
                   {o.status === "ESCROW_LOCKED" ? (
-                    <p className="mt-2 text-xs text-amber-200/80">The buyer hasn&apos;t reported a payment yet. Release only once the money is in your account.</p>
+                    <p className="mt-2 text-xs text-ember-200/80">The buyer hasn&apos;t reported a payment yet. Release only once the money is in your account.</p>
                   ) : null}
                 </li>
               );
@@ -527,8 +527,8 @@ function DeskBody() {
       ) : null}
 
       {unbound.length ? (
-        <Card className="space-y-3 border-amber-300/30!">
-          <h2 className="text-sm font-semibold text-amber-100">Locked, not bound yet</h2>
+        <Card className="space-y-3 border-ember-300/30!">
+          <h2 className="text-sm font-semibold text-ember-100">Locked, not bound yet</h2>
           <p className="text-xs text-mist-400">These escrows are tagged for an order but the order doesn&apos;t know yet. Sign to bind them.</p>
           <ul className="space-y-2">
             {unbound.map(({ escrow, order }) => (
@@ -547,7 +547,7 @@ function DeskBody() {
       <Card className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-mist-50">
-            <HeartHandshake className="size-4 text-sky-300" aria-hidden /> Open orders
+            <HeartHandshake className="size-4 text-bronze-300" aria-hidden /> Open orders
           </h2>
           <span className="text-xs text-mist-500">{desk.isFetching ? "Refreshing…" : `${open.length} waiting`}</span>
         </div>
