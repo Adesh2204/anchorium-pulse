@@ -1,4 +1,4 @@
-import { createConfig, createConnector, http, injected, mock, type CreateConnectorFn } from "wagmi";
+import { createConfig, createConnector, fallback, http, injected, mock, type CreateConnectorFn } from "wagmi";
 import { chainFromConfig } from "./chains";
 import type { AppConfig, TestAccount } from "./config-types";
 
@@ -107,7 +107,13 @@ export function makeWagmiConfig(cfg: AppConfig) {
   return createConfig({
     chains: [chain],
     connectors,
-    transports: { [chain.id]: http(cfg.rpcUrl, { batch: { batchSize: 50 } }) },
+    // Primary RPC first; on a timeout or error viem retries the next public endpoint.
+    transports: {
+      [chain.id]: fallback(
+        cfg.rpcUrls.map((url) => http(url, { batch: { batchSize: 50 }, timeout: 10_000 })),
+        { rank: false, retryCount: 1 },
+      ),
+    },
     multiInjectedProviderDiscovery: true,
     ssr: true,
   });

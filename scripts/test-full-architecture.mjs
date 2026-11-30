@@ -242,7 +242,13 @@ function findBin(name) {
 }
 
 const tmp = mkdtempSync(join(tmpdir(), "anchorium-arch-"));
-const RESTRICTED = /\bUPI\b|\bBNB\b|binance/i;
+/**
+ * Branding rule (launch prompt §3.7): "Binance", "BNB" and "UPI" never name or brand our product. Plain facts are
+ * allowed: "works with the Binance App / Binance Wallet", "on BNB Smart Chain / BNB Chain", an amount in BNB / tBNB,
+ * and the official hackathon hashtag. UPI is never allowed.
+ */
+const FACTUAL = /\bBinance (?:App|Wallet)\b|\bBNB(?: Smart)? Chain(?: Testnet)?\b|\b\d[\d.,]*\s?t?BNB\b|\btBNB\b|#?BinanceWalletHackathon|binanceChainId|binance-(?:skills-hub|web3|agentic-wallet)|web3\.binance\.com|binance\/binance-skills-hub/g;
+const RESTRICTED = { test: (text) => /\bUPI\b/.test(text) || /\bBNB\b|binance/i.test(String(text).replace(FACTUAL, "")) };
 const ORDER_RE = /^AP-\d{4,6}$/;
 const LIFECYCLE = "ESCROW_LOCKED → PAYMENT_REPORTED → COMPLETED";
 const weiText = (wei, coin) => `${(Number(wei) / 1e18).toLocaleString("en-US", { maximumFractionDigits: (COIN_DECIMALS[coin] ?? 4) + 2 })} ${coinLabel(coin)}`;
@@ -511,8 +517,8 @@ const deps = Object.keys({ ...webPkg.dependencies, ...webPkg.devDependencies });
 const wagmiCfg = readFileSync(join(WEB, "src", "lib", "wagmi.ts"), "utf8");
 check(
   NODES.n3,
-  "Browser wallets connect via injected / EIP-6963, no QR or relay SDK",
-  wagmiCfg.includes("multiInjectedProviderDiscovery: true") && !deps.some((d) => /qr|walletconnect|reown|web3modal/i.test(d)),
+  "Browser wallets connect via injected / EIP-6963, no QR-login or relay SDK (offline pay-link code only)",
+  wagmiCfg.includes("multiInjectedProviderDiscovery: true") && !deps.some((d) => d !== "qrcode-generator" && /qr|walletconnect|reown|web3modal/i.test(d)),
   deps.filter((d) => /wagmi|viem/.test(d)).join(", "),
 );
 
@@ -1457,7 +1463,7 @@ if (flag("--skip-browser")) {
     // An open order with fees, so the Sponsor Desk shows the convenience tip.
     await post("/api/orders", { itemId: "gpu-pass", fiat: "INR", token: "USDT" }).catch(() => null);
     const pages = [
-      { path: "/", expect: ["Instant Pay", "Smart Escrow", "Split Bill", "How it works", "Guest Checkout via a peer sponsor"], act: coinTiles },
+      { path: "/", expect: ["Pay any .ai name in rupees, safely.", "Try it", "Split a chai", "Instant Pay", "Smart Escrow", "Split Bill", "How it works", "Guest Checkout via a peer sponsor"], act: coinTiles },
       { path: "/profile", connector: `anvil-${MERCHANT.index}`, expect: [`Trust ${trust}`, `${MERCHANT.handle}.ai`, "Payment security", "Change PIN"] },
       {
         path: "/checkout",
@@ -1475,6 +1481,9 @@ if (flag("--skip-browser")) {
       { path: "/pay/chai.ai", expect: [`Trust ${trust}`, "chai.ai"] },
       { path: "/pay/cloudnode.ai", expect: [`Trust ${cloudTrust}`, "cloudnode.ai"] },
       { path: "/split/0", expect: ["Split"] },
+      { path: "/start", expect: ["Start in 60 seconds", "What to expect", "seed phrase"] },
+      { path: "/agents", expect: ["Developer Mode", "baw contract-call", "Turn on payments (opt in)"] },
+      { path: "/escrow/0", expect: ["Escrow #0", "Timeline"] },
     ];
     const flows = [
       ...VIEWPORTS.map(({ name }) => ({

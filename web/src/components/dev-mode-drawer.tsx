@@ -55,7 +55,7 @@ export function DevModeDrawer({ open, onClose }: { open: boolean; onClose: () =>
         </p>
         <p>Never share a seed phrase or private key. Anchorium Pulse never asks for one, and the CLI signs inside your wallet.</p>
         <p>
-          Hub ({cfg.mode === "mainnet" ? "BSC mainnet" : "local Anvil, for reference"}): <span className="break-all font-mono text-mist-100">{hub}</span>
+          Hub ({cfg.mode === "local" ? "local Anvil, for reference" : cfg.chainName}): <span className="break-all font-mono text-mist-100">{hub}</span>
         </p>
         {cfg.mode === "local" ? (
           <p className="text-ember-200/90">

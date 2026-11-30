@@ -25,3 +25,6 @@ web/AGENTS.md
 .DS_Store
 *.log
 npm-debug.log*
+
+# Launch tracker with real tester names stays local
+launch/testers.local.md

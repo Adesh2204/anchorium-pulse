@@ -11,8 +11,8 @@ const decodeAbi = [...agentPayHubAbi, ...tokenErrorsAbi];
 
 const MESSAGES: Record<string, string> = {
   NotAgentIdHolder: "This wallet doesn't hold an Agent ID. Every Anchorium Pulse action needs one.",
-  RecipientNotHolder: "The recipient doesn't hold an Agent ID.",
-  ProfileNotActive: "The recipient hasn't activated an Anchorium Pulse profile yet.",
+  RecipientNotHolder: "The recipient doesn't have an Agent ID yet. Send them the /start link so they can claim one.",
+  ProfileNotActive: "This person hasn't turned on payments yet. Send them your invite link.",
   SelfPayment: "You can't pay yourself.",
   AlreadyActive: "Your profile is already active.",
   NotActive: "Your profile is already inactive.",
@@ -87,7 +87,19 @@ export function isUserRejection(error: unknown): boolean {
 
 /** A short, human message for any wallet / RPC / revert error. */
 export function describeTxError(error: unknown): string {
-  if (isUserRejection(error)) return "You rejected the request in your wallet.";
+  if (isUserRejection(error)) return "You cancelled the request in your wallet. Nothing was sent.";
+  const text = chain(error)
+    .map((e) => [e.shortMessage, e.message, e.name].filter((v) => typeof v === "string").join(" "))
+    .join(" ");
+  if (/insufficient funds|exceeds (the )?balance|gas required exceeds/i.test(text)) {
+    return "Not enough coins in this wallet for the amount plus the network fee. Add a little, then try again.";
+  }
+  if (/timeout|timed out|took too long|failed to fetch|network error|HTTP request failed/i.test(text) && !findRevertData(error)) {
+    return "The network didn't answer in time. We retried a backup connection; please try again. If you already signed, check your wallet's activity before resending.";
+  }
+  if (/nonce too low|already known|replacement transaction underpriced/i.test(text)) {
+    return "Your wallet already has this transaction pending. Wait for it to confirm, then refresh.";
+  }
   const data = findRevertData(error);
   if (data) {
     try {

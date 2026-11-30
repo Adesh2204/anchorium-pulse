@@ -1,0 +1,10 @@
+# gitleaks config: default rules plus an allowlist for two known, checked false positives.
+# Run before every push:  gitleaks git --redact . && gitleaks dir --redact $(git ls-files)
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public test fixtures, not secrets"
+# Anvil's default account #0 key: printed by every `anvil` start, controls no real funds (local-dev.sh only).
+regexes = ['''ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80''', '''0x55d398326f99059fF775485246999027B3197955''']
+paths = ['''contracts/lib/''', '''(^|/)node_modules/''', '''web/\.next/''']

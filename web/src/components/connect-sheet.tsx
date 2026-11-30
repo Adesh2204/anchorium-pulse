@@ -78,13 +78,15 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
                   ) : (
                     <Wallet className="size-5 text-mist-200" aria-hidden />
                   ),
-                  cfg.mode === "local" ? `Will ask to add ${cfg.chainName} (31337)` : "BSC mainnet (56)",
+                  `Uses ${cfg.chainName} (${cfg.chainId}). We'll ask your wallet to switch if needed.`,
                 ),
               )}
             </ul>
           ) : (
             <p className="rounded-xl border border-white/[0.08] bg-ink-950 p-4 text-sm text-mist-300">
-              No browser wallet detected. Install a wallet extension such as MetaMask, or use Brave Wallet.
+              No wallet found in this browser. On a phone, open this page inside your wallet app&apos;s built-in browser
+              (Binance Wallet: Discover → paste the link; MetaMask and Trust Wallet: Browser tab). On a computer, install
+              a wallet extension such as MetaMask.
             </p>
           )}
         </div>

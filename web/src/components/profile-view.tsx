@@ -1,5 +1,6 @@
 "use client";
 
+import { PayCode } from "./pay-code";
 import { ExternalLink, Fingerprint, FlaskConical, KeyRound, Power, PowerOff, Share2, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
@@ -303,6 +304,7 @@ export function ProfileView() {
   const handle = data?.handle ? `${data.handle}.ai` : null;
   const target = data?.handle ? `${data.handle}.ai` : me.address;
   const payLink = `${origin}/pay/${target}`;
+  const inviteLink = handle ? `${origin}/?ref=${handle}` : null;
   const active = !!data?.profile.active;
 
   return (
@@ -377,9 +379,30 @@ export function ProfileView() {
             <h2 className="text-base font-semibold text-mist-50">Your payment link</h2>
           </div>
           <p className="mt-1 text-sm text-mist-400">Anyone with an Agent ID can pay you in ₹, $ or € from this page.</p>
-          <div className="mt-3 rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
-          <div className="mt-3 grid gap-2 sm:grid-cols-3">
-            <CopyButton text={payLink} label="Copy link" size="md" variant="primary" />
+          <div className="mt-4 flex flex-col items-center gap-4 sm:flex-row sm:items-start">
+            <PayCode value={payLink} label={`Scan to pay ${handle ?? "me"}`} />
+            <div className="w-full min-w-0 flex-1 space-y-2">
+              <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{payLink}</div>
+              <p className="text-[13px] text-mist-400">Point a phone camera at the code, or send the link.</p>
+              {handle ? (
+                <p className="text-[13px] text-mist-400">
+                  Invite friends with <span className="break-all font-mono text-mist-200">{inviteLink}</span>: we&apos;ll know they came from you.
+                </p>
+              ) : null}
+            </div>
+          </div>
+          <div className="mt-3 grid gap-2 sm:grid-cols-4">
+            <span data-share className="contents">
+              <CopyButton text={payLink} label="Copy link" size="md" variant="primary" />
+            </span>
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Pay me by name on Anchorium Pulse: ${payLink}`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
+            >
+              Share on WhatsApp
+            </a>
             <Link
               href={`/pay/${target}`}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"

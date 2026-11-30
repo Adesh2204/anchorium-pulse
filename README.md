@@ -1,9 +1,47 @@
 # Anchorium Pulse
 
-**Pay any verified Agent ID in ₹, $ or €, settled on-chain.**
+**Pay any .ai name in rupees, safely.** Instant payments, escrow for jobs and split bills between verified Agent IDs, on
+BNB Smart Chain.
 
-Built for the **Juspay hackathon** (November 2026). This repository is the idea we are presenting there, as a working
-prototype that runs end to end on a local chain for ₹0.
+## Try it live
+
+| | |
+|---|---|
+| Live app (BNB Smart Chain, real money) | `<LIVE_URL>` (deployment pending: see [docs/DEPLOY.md](docs/DEPLOY.md)) |
+| Practice mode (testnet, no real money) | `<PRACTICE_URL>` |
+| Contract on BscScan (verified) | `https://bscscan.com/address/<HUB_ADDRESS>#code` |
+| Health | `<LIVE_URL>/api/health` |
+
+**3 steps** (the full 60-second guide is at `<LIVE_URL>/start`):
+
+1. **Get your free .ai Agent ID** in the Binance App: Wallet → the Agent ID banner. You need AI Pro and an MPC Wallet; the
+   name is free and the network fee is under ₹1.
+2. **Connect your AI agent:**
+   ```bash
+   npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet
+   npx skills add Adesh2204/anchorium-pulse/skill/anchorium-pulse
+   ```
+   Turn on Developer Mode in the Agentic Wallet settings.
+3. **Tell your agent:** "Activate my Anchorium Pulse profile", then "Pay <friend>.ai ₹10" or "Split ₹40 for chai between
+   4". Each step shows a preview and waits for your "yes".
+
+No Agent ID yet? Practice mode works with any browser wallet, a free practice name and test coins.
+
+> **Risk note:** hackathon project, not audited. Use small amounts (₹10–₹50). Anchorium Pulse never holds your money,
+> never asks for a seed phrase or private key, and charges no fee.
+
+### Mainnet smoke test (team wallets, a human signed each one)
+
+| Action | Tx hash |
+|---|---|
+| Activate profile | _pending_ |
+| ₹10 instant pay, Native | _pending_ |
+| ₹10 instant pay, USDT (approve + pay) | _pending_ |
+| 2-person split bill (create + 2 shares) | _pending_ |
+| Tiny escrow: create → release | _pending_ |
+
+Built for the **Binance Wallet × BNB Chain Agent ID Hackathon** (submissions close 9 Dec 2026, 08:00 UTC). It started
+as our **Juspay hackathon** prototype (November 2026), which still runs end to end on a local chain for ₹0.
 
 Anchorium Pulse makes the soulbound Agent ID a payment identity. Holders can send instant payments, lock funds in a
 smart escrow that builds a soulbound trust score, and split bills. They can do it from a mobile-first web app, or an AI
@@ -311,7 +349,13 @@ Only do this when you're ready to spend real gas. Until then, everything above c
 | Route | Returns |
 | --- | --- |
 | `GET /api/quote` | The exact token amount for a fiat amount, ready to sign. See the parameters below. |
-| `GET /api/stats` | `{ uniqueUsers, totalActions, totalUsdVolume }`, read live from the hub's `stats()`. |
+| `GET /api/stats` | `{ uniqueUsers, totalActions, totalUsdVolume }` read live from the hub's `stats()`, plus `realUsers` (indexed, `TEAM_WALLETS` excluded) and the funnel counts. |
+| `GET /api/health` | Version, commit, chain, RPC status, hub code check, database ping, indexer progress and any missing config names. Also advances the indexer. 200 when green, 503 otherwise. |
+| `GET /api/resolve/[name]` | The address behind `name.ai`, **only** if that holder opted in; otherwise 404. `GET /api/reverse/[address]` is the reverse, with the same rule. |
+| `GET /api/activity` | Indexed hub events: `?address=0x…` (a wallet's feed), `?split=<id>` (split progress), `?escrow=<id>` (timeline), or none (latest beats, no identities). |
+| `POST /api/feedback` | Tester feedback: `rating` 1–5, `confused`, `wouldUse` (yes, maybe or no), optional `address` and `txHash`. |
+| `POST /api/events` | One funnel step (`visit`, `wallet_connected`, `right_chain`, `has_agent_id`, `claim_started`, `claim_completed`, `profile_activated`, `first_tx_sent`, `shared_link`, `feedback_sent`). |
+| `GET/POST /api/testers` | The opt-in Early testers wall. POST queues a consenting, opted-in name; GET lists only names the team approved. |
 | `GET /api/receipt?tx=0x…` | A 1200×630 PNG receipt, checked against the hub's events. Without `tx` it renders a preview labelled unverified. |
 | `GET /api/config` | Public chain config: chain ID, hub, Agent ID and USDT addresses, plus the coin addresses and the merchants. |
 | `GET /api/coins` | The seven settlement coins: address on this chain, `allowedToken` on the hub and live USD price. |
@@ -326,13 +370,17 @@ Only do this when you're ready to spend real gas. Until then, everything above c
 | `POST /api/orders/[id]/sync` | Re-reads the escrow, for example after a refund or cancel. |
 
 `/api/quote` parameters:
-- **Required:** `fiat` (INR, USD or EUR), `amount`, `token` (NATIVE, USDT, USDC, BTC, SOL, NEAR or ETH) and `action`
+- **Required:** `fiat` (INR, USD or EUR), `amount`, `token` (NATIVE, also accepted as the chain's ticker, or USDT, USDC, BTC, SOL, NEAR or ETH) and `action`
   (pay, escrow, split or share).
 - **Optional:** `recipient`, `memo` (64 bytes max), `from`, and `durationHours`, `shares` (2–50) or `id`, depending on
   the action.
 
 The response includes `tokenAmountWei`, `fiatCurrencyHex`, `fiatAmountMinor`, `usdValueFormatted`, `calldata`,
-`steps` and the `baw` preview command in `cli`. `tokenAllowed: false` means the coin quotes but the hub hasn't enabled
+`steps` and the `baw` preview command in `cli`.
+
+Every public route is rate-limited per IP (shared through MongoDB), validates its input, and accepts browser calls only
+from our own origins (`src/proxy.ts`). curl and the agent skill send no Origin header and work as before. See
+[docs/RUNBOOK.md](docs/RUNBOOK.md) for incidents and [docs/DEPLOY.md](docs/DEPLOY.md) for deploying from zero. `tokenAllowed: false` means the coin quotes but the hub hasn't enabled
 it yet ("Quote Ready"), so paying would revert until the owner calls `setTokenAllowed`.
 
 ## Repository layout

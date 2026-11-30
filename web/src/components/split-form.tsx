@@ -2,7 +2,7 @@
 
 import { ExternalLink, Minus, Plus, Split as SplitIcon, Terminal } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { parseEventLogs, type Address } from "viem";
 import { agentPayHubAbi } from "@/lib/abi";
 import { cliClipboardText } from "@/lib/cli-copy";
@@ -27,7 +27,7 @@ type ExpiryKey = (typeof EXPIRY)[number]["value"];
 
 export function SplitForm() {
   const { cfg, publicClient } = useApp();
-  const { fiat, asset } = usePrefs();
+  const { fiat, asset, setFiat } = usePrefs();
   const me = useMe();
   const self = useSelfAccount();
   const toast = useToast();
@@ -43,6 +43,16 @@ export function SplitForm() {
   useEffect(() => {
     if (!cfg.siteUrl) setOrigin(window.location.origin);
   }, [cfg.siteUrl]);
+  // "Split a chai" one-tap preset (/?preset=chai#split): ₹40 between 4.
+  const presetDone = useRef(false);
+  useEffect(() => {
+    if (presetDone.current || new URLSearchParams(window.location.search).get("preset") !== "chai") return;
+    presetDone.current = true;
+    setFiat("INR");
+    setAmount("40");
+    setPeople(4);
+    setMemo("Chai");
+  }, [setFiat]);
 
   const otherRecipient = useRecipient(collect === "other" ? other : "");
   const myProfileActive = !!self.data?.profile.active;
@@ -179,7 +189,15 @@ export function SplitForm() {
           <p className="text-sm text-mist-300">Send this link to everyone who owes a share. They pay in one tap from their own Agent ID wallet.</p>
           <div className="rounded-xl border border-white/[0.08] bg-ink-950 p-3 font-mono text-sm break-all text-mist-100">{splitUrl}</div>
           <div className="grid grid-cols-2 gap-2">
-            <CopyButton text={splitUrl} label="Copy Split Link" size="md" variant="primary" />
+            <a
+              href={`https://wa.me/?text=${encodeURIComponent(`Chip in for ${created?.summary ?? "our bill"}: ${splitUrl}`)}`}
+              target="_blank"
+              rel="noreferrer"
+              className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-pulse-400 text-sm font-medium text-ink-950 hover:bg-pulse-300"
+            >
+              Share on WhatsApp
+            </a>
+            <CopyButton text={splitUrl} label="Copy Split Link" size="md" />
             <Link
               href={created ? `/split/${created.id}` : "/"}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"

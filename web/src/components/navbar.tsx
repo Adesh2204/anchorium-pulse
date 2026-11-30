@@ -12,12 +12,23 @@ import { cx } from "./ui";
 /** Which chain this page talks to, as a dot and a label (ember = local test chain). */
 export function NetworkBadge({ className }: { className?: string }) {
   const { cfg } = useApp();
-  const local = cfg.mode === "local";
-  return (
-    <span className={cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className)}>
-      <span className={cx("size-1.5 rounded-full", local ? "bg-ember-400" : "bg-bronze-300")} aria-hidden />
-      {local ? "Local Anvil ₹0 Mode" : "BSC Mainnet"}
-    </span>
+  const test = cfg.mode !== "mainnet";
+  const label = cfg.mode === "local" ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Practice mode · no real money" : "BNB Smart Chain";
+  const other = cfg.mode === "testnet" ? cfg.liveUrl : cfg.mode === "mainnet" ? cfg.practiceUrl : null;
+  const badge = (
+    <>
+      <span className={cx("size-1.5 rounded-full", test ? "bg-ember-400" : "bg-bronze-300")} aria-hidden />
+      {label}
+    </>
+  );
+  const cls = cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className);
+  // The badge doubles as the practice-mode switch when the other build is deployed.
+  return other ? (
+    <a href={other} className={cx(cls, "hover:text-mist-50")} title={cfg.mode === "testnet" ? "Switch to the live app (real money)" : "Switch to practice mode (no real money)"}>
+      {badge}
+    </a>
+  ) : (
+    <span className={cls}>{badge}</span>
   );
 }
 

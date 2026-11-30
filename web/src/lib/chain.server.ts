@@ -1,4 +1,4 @@
-import { createPublicClient, getAddress, http, isAddress, type Address, type PublicClient } from "viem";
+import { createPublicClient, fallback, getAddress, http, isAddress, type Address, type PublicClient } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
 import { chainFromConfig } from "./chains";
@@ -8,12 +8,14 @@ const clients = new Map<string, PublicClient>();
 
 /** Cached viem public client for the configured chain (JSON-RPC batching on). */
 export function getPublicClient(cfg: AppConfig): PublicClient {
-  const key = `${cfg.chainId}:${cfg.rpcUrl}`;
+  const urls = cfg.rpcUrls?.length ? cfg.rpcUrls : [cfg.rpcUrl];
+  const key = `${cfg.chainId}:${urls.join(",")}`;
   let client = clients.get(key);
   if (!client) {
     client = createPublicClient({
       chain: chainFromConfig(cfg),
-      transport: http(cfg.rpcUrl, { batch: { batchSize: 50 }, timeout: 8_000, retryCount: 1 }),
+      // Primary first, then public fallbacks: one RPC timing out never fails a request on its own.
+      transport: fallback(urls.map((url) => http(url, { batch: { batchSize: 50 }, timeout: 8_000, retryCount: 1 }))),
     }) as PublicClient;
     clients.set(key, client);
   }

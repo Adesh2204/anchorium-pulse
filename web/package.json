@@ -12,17 +12,21 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "db:clean-local": "node scripts/db-clean-local.mjs"
+    "db:clean-local": "node scripts/db-clean-local.mjs",
+    "launch": "node scripts/launch-admin.mjs",
+    "test:backend": "node scripts/test-backend.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",
     "lucide-react": "1.72.0",
     "mongodb": "7.9.0",
     "next": "16.4.6",
+    "qrcode-generator": "2.0.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.57.19",
-    "wagmi": "3.7.11"
+    "wagmi": "3.7.11",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.3.5",

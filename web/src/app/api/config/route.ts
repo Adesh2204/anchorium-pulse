@@ -27,6 +27,6 @@ export async function GET() {
       orderStorage: orderStorage(),
       ...(cfg.mode === "local" ? { rpcUrl: cfg.rpcUrl, testAccounts: cfg.testAccounts } : {}),
     },
-    { headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } },
+    { headers: { "Cache-Control": "no-store" } },
   );
 }

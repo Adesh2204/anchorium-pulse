@@ -13,14 +13,14 @@ export function HealthBanner() {
     message =
       cfg.mode === "local"
         ? "No local deployment found. Start `anvil`, then run ./contracts/script/local-dev.sh"
-        : "NEXT_PUBLIC_HUB_ADDRESS is not set for mainnet mode.";
+        : "This deployment isn't configured yet (NEXT_PUBLIC_HUB_ADDRESS missing). Please try again later.";
   } else if (health.data && !health.data.reachable) {
-    message = cfg.mode === "local" ? `Local chain offline. Start it with \`anvil\` (${cfg.rpcUrl}).` : "Can't reach the BSC RPC right now.";
+    message = cfg.mode === "local" ? `Local chain offline. Start it with \`anvil\` (${cfg.rpcUrl}).` : "Can't reach the network right now. We're retrying on a backup connection.";
   } else if (health.data && !health.data.hubDeployed) {
     message =
       cfg.mode === "local"
         ? "Anvil is running but the hub isn't deployed on it. Run ./contracts/script/local-dev.sh"
-        : "No contract found at NEXT_PUBLIC_HUB_ADDRESS on BSC mainnet.";
+        : `No contract found at NEXT_PUBLIC_HUB_ADDRESS on ${cfg.chainName}.`;
   }
   if (!message) return null;
   return (

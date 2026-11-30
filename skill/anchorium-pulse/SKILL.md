@@ -96,14 +96,14 @@ For any coin except Native, go back to step 3 for the hub call after the approva
 
 | User says | Quote / encoder | Notes |
 | --- | --- | --- |
-| "Pay chai.ai ₹50" | `/api/quote?action=pay&fiat=INR&amount=50&recipient=chai.ai&token=NATIVE` | Recipient must be opted in. Native = 1 tx; `token=USDT`, `USDC`, `BTC`, `SOL`, `NEAR` or `ETH` = 2 tx. |
-| "Lock $5 in escrow for chai.ai for 24h" | `/api/quote?action=escrow&fiat=USD&amount=5&recipient=chai.ai&durationHours=24&token=USDT` | Funds sit in the hub until you release them, the payee cancels, or the deadline passes (then anyone with an Agent ID can refund you). The deadline is baked into the calldata: preview and execute promptly. |
+| "Pay chai.ai ₹50" | `/api/quote?action=pay&fiat=INR&amount=50&recipient=chai.ai&token=NATIVE` | Recipient must be opted in. Native = 1 tx; `token=USDT`, `USDC`, `BTC`, `SOL`, `NEAR` or `ETH` = 2 tx. After it lands, share the receipt: `<APP>/receipt?tx=<HASH>`. |
+| "Lock $5 in escrow for chai.ai for 24h" | `/api/quote?action=escrow&fiat=USD&amount=5&recipient=chai.ai&durationHours=24&token=USDT` | Funds sit in the hub until you release them, the payee cancels, or the deadline passes (then anyone with an Agent ID can refund you). The deadline is baked into the calldata: preview and execute promptly. Get the id from `decodeTx` (event `EscrowCreated`) and share `<APP>/escrow/<id>` with the payee. |
 | "Release escrow #1" | `node scripts/encode.mjs releaseEscrow --id 1 --from <WALLET>` | Only the payer can release. First check it: `getEscrow(1)` must show `payer == <WALLET>` and `status == 1` (Open). The first release from a payer to a payee gives the payee +1 soulbound trust score. |
 | "Cancel escrow #1" (as payee) | `encode.mjs cancelEscrowByPayee --id 1` | Funds go back to the payer. |
 | "Refund expired escrow #1" | `encode.mjs refundExpiredEscrow --id 1` | Only after the deadline; funds always go to the payer. |
 | "Split ₹400 between 4 friends" | `/api/quote?action=split&fiat=INR&amount=400&shares=4&recipient=<WALLET or handle>&durationHours=72&token=NATIVE` | `amount` is the total bill: ₹400 ÷ 4 = ₹100 each. The recipient must be opted in (activate your own profile first if you collect). Creating a split moves no funds (value 0). After executing, get the split id with `node scripts/encode.mjs decodeTx --tx <HASH>` (event `SplitCreated`, `args.id`) and share `<APP>/split/<id>`. |
 | "Pay my share of split #3" | `/api/quote?action=share&id=3&from=<WALLET>` | The share amount and token come from the chain. |
-| "Activate my profile" | `encode.mjs activateProfile --from <WALLET>` | Opt-in to receive payments; moves no funds. `deactivateProfile` reverses it. |
+| "Activate my profile" | `encode.mjs activateProfile --from <WALLET>` | Opt-in to receive payments; moves no funds. `deactivateProfile` reverses it. Then give the user their pay link: `<APP>/pay/<handle>.ai`. |
 
 Escrow ids and split ids start at 0.
 

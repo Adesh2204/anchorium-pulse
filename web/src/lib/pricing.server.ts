@@ -2,7 +2,7 @@ import { parseEther } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { getPublicClient } from "./chain.server";
 import { COINS, type Coin } from "./coins";
-import { MAINNET_REFERENCE_RPC } from "./config.server";
+import { MAINNET_PUBLIC_RPCS, MAINNET_REFERENCE_RPC } from "./config.server";
 import type { AppConfig } from "./config-types";
 import type { Fiat } from "./fiat";
 import { NATIVE_TOKEN } from "./hub-calls";
@@ -221,14 +221,14 @@ async function referenceGasPrice(cfg: AppConfig): Promise<{ wei: bigint; source:
   const key = cfg.mode === "mainnet" ? `${cfg.chainId}:${cfg.rpcUrl}` : "mainnet-reference";
   if (gasCache && gasCache.key === key && Date.now() - gasCache.at < TTL_MS) return gasCache;
   const client =
-    cfg.mode === "mainnet" ? getPublicClient(cfg) : getPublicClient({ ...cfg, mode: "mainnet", chainId: 56, rpcUrl: MAINNET_REFERENCE_RPC });
+    cfg.mode === "mainnet" ? getPublicClient(cfg) : getPublicClient({ ...cfg, mode: "mainnet", chainId: 56, rpcUrl: MAINNET_REFERENCE_RPC, rpcUrls: MAINNET_PUBLIC_RPCS });
   let value: { wei: bigint; source: string; fallback: boolean };
   try {
     const wei = await Promise.race([
       client.getGasPrice(),
       new Promise<never>((_, reject) => setTimeout(() => reject(new Error("gas price timeout")), 3_500)),
     ]);
-    value = { wei, source: cfg.mode === "mainnet" ? "live gas price" : "live mainnet gas price (local test gas is free)", fallback: false };
+    value = { wei, source: cfg.mode === "mainnet" ? "live gas price" : "live mainnet gas price (test gas is free here)", fallback: false };
   } catch {
     value = { wei: FALLBACK_GAS_PRICE_WEI, source: "typical 0.05 gwei (live gas price unavailable)", fallback: true };
   }
@@ -250,4 +250,37 @@ export async function estimateNetworkFee(cfg: AppConfig, coin: Coin, nativeUsdE8
     source: gas.source,
     fallback: gas.fallback,
   };
+}
+
+/**
+ * Worst-case gas per user action, from `forge test --gas-report` (max column; a wallet's first action costs the most
+ * because it also records UserFirstSeen). Token payments add the exact approve (~46k).
+ */
+export const ACTION_GAS = {
+  activate: 146_000n,
+  payNative: 186_000n,
+  payToken: 232_000n,
+  splitCreate: 196_000n,
+  splitShare: 212_000n,
+  escrowCreate: 319_000n,
+  escrowRelease: 182_000n,
+} as const;
+export type GasAction = keyof typeof ACTION_GAS;
+
+export type GasCost = { native: number; inr: number; gasPriceGwei: number; source: string };
+
+/** Network fee of one action in the native coin and in ₹, at the live gas price (mainnet reference off-mainnet). */
+export async function estimateActionGas(cfg: AppConfig, actions: GasAction[]): Promise<Record<GasAction, GasCost> | null> {
+  try {
+    const [gas, native, fx] = await Promise.all([referenceGasPrice(cfg), getNativeUsdE8(cfg), getFxRates()]);
+    const out = {} as Record<GasAction, GasCost>;
+    for (const a of actions) {
+      const nativeAmt = Number(ACTION_GAS[a] * gas.wei) / 1e18;
+      const usd = nativeAmt * (Number(native.usdE8) / 1e8);
+      out[a] = { native: nativeAmt, inr: Math.round(usd * fx.perUsd.INR * 100) / 100, gasPriceGwei: Number(gas.wei) / 1e9, source: gas.source };
+    }
+    return out;
+  } catch {
+    return null;
+  }
 }

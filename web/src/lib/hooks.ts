@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "./track";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { erc20Abi, getAddress, isAddress, zeroAddress, type Address, type Hex, type PublicClient, type TransactionReceipt } from "viem";
@@ -335,6 +336,12 @@ export function useTxRunner() {
           last = { hash, receipt };
         }
         setState((st) => ({ ...st, phase: "success" }));
+        if (steps.some((s) => s.label === "Activate profile")) track("profile_activated", { address, chainId: cfg.chainId });
+        if (summary && last) {
+          track("first_tx_sent", { address, chainId: cfg.chainId });
+          // The feedback prompt opens once, after a wallet's first real transaction.
+          window.dispatchEvent(new CustomEvent("ap:first-tx", { detail: { hash: last.hash, address } }));
+        }
         return last;
       } catch (error) {
         const message = describeTxError(error);

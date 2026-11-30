@@ -78,7 +78,9 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
   const action = (q.get("action") ?? "pay") as Action;
   if (!ACTIONS.includes(action)) return fail(400, "action must be pay, escrow, split or share");
 
-  const parsedToken = parseCoin(q.get("token") ?? "NATIVE");
+  // The API also accepts the chain's own ticker for its native coin (what people and agents type); the app calls it NATIVE.
+  const rawToken = (q.get("token") ?? "NATIVE").trim();
+  const parsedToken = parseCoin(/^t?bnb$/i.test(rawToken) ? "NATIVE" : rawToken);
   if (!parsedToken) return fail(400, `token must be one of ${COINS.join(", ")}`);
   let token: Coin = parsedToken;
 
@@ -115,7 +117,9 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       return fail(503, "Could not reach the chain");
     }
     if (split.creator === NATIVE_TOKEN) return fail(404, `Split #${idRaw} not found`);
-    if (split.closed) warnings.push("This split is closed; paying a share will revert.");
+    if (split.closed) return fail(409, `Split #${idRaw} is already closed: every share is paid or it expired.`);
+    if (Number(split.deadline) <= Math.floor(Date.now() / 1000)) return fail(409, `Split #${idRaw} has expired.`);
+    if (from && sameAddress(from, split.recipient)) return fail(400, `Split #${idRaw} pays you, so you don't owe a share of it.`);
     const splitFiat = hexToFiat(split.fiatCurrency);
     if (!splitFiat) return fail(422, "Split uses an unknown fiat label");
     fiat = splitFiat;
@@ -174,7 +178,9 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       } catch {
         return fail(503, "Could not reach the chain");
       }
-      if (from && sameAddress(from, recipient)) return fail(400, "You can't pay yourself");
+      // Pay and escrow can't target yourself (SelfPayment). A split you create may collect to yourself: that's
+      // "split the chai I paid for"; only paying a share of your own split is refused (by the share action).
+      if (action !== "split" && from && sameAddress(from, recipient)) return fail(400, "You can't pay yourself");
 
       const tokenAddress = coinAddress(cfg.tokens, token);
       if (!tokenAddress) return fail(503, notDeployed(cfg, token));

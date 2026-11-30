@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const coins = await getCoinStatus(getAppConfig());
-    return NextResponse.json({ ok: true, coins }, { headers: { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } });
+    return NextResponse.json({ ok: true, coins }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("[api/coins]", error);
     return NextResponse.json({ ok: false, error: "Coins unavailable" }, { status: 500, headers: { "Cache-Control": "no-store" } });

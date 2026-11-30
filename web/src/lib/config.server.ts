@@ -21,7 +21,17 @@ export const MAINNET_TOKENS: CoinAddresses = {
   NEAR: "0x1Fa4a73a3F0133f0025378af00236f3aBDEE5D63",
   ETH: "0x2170Ed0880ac9A755fd29B2688956BD959F933F8",
 };
-const DEFAULT_MAINNET_RPC = "https://bsc-rpc.publicnode.com";
+/**
+ * Public BSC RPCs, best first for eth_getLogs (the indexer's heaviest call). A configured NEXT_PUBLIC_RPC_URL goes in
+ * front; the rest stay as fallbacks so one dead endpoint never takes the app down.
+ */
+export const MAINNET_PUBLIC_RPCS = ["https://bsc-rpc.publicnode.com", "https://bsc.drpc.org", "https://bsc-dataseed.bnbchain.org"];
+export const TESTNET_PUBLIC_RPCS = [
+  "https://bsc-testnet-rpc.publicnode.com",
+  "https://bsc-testnet.drpc.org",
+  "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+];
+const DEFAULT_MAINNET_RPC = MAINNET_PUBLIC_RPCS[0];
 /** Public mainnet RPC used for read-only reference data (the gas price behind the network-fee estimate) in local mode. */
 export const MAINNET_REFERENCE_RPC = DEFAULT_MAINNET_RPC;
 const DEFAULT_LOCAL_RPC = "http://127.0.0.1:8545";
@@ -30,6 +40,15 @@ const DEFAULT_LOCAL_RPC = "http://127.0.0.1:8545";
 function env(name: string): string | undefined {
   const value = process.env[name];
   return value !== undefined && value.trim() !== "" ? value.trim() : undefined;
+}
+
+/** Primary (env) first, then the public list, without duplicates. */
+function rpcList(primary: string | undefined, publics: string[]): string[] {
+  return [...new Set([primary, ...publics].filter((u): u is string => !!u))];
+}
+
+function cleanUrl(value: string | undefined): string | null {
+  return value && /^https?:\/\//.test(value) ? value.replace(/\/+$/, "") : null;
 }
 
 function toAddress(value: unknown): Address | null {
@@ -111,17 +130,22 @@ function readLocalDeployments(): LocalDeployments | null {
  * NEXT_PUBLIC_DEMO_MERCHANTS (comma-separated) adds more merchants next to deployments/31337.json's demoMerchants.
  */
 export function getAppConfig(): AppConfig {
-  const mode = env("NEXT_PUBLIC_CHAIN_MODE") === "mainnet" ? "mainnet" : "local";
+  const rawMode = env("NEXT_PUBLIC_CHAIN_MODE");
+  const mode = rawMode === "mainnet" || rawMode === "testnet" ? rawMode : "local";
   const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
   const merchantOverride = normaliseMerchant(env("NEXT_PUBLIC_DEMO_MERCHANT"));
 
+  const urls = { practiceUrl: cleanUrl(env("NEXT_PUBLIC_PRACTICE_URL")), liveUrl: cleanUrl(env("NEXT_PUBLIC_LIVE_URL")) };
+
   if (mode === "mainnet") {
     const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
+    const rpcUrls = rpcList(env("NEXT_PUBLIC_RPC_URL"), MAINNET_PUBLIC_RPCS);
     return {
       mode,
       chainId: 56,
-      chainName: "BSC Mainnet",
-      rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_MAINNET_RPC,
+      chainName: "BNB Smart Chain",
+      rpcUrl: rpcUrls[0],
+      rpcUrls,
       hub,
       agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")) ?? MAINNET_AGENT_ID,
       usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT,
@@ -130,7 +154,40 @@ export function getAppConfig(): AppConfig {
       testAccounts: [],
       siteUrl,
       explorerTxBase: "https://bscscan.com/tx/",
+      explorerAddressBase: "https://bscscan.com/address/",
+      nativeSymbol: "BNB",
+      ...urls,
       configSource: hub ? "env" : "missing",
+      demoMerchant: merchantOverride,
+      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
+      demoSponsor: null,
+    };
+  }
+
+  if (mode === "testnet") {
+    // Practice mode: same code against BSC testnet. Agent ID and USDT are the mocks deployed by Deploy.s.sol (97).
+    const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
+    const usdt = toAddress(env("NEXT_PUBLIC_USDT_ADDRESS"));
+    const agentId = toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS"));
+    const rpcUrls = rpcList(env("NEXT_PUBLIC_RPC_URL"), TESTNET_PUBLIC_RPCS);
+    return {
+      mode,
+      chainId: 97,
+      chainName: "BNB Smart Chain Testnet",
+      rpcUrl: rpcUrls[0],
+      rpcUrls,
+      hub,
+      agentId,
+      usdt,
+      tokens: tokensFrom(undefined, usdt),
+      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
+      testAccounts: [],
+      siteUrl,
+      explorerTxBase: "https://testnet.bscscan.com/tx/",
+      explorerAddressBase: "https://testnet.bscscan.com/address/",
+      nativeSymbol: "tBNB",
+      ...urls,
+      configSource: hub && agentId && usdt ? "env" : "missing",
       demoMerchant: merchantOverride,
       merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
       demoSponsor: null,
@@ -146,6 +203,7 @@ export function getAppConfig(): AppConfig {
       chainId: 31337,
       chainName: "Anvil Local",
       rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
+      rpcUrls: [env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC],
       hub: envHub,
       agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")),
       usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")),
@@ -154,6 +212,9 @@ export function getAppConfig(): AppConfig {
       testAccounts: parseTestAccounts(env("NEXT_PUBLIC_TEST_ACCOUNTS")),
       siteUrl,
       explorerTxBase: null,
+      explorerAddressBase: null,
+      nativeSymbol: "ETH",
+      ...urls,
       configSource: "env",
       demoMerchant: merchantOverride,
       merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
@@ -169,11 +230,13 @@ export function getAppConfig(): AppConfig {
   const hub = fileHub;
   const usdt = toAddress(file?.usdt);
   const demoMerchant = merchantOverride ?? normaliseMerchant(file?.demoMerchant);
+  const localRpc = file?.rpcUrl ?? env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC;
   return {
     mode,
     chainId: 31337,
     chainName: "Anvil Local",
-    rpcUrl: file?.rpcUrl ?? env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
+    rpcUrl: localRpc,
+    rpcUrls: [localRpc],
     hub,
     agentId: toAddress(file?.agentId),
     usdt,
@@ -183,6 +246,9 @@ export function getAppConfig(): AppConfig {
     testAccounts,
     siteUrl,
     explorerTxBase: null,
+    explorerAddressBase: null,
+    nativeSymbol: "ETH",
+    ...urls,
     configSource: hub ? "deployments-file" : "missing",
     demoMerchant,
     merchants: merchantList(demoMerchant, [...(file?.demoMerchants ?? []), ...(env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")]),

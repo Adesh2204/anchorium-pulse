@@ -1,11 +1,15 @@
 import { defineChain, type Chain } from "viem";
-import { bsc } from "viem/chains";
+import { bsc, bscTestnet } from "viem/chains";
 import type { AppConfig } from "./config-types";
 
 /** viem chain for the configured mode. Mainnet keeps viem's BSC definition (incl. multicall3). */
-export function chainFromConfig(cfg: Pick<AppConfig, "mode" | "rpcUrl">): Chain {
+export function chainFromConfig(cfg: Pick<AppConfig, "mode" | "rpcUrl"> & { rpcUrls?: string[] }): Chain {
+  const http = cfg.rpcUrls?.length ? cfg.rpcUrls : [cfg.rpcUrl];
   if (cfg.mode === "mainnet") {
-    return { ...bsc, rpcUrls: { default: { http: [cfg.rpcUrl] } } };
+    return { ...bsc, rpcUrls: { default: { http } } };
+  }
+  if (cfg.mode === "testnet") {
+    return { ...bscTestnet, rpcUrls: { default: { http } } };
   }
   return defineChain({
     id: 31337,

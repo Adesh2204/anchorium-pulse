@@ -10,6 +10,7 @@ import { useApp } from "./app-context";
 import { usePrefs } from "./prefs";
 import { useUi } from "./providers";
 import { Button, Field, Pill, Segmented, cx, inputClass } from "./ui";
+import { GetAgentIdCard } from "./agent-id-claim";
 import { SwitchChainButton } from "./wallet-button";
 
 export function FiatSegmented({ className }: { className?: string }) {
@@ -296,7 +297,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
   if (!cfg.hub || (health.data && (!health.data.reachable || !health.data.hubDeployed))) {
     return (
       <Button size="lg" className="w-full" disabled>
-        {cfg.mode === "local" ? "Local chain not ready" : "Hub not configured"}
+        {cfg.mode === "local" ? "Local chain not ready" : "Network unavailable, try again shortly"}
       </Button>
     );
   }
@@ -309,11 +310,13 @@ export function ActionGate({ children }: { children: ReactNode }) {
   }
   if (me.wrongChain) return <SwitchChainButton size="lg" className="w-full" />;
   if (self.data && !self.data.holder) {
-    return (
+    return cfg.mode === "local" ? (
       <div className="rounded-xl border border-rose-400/30 bg-rose-500/[0.08] p-4 text-sm text-rose-100">
-        This wallet doesn&apos;t hold an Agent ID. Every Anchorium Pulse action is open to Agent ID holders only.
-        {cfg.mode === "local" ? " Use one of the Anvil test accounts (they hold mock Agent IDs)." : ""}
+        This wallet doesn&apos;t hold an Agent ID. Every Anchorium Pulse action is open to Agent ID holders only. Use one
+        of the Anvil test accounts (they hold mock Agent IDs).
       </div>
+    ) : (
+      <GetAgentIdCard />
     );
   }
   return <>{children}</>;

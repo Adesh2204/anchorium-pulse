@@ -9,6 +9,7 @@ import { PaymentRails } from "./dashboard/rails";
 import { DashboardContext, TAB_LABEL, type ComposerTab } from "./dashboard/shared";
 import { HowItWorks } from "./how-it-works";
 import { MyEscrows } from "./my-escrows";
+import { HeroActions, TestersWall, ThreeSteps } from "./start-strip";
 import { useToast } from "./toast";
 
 const TAB_IDS: readonly ComposerTab[] = ["pay", "escrow", "split"];
@@ -50,12 +51,17 @@ export function HomeView() {
               <Wordmark />
               <NewMenu />
             </div>
-            <h1 className="mt-5 text-lg font-normal text-mist-100 sm:text-xl">Pay any verified Agent ID in ₹, $ or €.</h1>
-            <p className="mt-1.5 max-w-2xl text-pretty text-sm leading-relaxed text-mist-400 sm:text-[15px]">
-              Instant payments, smart escrow and split bills, settled on-chain. Every sender and recipient holds a soulbound Agent ID.
+            <h1 className="mt-5 text-2xl font-medium tracking-tight text-mist-50 sm:text-3xl">Pay any .ai name in rupees, safely.</h1>
+            <p className="mt-2 max-w-2xl text-pretty text-sm leading-relaxed text-mist-400 sm:text-[15px]">
+              Instant payments, escrow for jobs and split bills between verified Agent IDs, settled on-chain in seconds. Also in $ and €.
             </p>
-            <div className="mt-6 border-t border-white/[0.06] pt-5">
+            <HeroActions />
+            <div className="mt-7 border-t border-white/[0.06] pt-5">
               <LiveStats />
+            </div>
+            <div className="mt-7 border-t border-white/[0.06] pt-5">
+              <ThreeSteps />
+              <TestersWall />
             </div>
           </section>
           <div className="order-3 min-w-0 animate-rise" style={rise(2)}>

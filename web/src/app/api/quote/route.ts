@@ -4,7 +4,7 @@ import { buildQuote } from "@/lib/quote.server";
 
 export const dynamic = "force-dynamic";
 
-const HEADERS = { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" };
+const HEADERS = { "Cache-Control": "no-store" };
 
 /**
  * GET /api/quote?fiat=INR|USD|EUR&amount=50&token=NATIVE|USDT&action=pay|escrow|split|share&recipient=&memo=

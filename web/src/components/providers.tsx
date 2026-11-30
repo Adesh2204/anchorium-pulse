@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { createPublicClient, http, type PublicClient } from "viem";
+import { createPublicClient, fallback, http, type PublicClient } from "viem";
 import { WagmiProvider } from "wagmi";
 import { chainFromConfig } from "@/lib/chains";
 import type { AppConfig } from "@/lib/config-types";
@@ -11,6 +11,8 @@ import { AppContext } from "./app-context";
 import { AuthGateProvider } from "./auth-gate-modal";
 import { ConnectSheet } from "./connect-sheet";
 import { DevModeDrawer } from "./dev-mode-drawer";
+import { FeedbackPrompt } from "./feedback-prompt";
+import { FunnelTracker } from "./funnel-tracker";
 import { PrefsProvider } from "./prefs";
 import { ToastProvider } from "./toast";
 
@@ -32,7 +34,8 @@ export function Providers({ config, children }: { config: AppConfig; children: R
     () =>
       createPublicClient({
         chain: chainFromConfig(config),
-        transport: http(config.rpcUrl, { batch: { batchSize: 50 } }),
+        // Primary RPC, then public fallbacks: a timeout on one endpoint retries on the next.
+        transport: fallback(config.rpcUrls.map((url) => http(url, { batch: { batchSize: 50 }, timeout: 10_000 }))),
       }) as PublicClient,
   );
   const [connectOpen, setConnectOpen] = useState(false);
@@ -51,6 +54,8 @@ export function Providers({ config, children }: { config: AppConfig; children: R
                   {children}
                   <ConnectSheet open={connectOpen} onClose={() => setConnectOpen(false)} />
                   <DevModeDrawer open={guideOpen} onClose={() => setGuideOpen(false)} />
+                  <FunnelTracker />
+                  <FeedbackPrompt />
                 </UiContext.Provider>
               </AuthGateProvider>
             </ToastProvider>
