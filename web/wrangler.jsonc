@@ -1,0 +1,48 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // One Worker serves the landing page, the dashboard and every /api route (built by @opennextjs/cloudflare).
+  "name": "anchorium-pulse",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse" }],
+  "observability": { "enabled": true },
+  // PRODUCTION: BSC mainnet (chain 56) only. Plain config; secrets (MONGODB_URI, AUTH_SECRET, AUTH_<PROVIDER>_ID/SECRET,
+  // TEAM_WALLETS) are set with `wrangler secret put`. NEXT_PUBLIC_* must ALSO be in web/.env.production at build time,
+  // because Next.js inlines them into the bundle. Fill HUB_ADDRESS and DEPLOY_BLOCK from contracts/deployments/56.json.
+  "vars": {
+    "NEXT_PUBLIC_CHAIN_MODE": "mainnet",
+    "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse.anchorium-pulse-web.workers.dev",
+    "NEXT_PUBLIC_HUB_ADDRESS": "",
+    "NEXT_PUBLIC_DEPLOY_BLOCK": "",
+    "NEXT_PUBLIC_USDT_ADDRESS": "0x55d398326f99059fF775485246999027B3197955",
+    // Primary BSC mainnet RPC; the app always adds bsc.drpc.org and bsc-dataseed.bnbchain.org as fallbacks.
+    "NEXT_PUBLIC_RPC_URL": "https://bsc-rpc.publicnode.com",
+    // Beta soft cap per payment, in INR. Above it the pay screen shows a warning (it never blocks).
+    "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
+    // Empty = the "Buy crypto with UPI" partner step is hidden. See docs/ONRAMP.md. Do not set without sign-off.
+    "ONRAMP_PROVIDER": "",
+    "MONGODB_DB_NAME": "anchorium_pulse"
+  },
+  "env": {
+    // STAGING: separate Worker on BSC testnet, separate database, noindex, never linked from production.
+    // Deploy: CLOUDFLARE_ENV=staging npm run deploy (build with web/.env.staging, see docs/DEPLOY_CLOUDFLARE.md).
+    "staging": {
+      "name": "anchorium-pulse-staging",
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse-staging" }],
+      "observability": { "enabled": true },
+      "vars": {
+        "NEXT_PUBLIC_CHAIN_MODE": "testnet",
+        "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse-staging.anchorium-pulse-web.workers.dev",
+        "NEXT_PUBLIC_HUB_ADDRESS": "",
+        "NEXT_PUBLIC_DEPLOY_BLOCK": "",
+        "NEXT_PUBLIC_AGENT_ID_ADDRESS": "",
+        "NEXT_PUBLIC_USDT_ADDRESS": "",
+        "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
+        "ONRAMP_PROVIDER": "",
+        "MONGODB_DB_NAME": "anchorium_pulse_staging"
+      }
+    }
+  }
+}

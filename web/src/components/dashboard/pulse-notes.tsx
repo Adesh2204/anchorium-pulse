@@ -9,6 +9,7 @@ import { useApp } from "../app-context";
 import { useUi } from "../providers";
 import { useToast } from "../toast";
 import { TrustBadge } from "../trust-badge";
+import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { cx, useCopy } from "../ui";
 
 const rowAction = "inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-mist-200 transition-colors hover:bg-white/[0.05] hover:text-mist-50";
@@ -76,15 +77,17 @@ export function PulseNotes({ className }: { className?: string }) {
             </button>
           }
         />
-        <Row
-          name="Demo Shop"
-          detail="Guest Checkout with no wallet"
-          action={
-            <Link href="/checkout" className={rowAction}>
-              Visit <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          }
-        />
+        {GUEST_CHECKOUT_ENABLED ? (
+          <Row
+            name="Demo Shop"
+            detail="Guest Checkout with no wallet (staging only)"
+            action={
+              <Link href="/checkout" className={rowAction}>
+                Visit <ArrowRight className="size-3.5" aria-hidden />
+              </Link>
+            }
+          />
+        ) : null}
       </ul>
 
       <div className="-mx-4 mt-1 border-t border-white/[0.06] px-4 py-4 sm:-mx-5 sm:px-5">

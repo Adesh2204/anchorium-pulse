@@ -3,6 +3,7 @@ import { agentPayHubAbi } from "./abi";
 import { getPublicClient } from "./chain.server";
 import type { AppConfig } from "./config-types";
 import { getDb, isMongoConfigured } from "./mongodb";
+import { countPublicActivity, type PublicActivity } from "./public-stats";
 
 /**
  * Incremental event indexer for AgentPayHub.
@@ -36,7 +37,8 @@ export type IndexedEvent = {
 
 type IndexState = { _id: string; lastBlock: number; lockUntil: number; updatedAt: number; chunk: number; lastError: string | null };
 
-const CONFIRMATIONS: Record<number, number> = { 56: 15, 97: 15, 31337: 0 };
+/** Blocks to stay behind the head (BSC reorgs are shallow). Anvil needs none; every other chain uses 15. */
+const CONFIRMATIONS: Record<number, number> = { 56: 15, 31337: 0 };
 const MAX_CHUNK = 5_000;
 const MIN_CHUNK = 100;
 const LEASE_MS = 20_000;
@@ -245,6 +247,35 @@ export async function queryEvents(
   if (q.names) filter.name = { $in: q.names };
   if (q.id) filter["args.id"] = q.id;
   return db.collection<IndexedEvent>("idx_events").find(filter).sort({ block: -1, logIndex: -1 }).limit(limit).toArray();
+}
+
+const ACTIVITY_EVENTS = [
+  "ProfileActivated",
+  "ProfileDeactivated",
+  "PaymentSent",
+  "EscrowCreated",
+  "EscrowReleased",
+  "EscrowCancelled",
+  "EscrowRefunded",
+  "SplitCreated",
+  "SplitSharePaid",
+];
+
+/** Actions and USD volume with `exclude` (team wallets) left out, from every indexed hub event, oldest first. */
+export async function publicActivity(cfg: AppConfig, exclude: Set<string>): Promise<PublicActivity> {
+  const hub = (cfg.hub ?? "").toLowerCase();
+  const rows: IndexedEvent[] = isMongoConfigured()
+    ? await (await getDb())
+        .collection<IndexedEvent>("idx_events")
+        .find({ chainId: cfg.chainId, hub, name: { $in: ACTIVITY_EVENTS } }, { projection: { name: 1, args: 1, block: 1, logIndex: 1 } })
+        .sort({ block: 1, logIndex: 1 })
+        .toArray()
+    : [...mem.events.values()]
+        .filter((e) => e.chainId === cfg.chainId && e.hub === hub && ACTIVITY_EVENTS.includes(e.name))
+        .sort((a, b) => a.block - b.block || a.logIndex - b.logIndex);
+  const lower = (v: string | number | boolean) => (typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v) ? v.toLowerCase() : v);
+  const events = rows.map((e) => ({ name: e.name, args: Object.fromEntries(Object.entries(e.args).map(([k, v]) => [k, lower(v)])) }));
+  return countPublicActivity(events, exclude);
 }
 
 /** Distinct wallets that did at least one on-chain action (UserFirstSeen), minus `exclude`. */

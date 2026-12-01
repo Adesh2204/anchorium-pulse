@@ -7,25 +7,22 @@ BNB Smart Chain.
 
 | | |
 |---|---|
-| Live app (BNB Smart Chain, real money) | `<LIVE_URL>` (deployment pending: see [docs/DEPLOY.md](docs/DEPLOY.md)) |
-| Practice mode (testnet, no real money) | `<PRACTICE_URL>` |
+| Live app on Cloudflare (landing, sign-in, dashboard) | <https://anchorium-pulse.anchorium-pulse-web.workers.dev> (contract address pending, so payments are off until the hub is deployed: see [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md)) |
 | Contract on BscScan (verified) | `https://bscscan.com/address/<HUB_ADDRESS>#code` |
-| Health | `<LIVE_URL>/api/health` |
+| Health | <https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/health> |
 
-**3 steps** (the full 60-second guide is at `<LIVE_URL>/start`):
+**3 steps** (the full 60-second guide is at <https://anchorium-pulse.anchorium-pulse-web.workers.dev/start>):
 
-1. **Get your free .ai Agent ID** in the Binance App: Wallet → the Agent ID banner. You need AI Pro and an MPC Wallet; the
-   name is free and the network fee is under ₹1.
+1. **Get your .ai Agent ID** in the Binance App: Wallet → the Agent ID banner on the Wallet home screen (one per person;
+   see the [official announcement](https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf)).
 2. **Connect your AI agent:**
    ```bash
    npx skills add binance/binance-skills-hub/skills/binance-web3/binance-agentic-wallet
    npx skills add Adesh2204/anchorium-pulse/skill/anchorium-pulse
    ```
    Turn on Developer Mode in the Agentic Wallet settings.
-3. **Tell your agent:** "Activate my Anchorium Pulse profile", then "Pay <friend>.ai ₹10" or "Split ₹40 for chai between
-   4". Each step shows a preview and waits for your "yes".
-
-No Agent ID yet? Practice mode works with any browser wallet, a free practice name and test coins.
+3. **Tell your agent:** "Activate my Anchorium Pulse profile", then "Pay <their-name>.ai ₹<amount>" or "Split a
+   ₹<total> bill between <people> people". Each step shows a preview and waits for your "yes".
 
 > **Risk note:** hackathon project, not audited. Use small amounts (₹10–₹50). Anchorium Pulse never holds your money,
 > never asks for a seed phrase or private key, and charges no fee.

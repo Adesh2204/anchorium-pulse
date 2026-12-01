@@ -17,26 +17,31 @@ import { WalletButton } from "./wallet-button";
  */
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  const wide = pathname === "/";
-  const frame = cx("mx-auto w-full px-4 sm:px-6 lg:px-8", wide ? "max-w-[1480px]" : "max-w-5xl");
+  // The marketing landing page and the sign-in page draw their own full-bleed frame.
+  if (pathname === "/" || pathname === "/login" || pathname === "/privacy" || pathname === "/terms") return <>{children}</>;
+  // The dashboard carries its own wallet card and network state, so the top bar stays minimal there.
+  const dash = pathname === "/dashboard";
+  const frame = cx("mx-auto w-full px-4 sm:px-6 lg:px-8", "max-w-5xl");
   return (
     <div className="relative min-h-dvh overflow-x-clip">
       <SideRail />
       <div className="lg:pl-[76px]">
         <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-950/90 py-3 backdrop-blur-md">
           <div className={cx(frame, "flex items-center gap-2 sm:gap-3")}>
-            <Link href="/" aria-label="Anchorium Pulse dashboard" className="shrink-0 rounded-full lg:hidden">
+            <Link href="/dashboard" aria-label="Anchorium Pulse dashboard" className="shrink-0 rounded-full lg:hidden">
               <LogoMark className="size-9" />
             </Link>
             <PulseBar className="min-w-0 flex-1" />
             <PulseBell />
-            <WalletButton />
+            {dash ? null : <WalletButton />}
           </div>
         </header>
-        <div className={cx(frame, "pt-3")}>
-          <MetaChips />
-        </div>
-        <HealthBanner />
+        {dash ? null : (
+          <div className={cx(frame, "pt-3")}>
+            <MetaChips />
+          </div>
+        )}
+        {dash ? null : <HealthBanner />}
         <main className={cx(frame, "pb-28 pt-6 lg:pb-14 lg:pt-8")}>{children}</main>
         <footer className={cx(frame, "pb-[calc(5.5rem_+_env(safe-area-inset-bottom))] lg:pb-10")}>
           <div className="flex items-start gap-3 border-t border-white/[0.06] pt-6 text-[13px] leading-relaxed text-mist-500">

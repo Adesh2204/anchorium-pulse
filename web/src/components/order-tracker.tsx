@@ -194,7 +194,7 @@ function PaySponsor({ o, buyerKey, onDone }: { o: OrderView; buyerKey: string; o
         <input
           id="buyer-ref"
           className={inputClass}
-          placeholder="e.g. REF-99102"
+          placeholder="Payment reference"
           value={ref}
           maxLength={BUYER_REF_MAX}
           onChange={(e) => setRef(e.target.value)}

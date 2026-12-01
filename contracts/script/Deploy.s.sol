@@ -2,80 +2,94 @@
 pragma solidity 0.8.24;
 
 import {Script, console2} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {AgentPayHub} from "../src/AgentPayHub.sol";
-import {MockAgentID} from "../test/mocks/MockAgentID.sol";
-import {MockERC20} from "../test/mocks/MockERC20.sol";
-import {MockAggregator} from "../test/mocks/MockAggregator.sol";
 
-/// @title Deploy
-/// @notice Deploys AgentPayHub.
-///         - 56 (BSC mainnet): real Agent ID, USDT and Chainlink feed. No mocks.
-///         - 97 (BSC testnet): MockAgentID + MockERC20 ("test USD") + the real Chainlink testnet feed, then
-///           mints mock Agent IDs to TESTNET_MINT_TO / TESTNET_MINT_HANDLES.
-///         - 31337 (anvil): all mocks.
-///         Writes deployments/<chainId>.json. Then run script/record-deployment.sh to add tx hash + block.
-/// @dev forge script script/Deploy.s.sol --rpc-url bsc --account deployer --broadcast --verify
+interface IERC20Meta {
+    function decimals() external view returns (uint8);
+    function symbol() external view returns (string memory);
+}
+
+interface IFeedMeta {
+    function decimals() external view returns (uint8);
+    function description() external view returns (string memory);
+    function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
+}
+
+/// @title Deploy (BSC mainnet only)
+/// @notice Deploys AgentPayHub on chain 56 with the real Agent ID, USDT and Chainlink BNB/USD feed.
+///         Imports no mocks and mints nothing. Testnet and Anvil use script/DeployDev.s.sol.
+///         Every address was checked against an official source on 2026-12-01, see docs/MAINNET_AUDIT.md.
+/// @dev Dry run:  forge script script/Deploy.s.sol --rpc-url bsc --account deployer
+///      Broadcast: add --broadcast. Then ./script/record-deployment.sh 56
 contract Deploy is Script {
-    // BSC mainnet (verified on-chain 2026-11-27, see docs/DESIGN_NOTES.md)
+    /// SPACE ID Agent ID ("AI"), soulbound ERC-721. Source: Binance hackathon announcement.
     address internal constant MAINNET_AGENT_ID = 0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F;
+    /// Tether USD (BEP-20), 18 decimals. Source: BNB Chain explorer asset USDT-6D8.
     address internal constant MAINNET_USDT = 0x55d398326f99059fF775485246999027B3197955;
+    /// Chainlink BNB / USD, 8 decimals, 0.1% deviation, 27 s heartbeat. Source: Chainlink feed directory (bnb-usd).
     address internal constant MAINNET_FEED = 0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE;
-    uint256 internal constant MAINNET_STALENESS = 15 minutes; // feed heartbeat ~60s
-
-    // BSC testnet Chainlink native/USD feed (updates less often than mainnet)
-    address internal constant TESTNET_FEED = 0x2514895c72f50D8bd4B4F9b1110F0D6bD2c97526;
-    uint256 internal constant TESTNET_STALENESS = 24 hours;
+    /// Price older than this is refused. Generous next to the 27 s heartbeat so an RPC lag never blocks payments.
+    uint256 internal constant MAINNET_STALENESS = 15 minutes;
 
     function run() external returns (AgentPayHub hub) {
-        uint256 chainId = block.chainid;
-        address agentId;
-        address usdt;
-        address feed;
-        uint256 staleness;
+        require(block.chainid == 56, "Deploy.s.sol is mainnet-only; use DeployDev.s.sol for 97/31337");
+        preflight(MAINNET_AGENT_ID, MAINNET_USDT, MAINNET_FEED);
 
         vm.startBroadcast();
-        if (chainId == 56) {
-            (agentId, usdt, feed, staleness) = (MAINNET_AGENT_ID, MAINNET_USDT, MAINNET_FEED, MAINNET_STALENESS);
-        } else if (chainId == 97 || chainId == 31337) {
-            MockAgentID mockAgent = new MockAgentID();
-            agentId = address(mockAgent);
-            usdt = address(new MockERC20("Test USD", "tUSD"));
-            feed = chainId == 97 ? TESTNET_FEED : address(new MockAggregator(600e8));
-            staleness = TESTNET_STALENESS;
-            _mintTestIds(mockAgent);
-        } else {
-            revert("unsupported chain");
-        }
-        hub = new AgentPayHub(agentId, usdt, feed, staleness);
+        hub = new AgentPayHub(MAINNET_AGENT_ID, MAINNET_USDT, MAINNET_FEED, MAINNET_STALENESS);
         vm.stopBroadcast();
 
         console2.log("AgentPayHub:", address(hub));
         console2.log("owner:", hub.owner());
-        _write(chainId, hub, agentId, usdt, feed, staleness);
-    }
-
-    function _mintTestIds(MockAgentID mockAgent) internal {
-        address[] memory to = vm.envOr("TESTNET_MINT_TO", ",", new address[](0));
-        string[] memory handles = vm.envOr("TESTNET_MINT_HANDLES", ",", new string[](0));
-        require(to.length == handles.length, "TESTNET_MINT_TO / TESTNET_MINT_HANDLES length mismatch");
-        for (uint256 i; i < to.length; ++i) {
-            mockAgent.mint(to[i], handles[i]);
-            console2.log("minted mock Agent ID", handles[i], to[i]);
+        // A dry run must not leave a deployments/56.json pointing at a simulated address.
+        if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) || vm.isContext(VmSafe.ForgeContext.ScriptResume)) {
+            _write(hub);
+        } else {
+            console2.log("dry run: deployments/56.json not written");
         }
     }
 
-    function _write(uint256 chainId, AgentPayHub hub, address agentId, address usdt, address feed, uint256 staleness)
-        internal
-    {
+    /// @notice Read-only checks against live mainnet before anything is broadcast. Any failure aborts the deploy.
+    /// @dev Takes the addresses as arguments (run() passes the constants) so the fork test can make each check fail.
+    function preflight(address agentId_, address usdt_, address feed_) public view {
+        IERC20Meta usdt = IERC20Meta(usdt_);
+        IFeedMeta feed = IFeedMeta(feed_);
+
+        // --- Contracts actually exist at these addresses ---
+        require(agentId_.code.length > 0, "preflight: no contract at Agent ID address");
+        require(address(usdt).code.length > 0, "preflight: no contract at USDT address");
+        require(address(feed).code.length > 0, "preflight: no contract at Chainlink feed address");
+
+        // --- USDT: the hub divides by 1e10 to get USD (18 -> 8 decimals) ---
+        require(usdt.decimals() == 18, "preflight: USDT must have 18 decimals");
+        require(keccak256(bytes(usdt.symbol())) == keccak256(bytes("USDT")), "preflight: USDT symbol mismatch");
+
+        // --- Chainlink: right feed, right decimals ---
+        require(feed.decimals() == 8, "preflight: feed must have 8 decimals (wrong BNB/USD feed?)");
+        require(
+            keccak256(bytes(feed.description())) == keccak256(bytes("BNB / USD")), "preflight: feed is not BNB / USD"
+        );
+
+        // --- Chainlink: live, fresh, sane price ---
+        (, int256 answer,, uint256 updatedAt,) = feed.latestRoundData();
+        require(answer > 0, "preflight: feed price <= 0");
+        require(updatedAt != 0 && updatedAt <= block.timestamp, "preflight: feed timestamp invalid");
+        require(block.timestamp - updatedAt <= MAINNET_STALENESS, "preflight: feed price is stale");
+        // Wide range on purpose: catches a broken feed, never blocks launch over a market move.
+        require(answer >= 10e8 && answer <= 100_000e8, "preflight: BNB price outside $10-$100,000");
+    }
+
+    function _write(AgentPayHub hub) internal {
         string memory k = "deployment";
-        vm.serializeUint(k, "chainId", chainId);
+        vm.serializeUint(k, "chainId", block.chainid);
         vm.serializeAddress(k, "AgentPayHub", address(hub));
-        vm.serializeAddress(k, "agentId", agentId);
-        vm.serializeAddress(k, "usdt", usdt);
-        vm.serializeAddress(k, "nativeUsdFeed", feed);
-        vm.serializeUint(k, "maxStaleness", staleness);
+        vm.serializeAddress(k, "agentId", MAINNET_AGENT_ID);
+        vm.serializeAddress(k, "usdt", MAINNET_USDT);
+        vm.serializeAddress(k, "nativeUsdFeed", MAINNET_FEED);
+        vm.serializeUint(k, "maxStaleness", MAINNET_STALENESS);
         vm.serializeAddress(k, "owner", hub.owner());
         string memory json = vm.serializeUint(k, "scriptBlock", block.number);
-        vm.writeJson(json, string.concat("deployments/", vm.toString(chainId), ".json"));
+        vm.writeJson(json, "deployments/56.json");
     }
 }

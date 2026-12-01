@@ -38,7 +38,7 @@ export function RoleSwitcher() {
     .map((key) => find(key))
     .filter((a): a is TestAccount => !!a && (!sponsor || !sameAddress(a.address, sponsor.address)));
   const roles: Role[] = [
-    { id: "guest", label: "Guest Rohan", sub: "No wallet · shops in the Demo Shop", href: "/checkout", account: null, icon: UserRound },
+    { id: "guest", label: "Guest buyer", sub: "No wallet · shops in the Demo Shop", href: "/checkout", account: null, icon: UserRound },
     ...(sponsor
       ? [{ id: "sponsor", label: `Sponsor ${sponsor.handle}.ai`, sub: `Anvil #${sponsor.index} · locks escrow for guests`, href: "/sponsor", account: sponsor, icon: HeartHandshake }]
       : []),

@@ -186,7 +186,7 @@ export function useRecipient(input: string, opts: { allowAnyAddress?: boolean } 
 
   if (!input.trim()) return { status: "empty" };
   if (value !== input.trim().replace(/^@/, "")) return { status: "loading" };
-  if (!looksValid) return { status: "invalid", message: "Enter an Agent ID handle (chai.ai) or a 0x address." };
+  if (!looksValid) return { status: "invalid", message: "Enter their .ai name or a 0x address." };
   if (query.isPending) return { status: "loading" };
   if (query.isError) return { status: "error", message: "Couldn't reach the chain to check this recipient." };
   const data = query.data;
@@ -196,7 +196,16 @@ export function useRecipient(input: string, opts: { allowAnyAddress?: boolean } 
 
 // ───────────────────────────── stats, health, quotes ─────────────────────────────
 
-export type Stats = { uniqueUsers: number; totalActions: number; totalUsdVolume: number; totalUsdVolumeFormatted: string };
+export type Stats = {
+  uniqueUsers: number;
+  totalActions: number;
+  totalUsdVolume: number;
+  totalUsdVolumeFormatted: string;
+  /** Team wallets excluded (null when the indexer is unavailable). These are the numbers the UI shows. */
+  realUsers: number | null;
+  publicActions: number | null;
+  publicUsdVolume: number | null;
+};
 
 export function useStats() {
   return useQuery({

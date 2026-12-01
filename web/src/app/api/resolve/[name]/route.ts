@@ -13,7 +13,7 @@ export async function GET(request: NextRequest, ctx: { params: Promise<{ name: s
   if (!(await rateLimit(request, "resolve", 60, 60))) return tooMany();
   const { name } = await ctx.params;
   const handle = decodeURIComponent(name).trim().replace(/^@/, "");
-  if (!/^[a-z0-9-]{1,63}(\.ai)?$/i.test(handle)) return bad("Use an Agent ID name like chai.ai");
+  if (!/^[a-z0-9-]{1,63}(\.ai)?$/i.test(handle)) return bad("Use an Agent ID name like <their-name>.ai");
   const cfg = getAppConfig();
   if (!cfg.hub) return bad("Not configured yet", 503);
   try {
