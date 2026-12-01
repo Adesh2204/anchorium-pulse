@@ -144,19 +144,25 @@ function StatBlock({ value, label, format, delta }: { value: number | null; labe
   );
 }
 
-/** Live AgentPayHub stats (Agent IDs, actions, volume) with growth since this page opened. */
+/** Live stats with TEAM_WALLETS excluded (people, actions, volume), growth since this page opened. Hidden when unknown. */
 export function LiveStats() {
   const { data, isError } = useStats();
   const [base, setBase] = useState<{ users: number; actions: number; volume: number } | null>(null);
   useEffect(() => {
-    if (data && !base) setBase({ users: data.uniqueUsers, actions: data.totalActions, volume: data.totalUsdVolume });
+    if (data && !base) setBase({ users: data.realUsers ?? 0, actions: data.publicActions ?? 0, volume: data.publicUsdVolume ?? 0 });
   }, [data, base]);
   const whole = (n: number) => Math.round(n).toLocaleString("en-US");
   return (
     <div className="flex flex-wrap items-baseline gap-x-8 gap-y-3" aria-live="polite">
-      <StatBlock value={data?.uniqueUsers ?? null} label={data?.uniqueUsers === 1 ? "Agent ID" : "Agent IDs"} format={whole} delta={data && base ? data.uniqueUsers - base.users : 0} />
-      <StatBlock value={data?.totalActions ?? null} label={data?.totalActions === 1 ? "on-chain action" : "on-chain actions"} format={whole} delta={data && base ? data.totalActions - base.actions : 0} />
-      <StatBlock value={data?.totalUsdVolume ?? null} label="volume" format={compactUsd} delta={data && base ? data.totalUsdVolume - base.volume : 0} />
+      {data?.realUsers != null ? (
+        <StatBlock value={data.realUsers} label={data.realUsers === 1 ? "person" : "people"} format={whole} delta={base ? data.realUsers - base.users : 0} />
+      ) : null}
+      {data?.publicActions != null ? (
+        <StatBlock value={data.publicActions} label={data.publicActions === 1 ? "on-chain action" : "on-chain actions"} format={whole} delta={base ? data.publicActions - base.actions : 0} />
+      ) : null}
+      {data?.publicUsdVolume != null ? (
+        <StatBlock value={data.publicUsdVolume} label="volume" format={compactUsd} delta={base ? data.publicUsdVolume - base.volume : 0} />
+      ) : null}
       {isError && !data ? <span className="text-[13px] text-mist-500">Live stats offline</span> : null}
     </div>
   );

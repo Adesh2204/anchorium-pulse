@@ -48,7 +48,24 @@ export default function PrivacyPage() {
           <strong>Abuse protection</strong>: a short, one-way hash of your IP address is kept for a few minutes to rate-limit requests, then
           deleted automatically. We never store the IP address itself.
         </li>
+        <li>
+          <strong>Your UPI ID (only if you add one)</strong>: if you choose to receive UPI payments, we store the UPI ID and the display name you
+          enter, tied to your wallet address, with the time you agreed. We show them only on your own pay page, to people paying you. It is off
+          by default; remove it from your dashboard and the record is deleted at once.
+        </li>
+        <li>
+          <strong>&ldquo;I&apos;ve paid by UPI&rdquo; notes</strong>: when someone tells you they paid you by UPI, we store the amount, their
+          note, the UPI reference they typed (optional) and, if they were signed in with a wallet, their wallet address. Only you see them. We
+          can&apos;t see bank payments, so these are marked &ldquo;confirmed by payer&rdquo;, never as verified.
+        </li>
       </ul>
+
+      <h2>UPI payments</h2>
+      <p>
+        A UPI payment goes directly from the payer&apos;s bank to the recipient&apos;s bank through their own UPI apps. Anchorium Pulse never
+        receives, holds, converts or forwards rupees, and never converts rupees to crypto. If a licensed partner for buying crypto with UPI is
+        ever switched on, that partner does its own KYC and its own privacy policy applies; we will name it here before it goes live.
+      </p>
 
       <h2>What we never do</h2>
       <ul>

@@ -13,7 +13,8 @@ export default function TermsPage() {
       <h2>Use small amounts</h2>
       <p>
         The smart contract and the app have <strong>not been audited</strong>. They may contain bugs. Only send amounts you are comfortable losing
-        (we suggest ₹10–₹50). Practice mode on BSC testnet uses test tokens with no real value.
+        (we suggest ₹10–₹50). The app runs on BNB Smart Chain mainnet with real money. During the beta it warns you above a per-payment
+        limit and asks you to confirm the full address the first time you pay a new name.
       </p>
 
       <h2>You are in control, and responsible</h2>
@@ -23,6 +24,25 @@ export default function TermsPage() {
         <li>Escrow funds follow the contract&apos;s rules (release, cancel, or refund after the deadline), not our discretion.</li>
         <li>You pay the blockchain network fee (gas). The app charges no protocol fee.</li>
       </ul>
+
+      <h2>UPI payments</h2>
+      <ul>
+        <li>
+          A UPI payment is between you, your bank and the recipient&apos;s bank, made in your own UPI app. Anchorium Pulse only shows the UPI ID the
+          recipient chose to add. We never receive, hold or forward rupees, and we can&apos;t reverse, refund or confirm a UPI payment.
+        </li>
+        <li>
+          &ldquo;I&apos;ve paid&rdquo; notes are the payer&apos;s own statement (&ldquo;confirmed by payer&rdquo;), not proof of payment. Recipients
+          should check their UPI app.
+        </li>
+        <li>We do not convert rupees to crypto. Any &ldquo;buy crypto with UPI&rdquo; option is run by a licensed partner under its own terms.</li>
+      </ul>
+
+      <h2>Taxes</h2>
+      <p>
+        In India, transfers of crypto (virtual digital assets) can attract 1% TDS under Section 194S of the Income-tax Act and tax on gains. You are
+        responsible for your own taxes. This is general information, not tax advice.
+      </p>
 
       <h2>What the app is not</h2>
       <ul>

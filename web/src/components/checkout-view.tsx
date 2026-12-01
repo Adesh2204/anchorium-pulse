@@ -471,7 +471,7 @@ function ConnectPanel({
             <input
               id="site-item"
               className={inputClass}
-              placeholder="Hourly Cloud Server Credit"
+              placeholder="Item name"
               value={itemName}
               maxLength={SITE_ITEM_MAX + 10}
               onChange={(e) => setItemName(e.target.value)}
@@ -490,7 +490,7 @@ function ConnectPanel({
                   id="site-price"
                   inputMode="decimal"
                   className={cx(inputClass, "tabular pl-8")}
-                  placeholder="850"
+                  placeholder="Amount in ₹"
                   value={amount}
                   onChange={(e) => setAmount(sanitizeAmountInput(e.target.value))}
                   autoComplete="off"
@@ -677,7 +677,7 @@ function BreakdownSheet({ request, onClose }: { request: CheckoutRequest | null;
             <input
               id="buyer-name"
               className={inputClass}
-              placeholder="Rohan"
+              placeholder="Your name"
               value={name}
               maxLength={BUYER_NAME_MAX}
               onChange={(e) => setName(e.target.value)}

@@ -1,0 +1,35 @@
+name: web
+
+on:
+  push:
+    paths: ["web/**", ".github/workflows/web.yml"]
+  pull_request:
+    paths: ["web/**", ".github/workflows/web.yml"]
+
+jobs:
+  mainnet-bundle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      # A real mainnet build with placeholder (non-secret) values, then a grep that fails on sample names, mock
+      # contracts or testnet code in the output (scripts/check-prod-bundle.mjs).
+      - name: Mainnet build + forbidden-content check
+        env:
+          NEXT_PUBLIC_CHAIN_MODE: mainnet
+          NEXT_PUBLIC_SITE_URL: https://anchorium-pulse.anchorium-pulse-web.workers.dev
+          NEXT_PUBLIC_HUB_ADDRESS: "0x0000000000000000000000000000000000000001"
+          NEXT_PUBLIC_DEPLOY_BLOCK: "1"
+        run: npm run build:mainnet-check

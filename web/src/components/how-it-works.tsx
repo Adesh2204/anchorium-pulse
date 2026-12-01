@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 
 type Step = { title: string; body: ReactNode };
 
@@ -12,7 +13,7 @@ const AGENT_STEPS: Step[] = [
     title: "Ask",
     body: (
       <>
-        “Pay chai.ai ₹50 for chai.” The agent loads the Anchorium Pulse skill (<C>SKILL.md</C>).
+        “Pay &lt;their-name&gt;.ai ₹&lt;amount&gt;.” The agent loads the Anchorium Pulse skill (<C>SKILL.md</C>).
       </>
     ),
   },
@@ -20,7 +21,7 @@ const AGENT_STEPS: Step[] = [
     title: "Resolve + quote",
     body: (
       <>
-        <C>GET /api/quote</C> checks that chai.ai opted in, then converts ₹50 with live FX and the hub&apos;s on-chain Chainlink price feed.
+        <C>GET /api/quote</C> checks that the recipient turned on payments, then converts the rupee amount with live FX and the hub&apos;s on-chain Chainlink price feed.
       </>
     ),
   },
@@ -63,7 +64,7 @@ const GUEST_STEPS: Step[] = [
     title: "Order, no wallet",
     body: (
       <>
-        Rohan picks the ₹850 Prompt Pack at <C>/checkout</C>. Order AP-4821 is priced live: 10 USDT for chai.ai.
+        A buyer picks an item at <C>/checkout</C>. The order is priced live in USDT for the merchant.
       </>
     ),
   },
@@ -71,18 +72,18 @@ const GUEST_STEPS: Step[] = [
     title: "Sponsor locks escrow",
     body: (
       <>
-        priya.ai, a verified Agent ID holder, accepts on the Sponsor Desk and locks 10 USDT in AgentPayHub escrow. The server checks{" "}
+        A verified Agent ID holder accepts on the Sponsor Desk and locks the USDT in AgentPayHub escrow. The server checks{" "}
         <C>getEscrow</C> on-chain.
       </>
     ),
   },
   {
     title: "Settle privately",
-    body: "Rohan pays priya ₹860 off-chain (the ₹850 price plus priya's ₹10 convenience fee) with reference AP-4821 and taps “I've Sent”. Anchorium Pulse takes no fee and never touches the fiat.",
+    body: "The buyer pays the sponsor off-chain with the order reference and taps “I've Sent”. Anchorium Pulse takes no fee and never touches the fiat.",
   },
   {
     title: "Release",
-    body: "priya confirms and releases: chai.ai gets 10 USDT and +1 soulbound trust, Rohan's item unlocks, priya earns a verified fulfillment.",
+    body: "The sponsor confirms and releases: the merchant gets the USDT and +1 soulbound trust, and the buyer's item unlocks.",
   },
 ];
 
@@ -125,7 +126,7 @@ function guestStepsFor(o: GuestFlowOrder): Step[] {
   ];
 }
 
-/** The guest checkout flow on its own: the Rohan → priya.ai → chai.ai story, or the buyer's own order when given. */
+/** The guest checkout flow on its own: the generic story, or the buyer's own order when given. */
 export function GuestFlowSteps({ order }: { order?: GuestFlowOrder | null } = {}) {
   return <StepList steps={order ? guestStepsFor(order) : GUEST_STEPS} />;
 }
@@ -148,15 +149,17 @@ export function HowItWorks() {
         <h2 id="how-it-works" className="text-xl font-semibold text-mist-50">
           How it works
         </h2>
-        <p className="mt-1 text-sm text-mist-400">An AI agent paying from its own wallet, and a guest paying with no wallet at all.</p>
+        <p className="mt-1 text-sm text-mist-400">An AI agent paying from its own wallet, with a preview and your “yes” before anything is sent.</p>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        <Flow title="AI agent pays directly · 6 steps" sub="An agent with an Agent ID pays chai.ai ₹50 from its own wallet.">
+        <Flow title="AI agent pays directly · 6 steps" sub="An agent with an Agent ID pays another .ai name from its own wallet.">
           <StepList steps={AGENT_STEPS} />
         </Flow>
-        <Flow title="Guest Checkout via a peer sponsor · 4 steps" sub="A buyer with no crypto wallet gets a digital item from chai.ai.">
-          <GuestFlowSteps />
-        </Flow>
+        {GUEST_CHECKOUT_ENABLED ? (
+          <Flow title="Guest Checkout via a peer sponsor · 4 steps" sub="A buyer with no crypto wallet gets a digital item from a verified merchant.">
+            <GuestFlowSteps />
+          </Flow>
+        ) : null}
       </div>
     </section>
   );

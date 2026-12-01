@@ -24,12 +24,12 @@ import { ParticleField, type ShapeKind } from "./particle-field";
 
 const TRY_HREF = "/login?callbackUrl=/dashboard";
 
-/** What the particle shape is "paying" while it shows each currency. */
-const SHAPE_CAPTION: Record<ShapeKind, { amount: string; to: string }> = {
-  rupee: { amount: "₹400", to: "chai.ai" },
-  dollar: { amount: "$12", to: "cloudnode.ai" },
-  euro: { amount: "€9", to: "globalpass.ai" },
-  coin: { amount: "Settled", to: "on BNB Chain" },
+/** A plain label for each particle shape. No amounts or names: nothing here pretends to be a real payment. */
+const SHAPE_CAPTION: Record<ShapeKind, string> = {
+  rupee: "Price it in rupees",
+  dollar: "Or in dollars",
+  euro: "Or in euros",
+  coin: "Settles on BNB Chain",
 };
 
 const NAV = [
@@ -48,7 +48,7 @@ type Feature = { icon: LucideIcon; tags: string[]; title: string; body: string }
 const FEATURES: Feature[] = [
   {
     icon: Zap,
-    tags: ["₹ · $ · €", "USDT", "7 coins"],
+    tags: ["₹ · $ · €", "BNB", "USDT"],
     title: "Instant pay",
     body: "Type an amount in rupees, dollars or euros. We quote the exact coin, your wallet signs, and the receipt is on-chain in seconds.",
   },
@@ -299,7 +299,7 @@ export function LandingView() {
               </div>
             </div>
 
-            {/* Live caption for the particle shape. */}
+            {/* Label for the particle shape (a currency, never a payment). */}
             <div
               className="l-in liquid-glass absolute right-4 top-[38%] hidden items-center gap-3 rounded-2xl px-4 py-3 sm:right-6 lg:flex xl:right-[6%]"
               style={{ "--d": "1.2s" } as CSSProperties}
@@ -307,16 +307,14 @@ export function LandingView() {
             >
               <span className="l-live size-2 rounded-full bg-pulse-400" aria-hidden />
               <span key={shape} className="animate-pop text-sm">
-                <span className="tabular font-semibold text-mist-50">{caption.amount}</span>
-                <span className="text-mist-400"> → </span>
-                <span className="text-mist-100">{caption.to}</span>
+                <span className="text-mist-100">{caption}</span>
               </span>
             </div>
 
             <div className="l-in mt-10 grid max-w-[640px] grid-cols-3 gap-2 sm:gap-3" style={{ "--d": "1.25s" } as CSSProperties}>
               {[
                 { v: "₹0", l: "Protocol fee" },
-                { v: "7", l: "Coins to settle in" },
+                { v: "2", l: "Coins: BNB and USDT" },
                 { v: "100%", l: "Self-custody" },
               ].map((s) => (
                 <div key={s.l} className="liquid-glass rounded-2xl px-3 py-3 sm:px-4 sm:py-4">
@@ -442,7 +440,7 @@ export function LandingView() {
                   <span className="size-2.5 rounded-full bg-white/15" />
                   <span className="size-2.5 rounded-full bg-white/15" />
                 </div>
-                <p className="text-mist-500"># &ldquo;Pay chai.ai ₹50&rdquo;</p>
+                <p className="text-mist-500"># &ldquo;Pay &lt;their-name&gt;.ai ₹&lt;amount&gt;&rdquo;</p>
                 <p className="mt-2 break-all text-mist-100">
                   <span className="text-pulse-300">$</span> baw contract-call preview --binanceChainId 56 --from $ME --to $HUB --value &lt;WEI&gt; --inputData $DATA
                   --json
@@ -493,7 +491,7 @@ export function LandingView() {
               <path d="M8.5 25h7.5l3.2-8.4 6 16.8 4.2-11.6 2.9 3.2h7.2" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <h2 className="relative max-w-[15ch] text-[40px] font-semibold leading-[0.95] tracking-[-0.03em] sm:text-[68px]">
-              Split a <span className="font-serif font-normal italic">chai</span> with three friends.
+              Split a <span className="font-serif font-normal italic">bill</span> with friends.
             </h2>
             <p className="relative mt-5 max-w-[42ch] text-[16px] leading-relaxed text-ink-950/75">Sign in, turn on payments, and share one link. That&apos;s the whole tutorial.</p>
             <Link
@@ -522,7 +520,7 @@ export function LandingView() {
             </p>
           </div>
           {[
-            { h: "Product", l: [{ t: "Try now", href: TRY_HREF }, { t: "Dashboard", href: "/dashboard" }, { t: "Demo shop", href: "/checkout" }] },
+            { h: "Product", l: [{ t: "Try now", href: TRY_HREF }, { t: "Dashboard", href: "/dashboard" }] },
             { h: "Learn", l: [{ t: "How it works", href: "#how" }, { t: "For agents", href: "#agents" }, { t: "Safety", href: "#safety" }] },
             { h: "About", l: [{ t: "Privacy", href: "/privacy" }, { t: "Terms", href: "/terms" }, { t: "Source code", href: "https://github.com/Parth-2004/anchorium-pulse" }] },
           ].map((c) => (
@@ -542,7 +540,7 @@ export function LandingView() {
         </div>
         <div className="mx-auto mt-12 flex max-w-6xl flex-wrap justify-between gap-2 border-t border-white/[0.06] px-4 py-5 text-[12px] text-mist-500 sm:px-6">
           <span>Works with Binance Wallet · Settles on BNB Chain</span>
-          <span>Payments are final once confirmed on-chain.</span>
+          <span>New and unaudited: use small amounts. Crypto payments can&apos;t be reversed, so check the name before paying.</span>
         </div>
         <p
           className="select-none text-center font-serif text-[min(30vw,420px)] italic leading-[0.78] tracking-[-0.04em] text-transparent [-webkit-text-stroke:1px_rgb(242_205_114_/_0.28)]"

@@ -6,6 +6,7 @@ import { resolveOptedIn, type PublicProfile } from "@/lib/chain.server";
 import { getAppConfig } from "@/lib/config.server";
 import { shortAddress } from "@/lib/format";
 import { NOT_ACTIVATED_MESSAGE } from "@/lib/quote.server";
+import { getUpiPayee } from "@/lib/upi.server";
 
 type Props = { params: Promise<{ target: string }> };
 
@@ -39,8 +40,11 @@ export default async function PayTargetPage({ params }: Props) {
   const r = await resolve(target);
   if (r.kind === "ok") {
     const p = r.profile;
+    // The UPI tab appears only if the owner added a UPI ID. A database hiccup just hides it; crypto still works.
+    const upi = await getUpiPayee(getAppConfig().chainId, p.address).catch(() => null);
     return (
       <PayTargetView
+        upi={upi ? { vpa: upi.vpa, name: upi.name } : null}
         target={{
           address: p.address,
           handle: p.handle,

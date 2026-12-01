@@ -2,6 +2,7 @@
 pragma solidity 0.8.24;
 
 import {Script, console2} from "forge-std/Script.sol";
+import {VmSafe} from "forge-std/Vm.sol";
 import {AgentPayHub} from "../src/AgentPayHub.sol";
 
 interface IERC20Meta {
@@ -41,7 +42,12 @@ contract Deploy is Script {
 
         console2.log("AgentPayHub:", address(hub));
         console2.log("owner:", hub.owner());
-        _write(hub);
+        // A dry run must not leave a deployments/56.json pointing at a simulated address.
+        if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) || vm.isContext(VmSafe.ForgeContext.ScriptResume)) {
+            _write(hub);
+        } else {
+            console2.log("dry run: deployments/56.json not written");
+        }
     }
 
     /// @notice Read-only checks against live mainnet before anything is broadcast. Any failure aborts the deploy.

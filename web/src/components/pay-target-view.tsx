@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import type { Address } from "viem";
 import { shortAddress } from "@/lib/format";
 import { FiatAssetBar } from "./form-parts";
 import { InstantPayForm } from "./instant-pay-form";
+import { RiskNote } from "./risk-note";
 import { TrustBadge, VerifiedAgentId } from "./trust-badge";
-import { Card, CopyButton } from "./ui";
+import { Card, CopyButton, Segmented } from "./ui";
+import { UpiPayPanel, type UpiPayee } from "./upi-pay-panel";
 
 export type PayTarget = {
   address: Address;
@@ -16,9 +19,10 @@ export type PayTarget = {
   activatedAt: number;
 };
 
-/** /pay/[target] for an opted-in profile: trust badge plus a 1-tap fiat payment card. */
-export function PayTargetView({ target }: { target: PayTarget }) {
+/** /pay/[target] for an opted-in profile: trust badge plus Crypto and (if they added a UPI ID) UPI tabs. */
+export function PayTargetView({ target, upi }: { target: PayTarget; upi: UpiPayee | null }) {
   const name = target.handle ? `${target.handle}.ai` : shortAddress(target.address);
+  const [tab, setTab] = useState<"crypto" | "upi">("crypto");
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <Card>
@@ -43,9 +47,30 @@ export function PayTargetView({ target }: { target: PayTarget }) {
         </div>
       </Card>
       <Card className="@container space-y-5">
-        <FiatAssetBar />
-        <InstantPayForm fixedRecipient={{ address: target.address, handle: target.handle, trust: target.trust }} />
+        {upi ? (
+          <Segmented
+            label="How to pay"
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "crypto", label: "Crypto" },
+              { value: "upi", label: "UPI" },
+            ]}
+          />
+        ) : null}
+        {tab === "upi" && upi ? (
+          <UpiPayPanel target={target.handle ?? target.address} payee={upi} label={name} />
+        ) : (
+          <>
+            <FiatAssetBar />
+            <InstantPayForm fixedRecipient={{ address: target.address, handle: target.handle, trust: target.trust }} />
+            <RiskNote compact tax />
+          </>
+        )}
       </Card>
+      {tab === "crypto" ? (
+        <p className="text-center text-xs text-mist-500">Crypto payments are checked on-chain. UPI payments are between your bank and theirs.</p>
+      ) : null}
     </div>
   );
 }

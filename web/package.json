@@ -20,7 +20,9 @@
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "db:setup": "node scripts/db-setup.mjs",
     "dev:vars": "node scripts/with-env.mjs ../dev.vars -- npx next dev",
-    "test:unit": "node --test tests/user-record.test.mjs"
+    "test:unit": "node --test tests/*.test.mjs",
+    "check:bundle": "node scripts/check-prod-bundle.mjs",
+    "build:mainnet-check": "node -e \"require('fs').rmSync('.open-next',{recursive:true,force:true})\" && next build --webpack && node scripts/check-prod-bundle.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",

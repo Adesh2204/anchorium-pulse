@@ -11,6 +11,7 @@ import { shortAddress } from "@/lib/format";
 import { txPhaseLabel, useMe, useNow, useSelfAccount, useTxRunner } from "@/lib/hooks";
 import { hubCalldata } from "@/lib/hub-calls";
 import { GetAgentIdCard } from "./agent-id-claim";
+import { UpiSettings } from "./upi-settings";
 import { useApp } from "./app-context";
 import { Composer } from "./dashboard/composer";
 import { DashboardContext, type ComposerTab } from "./dashboard/shared";
@@ -221,7 +222,8 @@ export function DashboardView({ session }: { session: Session }) {
   useEffect(() => {
     const fromHash = window.location.hash.replace("#", "");
     if (TAB_IDS.includes(fromHash as ComposerTab)) setTab(fromHash as ComposerTab);
-    if (new URLSearchParams(window.location.search).get("preset") === "chai") setTab("split");
+    const fromQuery = new URLSearchParams(window.location.search).get("tab");
+    if (TAB_IDS.includes(fromQuery as ComposerTab)) setTab(fromQuery as ComposerTab);
   }, []);
   const select = useCallback((next: ComposerTab, opts: { scroll?: boolean } = {}) => {
     setTab(next);
@@ -252,7 +254,7 @@ export function DashboardView({ session }: { session: Session }) {
           </div>
           {cfg.mode !== "mainnet" ? (
             <Pill tone="amber">
-              <FlaskConical className="size-3.5" aria-hidden /> {cfg.mode === "testnet" ? "Practice mode · no real money" : "Local test chain"}
+              <FlaskConical className="size-3.5" aria-hidden /> {cfg.mode === "testnet" ? "Staging · test network" : "Local test chain"}
             </Pill>
           ) : null}
           <button
@@ -306,6 +308,8 @@ export function DashboardView({ session }: { session: Session }) {
         ) : null}
 
         {connected && !me.wrongChain && holder && active && me.address ? <PayLinkCard handle={handle} address={me.address} /> : null}
+        {/* Optional UPI ID for the pay page; only once payments are on, since the pay page needs an active profile. */}
+        {connected && !me.wrongChain && holder && active ? <UpiSettings walletSignIn={session.provider === "wallet"} /> : null}
 
         {/* Pay / split / escrow. Its button explains whatever is still missing (wallet, network, Agent ID). */}
         {hubReady ? <Composer /> : null}

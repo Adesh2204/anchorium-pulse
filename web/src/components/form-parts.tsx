@@ -56,15 +56,18 @@ export function CoinPicker({
   label?: string;
   className?: string;
 }) {
+  const { cfg } = useApp();
   const coins = useCoins();
   const status = new Map<Coin, CoinStatus>((coins.data ?? []).map((c) => [c.coin, c]));
+  // Only coins that exist on this chain (mainnet: BNB and USDT).
+  const offered = COINS.filter((c) => !!cfg.tokens[c]);
   const selected = status.get(value);
   const notEnabled = selected?.allowed === false;
   const notDeployed = !!selected && !selected.address;
   return (
     <div className={className}>
       <div role="radiogroup" aria-label={label} className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1.5" data-testid="coin-picker">
-        {COINS.map((coin) => {
+        {offered.map((coin) => {
           const meta = COIN_META[coin];
           const st = status.get(coin);
           const active = coin === value;
@@ -136,8 +139,8 @@ export function RecipientField({
   switch (state.status) {
     case "empty":
       hint = escrow
-        ? "An opted-in Agent ID handle (chai.ai) or the payee's wallet address."
-        : "An Agent ID handle that opted in (e.g. chai.ai), or their wallet address.";
+        ? "Their .ai name (they must have turned on payments) or their wallet address."
+        : "Their .ai name (they must have turned on payments), or their wallet address.";
       break;
     case "loading":
       hint = (
@@ -173,7 +176,7 @@ export function RecipientField({
       <input
         id={id}
         className={cx(inputClass, state.status === "ok" && "border-pulse-400/40")}
-        placeholder="chai.ai or 0x…"
+        placeholder="their-name.ai or 0x address"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"

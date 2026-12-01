@@ -35,7 +35,8 @@ export function SplitForm() {
   const [collect, setCollect] = useState<"me" | "other">("me");
   const [other, setOther] = useState("");
   const [amount, setAmount] = useState("");
-  const [people, setPeople] = useState(4);
+  // The smallest real split; the user sets the total, the head count and the note themselves.
+  const [people, setPeople] = useState(2);
   const [expiry, setExpiry] = useState<ExpiryKey>("3d");
   const [memo, setMemo] = useState("");
   const [created, setCreated] = useState<{ id: string; summary: string } | null>(null);
@@ -43,16 +44,6 @@ export function SplitForm() {
   useEffect(() => {
     if (!cfg.siteUrl) setOrigin(window.location.origin);
   }, [cfg.siteUrl]);
-  // "Split a chai" one-tap preset (/dashboard?preset=chai#split): ₹40 between 4.
-  const presetDone = useRef(false);
-  useEffect(() => {
-    if (presetDone.current || new URLSearchParams(window.location.search).get("preset") !== "chai") return;
-    presetDone.current = true;
-    setFiat("INR");
-    setAmount("40");
-    setPeople(4);
-    setMemo("Chai");
-  }, [setFiat]);
 
   const otherRecipient = useRecipient(collect === "other" ? other : "");
   const myProfileActive = !!self.data?.profile.active;
@@ -173,7 +164,7 @@ export function SplitForm() {
       <Field label="Expires in">
         <Segmented label="Split expiry" value={expiry} onChange={setExpiry} options={EXPIRY.map((e) => ({ value: e.value, label: e.label }))} />
       </Field>
-      <MemoField id="split-memo" value={memo} onChange={setMemo} placeholder="e.g. Friday dinner at Toit" />
+      <MemoField id="split-memo" value={memo} onChange={setMemo} placeholder="What is it for?" />
       <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void create()} disabled={!ready} loading={tx.busy}>

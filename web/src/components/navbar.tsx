@@ -3,6 +3,7 @@
 import { HeartHandshake, LayoutGrid, ShoppingBag, Terminal, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { useApp } from "./app-context";
 import { LogoMark } from "./logo";
 import { useUi } from "./providers";
@@ -13,22 +14,12 @@ import { cx } from "./ui";
 export function NetworkBadge({ className }: { className?: string }) {
   const { cfg } = useApp();
   const test = cfg.mode !== "mainnet";
-  const label = cfg.mode === "local" ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Practice mode · no real money" : "BNB Smart Chain";
-  const other = cfg.mode === "testnet" ? cfg.liveUrl : cfg.mode === "mainnet" ? cfg.practiceUrl : null;
-  const badge = (
-    <>
+  const label = cfg.mode === "local" ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Staging · test network" : "BNB Smart Chain";
+  return (
+    <span className={cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className)}>
       <span className={cx("size-1.5 rounded-full", test ? "bg-ember-400" : "bg-bronze-300")} aria-hidden />
       {label}
-    </>
-  );
-  const cls = cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className);
-  // The badge doubles as the practice-mode switch when the other build is deployed.
-  return other ? (
-    <a href={other} className={cx(cls, "hover:text-mist-50")} title={cfg.mode === "testnet" ? "Switch to the live app (real money)" : "Switch to practice mode (no real money)"}>
-      {badge}
-    </a>
-  ) : (
-    <span className={cls}>{badge}</span>
+    </span>
   );
 }
 
@@ -36,8 +27,12 @@ type NavLink = { href: string; label: string; icon: LucideIcon; match: string[] 
 
 const LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutGrid, match: ["/dashboard"] },
-  { href: "/checkout", label: "Demo Shop", icon: ShoppingBag, match: ["/checkout", "/order"] },
-  { href: "/sponsor", label: "Sponsor", icon: HeartHandshake, match: ["/sponsor"] },
+  ...(GUEST_CHECKOUT_ENABLED
+    ? [
+        { href: "/checkout", label: "Demo Shop", icon: ShoppingBag, match: ["/checkout", "/order"] },
+        { href: "/sponsor", label: "Sponsor", icon: HeartHandshake, match: ["/sponsor"] },
+      ]
+    : []),
   { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
 ];
 
