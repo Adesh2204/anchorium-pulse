@@ -7,12 +7,12 @@ BNB Smart Chain.
 
 | | |
 |---|---|
-| Live app (BNB Smart Chain, real money) | `<LIVE_URL>` (deployment pending: see [docs/DEPLOY.md](docs/DEPLOY.md)) |
+| Live app on Cloudflare (landing, sign-in, dashboard) | <https://anchorium-pulse.anchorium-pulse-web.workers.dev> (contract address pending, so payments are off until the hub is deployed: see [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md)) |
 | Practice mode (testnet, no real money) | `<PRACTICE_URL>` |
 | Contract on BscScan (verified) | `https://bscscan.com/address/<HUB_ADDRESS>#code` |
-| Health | `<LIVE_URL>/api/health` |
+| Health | <https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/health> |
 
-**3 steps** (the full 60-second guide is at `<LIVE_URL>/start`):
+**3 steps** (the full 60-second guide is at <https://anchorium-pulse.anchorium-pulse-web.workers.dev/start>):
 
 1. **Get your free .ai Agent ID** in the Binance App: Wallet → the Agent ID banner. You need AI Pro and an MPC Wallet; the
    name is free and the network fee is under ₹1.

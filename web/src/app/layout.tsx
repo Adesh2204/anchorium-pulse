@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Instrument_Serif } from "next/font/google";
 import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
@@ -31,6 +32,9 @@ const outfit = localFont({
   display: "swap",
 });
 
+/** Display serif for the landing page's italic accents. */
+const instrument = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument", display: "swap" });
+
 export async function generateMetadata(): Promise<Metadata> {
   const base = await getBaseUrl();
   return {
@@ -54,7 +58,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   const config = getAppConfig();
   return (
-    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
+    <html lang="en" className={`${inter.variable} ${outfit.variable} ${instrument.variable}`}>
       <body className="min-h-dvh font-sans text-mist-50">
         <Providers config={config}>
           <AppShell>{children}</AppShell>

@@ -17,7 +17,7 @@ export function HeroActions() {
       >
         Try it <ArrowRight className="size-4" aria-hidden />
       </Link>
-      <Link href="/?preset=chai#split" className="inline-flex items-center gap-2 text-sm text-mist-200 underline-offset-4 hover:text-mist-50 hover:underline">
+      <Link href="/dashboard?preset=chai#split" className="inline-flex items-center gap-2 text-sm text-mist-200 underline-offset-4 hover:text-mist-50 hover:underline">
         <Coffee className="size-4 text-pulse-300" aria-hidden /> Split a chai (₹40 for 4)
       </Link>
       {cfg.mode === "mainnet" && cfg.practiceUrl ? (

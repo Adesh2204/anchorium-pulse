@@ -61,7 +61,7 @@ export default async function PayTargetPage({ params }: Props) {
           : r.message}
       </p>
       <Link
-        href="/"
+        href="/dashboard"
         className="mt-5 inline-flex h-11 items-center justify-center rounded-xl border border-white/[0.12] px-4 text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
       >
         Back to Anchorium Pulse

@@ -35,7 +35,7 @@ export function NetworkBadge({ className }: { className?: string }) {
 type NavLink = { href: string; label: string; icon: LucideIcon; match: string[] };
 
 const LINKS: NavLink[] = [
-  { href: "/", label: "Dashboard", icon: LayoutGrid, match: ["/"] },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid, match: ["/dashboard"] },
   { href: "/checkout", label: "Demo Shop", icon: ShoppingBag, match: ["/checkout", "/order"] },
   { href: "/sponsor", label: "Sponsor", icon: HeartHandshake, match: ["/sponsor"] },
   { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
@@ -64,7 +64,7 @@ export function SideRail() {
   const pathname = usePathname();
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[76px] flex-col items-center border-r border-white/[0.06] bg-ink-950 py-4 lg:flex">
-      <Link href="/" aria-label="Anchorium Pulse dashboard" className="rounded-full">
+      <Link href="/dashboard" aria-label="Anchorium Pulse dashboard" className="rounded-full">
         <LogoMark className="size-10" />
       </Link>
       <nav aria-label="Main" className="mt-8 flex flex-col items-center gap-1.5">

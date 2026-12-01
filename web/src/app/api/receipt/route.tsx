@@ -28,11 +28,34 @@ const FONT_FILES: [string, FontWeight][] = [
 
 let fontsPromise: Promise<LoadedFont[]> | null = null;
 
-function loadFonts(): Promise<LoadedFont[]> {
+type AssetsBinding = { fetch(input: Request | URL | string): Promise<Response> };
+
+/** On Cloudflare Workers there is no disk: the fonts are read from the static assets binding (public/receipt-fonts). */
+async function assetsBinding(): Promise<AssetsBinding | null> {
+  if (typeof navigator === "undefined" || navigator.userAgent !== "Cloudflare-Workers") return null;
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    return ((getCloudflareContext().env as { ASSETS?: AssetsBinding }).ASSETS ?? null);
+  } catch {
+    return null;
+  }
+}
+
+async function readFont(file: string, origin: string): Promise<ArrayBuffer> {
+  const assets = await assetsBinding();
+  if (assets) {
+    const res = await assets.fetch(new URL(`/receipt-fonts/Inter-${file}.ttf`, origin));
+    if (!res.ok) throw new Error(`font ${file}: HTTP ${res.status}`);
+    return res.arrayBuffer();
+  }
+  const buf = await readFile(path.join(process.cwd(), "assets", "fonts", `Inter-${file}.ttf`));
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+}
+
+function loadFonts(origin: string): Promise<LoadedFont[]> {
   fontsPromise ??= Promise.all(
     FONT_FILES.map(async ([file, weight]) => {
-      const buf = await readFile(path.join(process.cwd(), "assets", "fonts", `Inter-${file}.ttf`));
-      const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+      const data = await readFont(file, origin);
       return { name: "Inter", data, weight, style: "normal" as const };
     }),
   ).catch((error) => {
@@ -170,7 +193,7 @@ function ReceiptCard({ r }: { r: ReceiptData }) {
  */
 export async function GET(request: NextRequest) {
   const receipt = await loadReceipt(getAppConfig(), request.nextUrl.searchParams);
-  const fonts = await loadFonts();
+  const fonts = await loadFonts(request.nextUrl.origin);
   return new ImageResponse(<ReceiptCard r={receipt} />, {
     width: 1200,
     height: 630,

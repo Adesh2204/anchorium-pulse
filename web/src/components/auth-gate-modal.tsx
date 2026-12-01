@@ -44,19 +44,27 @@ const AuthGateContext = createContext<AuthGate | null>(null);
  * wallet: nothing is signed or sent until it resolves, and it never touches a key.
  */
 export function AuthGateProvider({ children }: { children: ReactNode }) {
+  const { cfg } = useApp();
   const [pending, setPending] = useState<Pending | null>(null);
   const pendingRef = useRef<Pending | null>(null);
   const seq = useRef(0);
 
   const authorize = useCallback(
-    (summary: PaymentSummary) =>
-      new Promise<boolean>((resolve) => {
+    (summary: PaymentSummary) => {
+      // Outside local demo mode the device check is opt-in: the wallet's own confirmation is the real gate, so a first-time
+      // payer goes straight to their wallet. Anyone who turned on a PIN or Touch ID on /profile is still asked.
+      if (cfg.mode !== "local") {
+        const status = readAuthStatus();
+        if (!status.pinSet && !status.passkeyEnrolled) return Promise.resolve(true);
+      }
+      return new Promise<boolean>((resolve) => {
         pendingRef.current?.resolve(false); // a newer request replaces an unanswered one
         const next = { id: ++seq.current, summary, resolve };
         pendingRef.current = next;
         setPending(next);
-      }),
-    [],
+      });
+    },
+    [cfg.mode],
   );
 
   const finish = useCallback((id: number, ok: boolean) => {

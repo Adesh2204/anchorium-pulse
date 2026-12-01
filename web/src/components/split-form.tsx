@@ -43,7 +43,7 @@ export function SplitForm() {
   useEffect(() => {
     if (!cfg.siteUrl) setOrigin(window.location.origin);
   }, [cfg.siteUrl]);
-  // "Split a chai" one-tap preset (/?preset=chai#split): ₹40 between 4.
+  // "Split a chai" one-tap preset (/dashboard?preset=chai#split): ₹40 between 4.
   const presetDone = useRef(false);
   useEffect(() => {
     if (presetDone.current || new URLSearchParams(window.location.search).get("preset") !== "chai") return;

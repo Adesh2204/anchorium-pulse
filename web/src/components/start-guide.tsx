@@ -71,7 +71,7 @@ export function StartGuide({ appUrl, gas }: { appUrl: string; gas: Record<GasAct
             <Step n={3} title="Mint a practice ID, then try everything">
               <p>
                 Tap <Link href="/profile" className="text-pulse-300 underline underline-offset-2">Profile</Link>, mint a practice name, turn on
-                payments, then pay, split or open an escrow from the <Link href="/" className="text-pulse-300 underline underline-offset-2">dashboard</Link>.
+                payments, then pay, split or open an escrow from the <Link href="/dashboard" className="text-pulse-300 underline underline-offset-2">dashboard</Link>.
               </p>
             </Step>
           </ol>
@@ -166,9 +166,15 @@ export function StartGuide({ appUrl, gas }: { appUrl: string; gas: Record<GasAct
       </Card>
 
       <p className="text-xs leading-relaxed text-mist-500">
-        Privacy: we record which steps of this guide people reach (visit, wallet connected, ID found, payments turned on, first payment,
-        link shared) with your public wallet address, a random browser id and the invite name you came from. No cookies, no IP
-        addresses, nothing sold or shared. Your .ai name appears on the Early testers wall only if you tick the box.
+        Privacy: when you sign in we store only the sign-in method (wallet, Google or GitHub), that method&apos;s account id, your wallet
+        address in lower case (wallet sign-ins only) and when you first and last signed in. Never your email, a hash of it, or your name:
+        your name stays in the session cookie in your own browser. We also record which steps of this guide people reach with your public
+        wallet address, a random browser id and the invite name you came from, and keep a short-lived hash of your IP for rate limiting.
+        Nothing is sold or shared. Your .ai name appears on the Early testers wall only if you tick the box.{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-mist-300">
+          Full privacy note
+        </Link>
+        .
       </p>
     </div>
   );

@@ -29,8 +29,9 @@ including after the owner renounces ownership while the hub is paused (tested).
 
 ## Slither (v0.11.x, 102 detectors, `lib/`, `test/` and `script/` filtered)
 
-**Result: 0 High, 0 Medium.** Two High/Medium false positives are suppressed inline, each with a justification
-comment in the source:
+**Re-run 2026-12-01 (Slither 0.11.x, Foundry v1.10.1):** 1 High, 3 Medium, 6 Low, 2 Informational. Every High and
+Medium is a false positive, triaged below with a justification comment in the source. (Newer Slither versions print
+them despite the inline `slither-disable` comments.)
 
 | Detector | Severity | Location | Why it is a false positive |
 |---|---|---|---|
@@ -50,8 +51,25 @@ Reproduce: `slither . --filter-paths "lib/|test/|script/"`
 ## Coverage
 
 `forge coverage --no-match-path "test/fork/*"` → `AgentPayHub.sol`: **100% lines (227/227), 99.6% statements,
-98.1% branches, 100% functions.** The fork test adds 7 passing tests against the real Agent ID, USDT and
-Chainlink contracts.
+98.1% branches, 100% functions.** (Re-checked 2026-12-01: unchanged.) The fork suite adds 7 tests against the real
+Agent ID, USDT and Chainlink contracts. They run only with `BSC_RPC_URL`, `FORK_AGENT_HOLDER` and
+`FORK_AGENT_HOLDER_2` set (two real Agent ID holder addresses) and are skipped otherwise.
+
+## Mainnet notes
+
+- **Pause never traps escrow.** `pause()` blocks new instant payments, escrows and split shares. `releaseEscrow`,
+  `cancelEscrowByPayee` and `refundExpiredEscrow` have no `whenNotPaused`, and an expired escrow can be refunded to
+  its payer by any Agent ID holder, so funds can always leave.
+- **External dependency (accepted, Medium).** Every exit calls `agentId.balanceOf(msg.sender)`. If the SPACE ID
+  Agent ID contract were ever paused, upgraded or self-destructed so that `balanceOf` reverts, open escrows could not
+  be released or refunded until it works again. We can't remove this without dropping the identity gate. Mitigation:
+  keep escrows short and small during the beta (UI caps), and watch the Agent ID contract.
+- **Owner.** The deployer wallet is the owner at deploy time. The contract uses `Ownable2Step`, so moving it to a
+  safer wallet (e.g. a Safe multisig) takes two transactions and can't go to a mistyped address:
+  1. Current owner: `cast send <HUB> "transferOwnership(address)" <NEW_OWNER> --account deployer --rpc-url bsc`
+  2. New owner accepts: `cast send <HUB> "acceptOwnership()" --account <new> --rpc-url bsc` (from a Safe: a
+     transaction calling `acceptOwnership()` on the hub).
+  Until step 2, the old owner stays in control and `pendingOwner()` shows the new address.
 
 ## Known limitations
 

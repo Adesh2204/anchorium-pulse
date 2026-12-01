@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // One Worker serves the landing page, the dashboard and every /api route (built by @opennextjs/cloudflare).
+  "name": "anchorium-pulse",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-20",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse" }],
+  "observability": { "enabled": true },
+  // Plain config. Secrets (MONGODB_URI, AUTH_SECRET, AUTH_<PROVIDER>_ID/SECRET) are set with `wrangler secret put`.
+  "vars": {
+    "NEXT_PUBLIC_CHAIN_MODE": "mainnet",
+    "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse.anchorium-pulse-web.workers.dev",
+    "MONGODB_DB_NAME": "anchorium_pulse"
+  }
+}
