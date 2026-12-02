@@ -13,7 +13,7 @@ import { chainDeadline, fetchQuote, txPhaseLabel, useMe, useQuote, useRecipient,
 import { COIN_META, coinAddress } from "@/lib/coins";
 import { hubCalldata, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
-import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
+import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField, NetworkFeeLine } from "./form-parts";
 import { usePrefs } from "./prefs";
 import { useToast } from "./toast";
 import { Button, CopyButton, Field, Segmented, Sheet, useCopy } from "./ui";
@@ -175,6 +175,7 @@ export function SplitForm() {
           <Terminal className="size-5" aria-hidden /> Copy baw CLI
         </Button>
       </div>
+      {cfg.hub ? <NetworkFeeLine action="splitCreate" /> : null}
       <Sheet open={!!created} onClose={() => setCreated(null)} title={`Split #${created?.id ?? ""} created`} description={created?.summary}>
         <div className="space-y-3">
           <p className="text-sm text-mist-300">Send this link to everyone who owes a share. They pay in one tap from their own Agent ID wallet.</p>

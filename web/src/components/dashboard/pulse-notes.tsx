@@ -9,8 +9,10 @@ import { useApp } from "../app-context";
 import { useUi } from "../providers";
 import { useToast } from "../toast";
 import { TrustBadge } from "../trust-badge";
-import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { cx, useCopy } from "../ui";
+
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
 
 const rowAction = "inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-mist-200 transition-colors hover:bg-white/[0.05] hover:text-mist-50";
 
@@ -44,17 +46,13 @@ export function PulseNotes({ className }: { className?: string }) {
       <ul className="mt-1 divide-y divide-white/[0.06]">
         <Row
           name="AgentPayHub"
-          detail={<span className="font-mono text-xs">{cfg.hub ? shortAddress(cfg.hub) : "Not deployed"}</span>}
+          detail={cfg.hub ? <span className="font-mono text-xs">{shortAddress(cfg.hub)}</span> : "Launching soon"}
           action={
-            explorer ? (
-              <a href={explorer} target="_blank" rel="noopener noreferrer" className={rowAction} aria-label="AgentPayHub on BscScan">
-                BscScan <ArrowUpRight className="size-3.5" aria-hidden />
-              </a>
-            ) : (
+            !cfg.hub ? null : (
+              <span className="flex shrink-0 items-center">
               <button
                 type="button"
                 className={rowAction}
-                disabled={!cfg.hub}
                 aria-label="Copy the AgentPayHub address"
                 onClick={async () => {
                   if (!cfg.hub) return;
@@ -65,6 +63,12 @@ export function PulseNotes({ className }: { className?: string }) {
                 {copied ? <Check className="size-3.5 text-pulse-300" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
                 {copied ? "Copied" : "Copy"}
               </button>
+              {explorer ? (
+                <a href={explorer} target="_blank" rel="noopener noreferrer" className={rowAction} aria-label="AgentPayHub on BscScan">
+                  BscScan <ArrowUpRight className="size-3.5" aria-hidden />
+                </a>
+              ) : null}
+              </span>
             )
           }
         />

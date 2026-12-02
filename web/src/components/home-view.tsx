@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { AgentConsole } from "./dashboard/agent-console";
 import { Composer } from "./dashboard/composer";
 import { LiveStats, NewMenu, Wordmark } from "./dashboard/header";
@@ -19,13 +19,15 @@ const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 0.06}s` });
  * The dashboard. Phones read it top to bottom (overview, composer, rails, escrows, agent session, notes, how it
  * works); from 1280px the composer, agent session and notes move to a right-hand column.
  */
-export function HomeView() {
+export function HomeView({ account }: { account?: ReactNode } = {}) {
   const toast = useToast();
   const [tab, setTab] = useState<ComposerTab>("pay");
 
   useEffect(() => {
     const fromHash = window.location.hash.replace("#", "");
-    if (TAB_IDS.includes(fromHash as ComposerTab)) setTab(fromHash as ComposerTab);
+    const fromQuery = new URLSearchParams(window.location.search).get("tab");
+    const wanted = TAB_IDS.includes(fromQuery as ComposerTab) ? fromQuery : fromHash;
+    if (TAB_IDS.includes(wanted as ComposerTab)) setTab(wanted as ComposerTab);
   }, []);
 
   const select = useCallback(
@@ -46,6 +48,11 @@ export function HomeView() {
     <DashboardContext.Provider value={value}>
       <div className="flex flex-col gap-10 xl:grid xl:grid-cols-[minmax(0,1fr)_400px] xl:items-start xl:gap-8 2xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-12">
+          {account ? (
+            <div className="order-0 min-w-0 animate-rise xl:-mb-6" style={rise(0)}>
+              {account}
+            </div>
+          ) : null}
           <section aria-label="Overview" className="order-1 min-w-0 animate-rise" style={rise(0)}>
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
               <Wordmark />

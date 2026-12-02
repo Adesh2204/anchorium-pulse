@@ -5,8 +5,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useUi } from "../providers";
 import { cx } from "../ui";
-import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { SectionHeader, useDashboard, type ComposerTab } from "./shared";
+
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
 
 type Rail = {
   id: string;
@@ -14,7 +16,7 @@ type Rail = {
   line: string;
   detail: string;
   icon: LucideIcon;
-  go: { tab: ComposerTab } | { href: string; label: string } | { guide: true };
+  go: { tab: ComposerTab } | { href: string; label: string } | { guide: true } | { soon: true };
 };
 
 const RAILS: Rail[] = [
@@ -28,18 +30,15 @@ const RAILS: Rail[] = [
     go: { tab: "escrow" },
   },
   { id: "split", name: "Split Bill", line: "One link; 2 to 50 people each pay a share.", detail: "Closes when all have paid", icon: SplitIcon, go: { tab: "split" } },
-  ...(GUEST_CHECKOUT_ENABLED
-    ? [
-        {
-          id: "guest",
-          name: "Guest Checkout",
-          line: "The buyer has no wallet. A verified sponsor pays on-chain.",
-          detail: "Buyer settles off-chain",
-          icon: HeartHandshake,
-          go: { href: "/checkout", label: "Open the shop" },
-        } satisfies Rail,
-      ]
-    : []),
+  {
+    id: "guest",
+    name: "Guest Checkout",
+    line: "The buyer has no wallet. A verified sponsor pays on-chain.",
+    detail: "Buyer settles off-chain",
+    icon: HeartHandshake,
+    // Not open on mainnet yet: the card stays, without a link.
+    go: GUEST_CHECKOUT_ENABLED ? { href: "/checkout", label: "Open the shop" } : { soon: true },
+  },
   {
     id: "agent",
     name: "AI Agent CLI",
@@ -119,6 +118,16 @@ export function PaymentRails() {
                   }
                 />
               </Link>
+            );
+          } else if ("soon" in r.go) {
+            control = (
+              <div className={cx(cardClass, "border-white/[0.06] bg-ink-900")} aria-disabled="true">
+                <RailBody
+                  rail={r}
+                  active={false}
+                  action={<span className="rounded-full border border-pulse-400/30 px-2 py-0.5 text-xs font-medium text-pulse-300">Coming soon</span>}
+                />
+              </div>
             );
           } else {
             control = (

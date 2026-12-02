@@ -9,6 +9,9 @@ import { findOrderByEscrow } from "./orderStore";
 import { ORDER_MEMO_PREFIX } from "./orders-shared";
 import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 export { MODE_HEADLINE, MODE_LABEL, receiptQuery, type ReceiptMode } from "./receipt-shared";
 
 export type ReceiptData = {
@@ -88,7 +91,7 @@ async function escrowMemo(cfg: AppConfig, hub: Address, id: bigint, toBlock: big
 
 /** Reads the hub event(s) of `tx` and returns verified receipt data, or an unverified preview from the params. */
 export async function loadReceipt(cfg: AppConfig, q: URLSearchParams): Promise<ReceiptData> {
-  const chainLabel = cfg.mode === "local" ? "Local Anvil" : cfg.chainName;
+  const chainLabel = !IS_MAINNET_BUILD && cfg.mode === "local" ? "Local Anvil" : cfg.chainName;
   const txRaw = q.get("tx");
   const txHash = txRaw && /^0x[0-9a-fA-F]{64}$/.test(txRaw) ? (txRaw as Hex) : null;
 

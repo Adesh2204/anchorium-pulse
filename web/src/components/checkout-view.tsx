@@ -65,6 +65,9 @@ import { useToast } from "./toast";
 import { TrustBadge } from "./trust-badge";
 import { Button, Card, Field, FilterPills, Pill, Segmented, Sheet, Skeleton, cx, inputClass } from "./ui";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 const ICONS: Record<CatalogIcon, LucideIcon> = {
   sparkles: Sparkles,
   key: KeyRound,
@@ -542,7 +545,7 @@ function ConnectPanel({
               </div>
             )}
             <p className="text-xs leading-relaxed text-mist-500">
-              {cfg.mode === "local"
+              {(!IS_MAINNET_BUILD && cfg.mode === "local")
                 ? "Local demo: the relay is a test merchant on your Anvil chain, so nothing is bought on the external website."
                 : "After the escrow is released, the relay completes the purchase on the website."}
             </p>

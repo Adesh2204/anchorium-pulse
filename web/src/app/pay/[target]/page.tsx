@@ -8,6 +8,9 @@ import { shortAddress } from "@/lib/format";
 import { NOT_ACTIVATED_MESSAGE } from "@/lib/quote.server";
 import { getUpiPayee } from "@/lib/upi.server";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 type Props = { params: Promise<{ target: string }> };
 
 type Resolution = { kind: "ok"; profile: PublicProfile } | { kind: "inactive" } | { kind: "error"; message: string };
@@ -19,7 +22,7 @@ async function resolve(rawTarget: string): Promise<Resolution> {
     const profile = await resolveOptedIn(cfg, rawTarget);
     return profile ? { kind: "ok", profile } : { kind: "inactive" };
   } catch {
-    return { kind: "error", message: cfg.mode === "local" ? "Can't reach the local chain. Is Anvil running?" : "Can't reach the chain right now." };
+    return { kind: "error", message: !IS_MAINNET_BUILD && cfg.mode === "local" ? "Can't reach the local chain. Is Anvil running?" : "Can't reach the chain right now." };
   }
 }
 

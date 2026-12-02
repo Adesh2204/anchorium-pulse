@@ -15,17 +15,17 @@ type Line = { kind: "you" | "agent" | "cmd" | "out"; text: string; step: number 
 /** The documented SKILL.md flow as a terminal session, with placeholders only. No wallet, chain or real person is involved. */
 function script(hub: string): Line[] {
   return [
-    { kind: "you", text: "Pay <their-name>.ai ₹<amount> for <note>.", step: 0 },
+    { kind: "you", text: "Pay friend.ai ₹50 for lunch.", step: 0 },
     { kind: "agent", text: "Loading the Anchorium Pulse skill. Checking Developer Mode first.", step: 0 },
     { kind: "cmd", text: "baw wallet settings --json", step: 0 },
     { kind: "out", text: "devMode.enabled: true", step: 0 },
-    { kind: "cmd", text: 'curl -s "$APP/api/quote?action=pay&fiat=INR&amount=<amount>&recipient=<their-name>.ai&token=NATIVE"', step: 1 },
-    { kind: "out", text: "recipient <their-name>.ai · verified Agent ID · active", step: 1 },
-    { kind: "out", text: "₹<amount> ≈ $<usd> at the live rate", step: 1 },
+    { kind: "cmd", text: 'curl -s "$APP/api/quote?action=pay&fiat=INR&amount=50&recipient=friend.ai&token=NATIVE"', step: 1 },
+    { kind: "out", text: "recipient friend.ai · verified Agent ID · active", step: 1 },
+    { kind: "out", text: "₹50 ≈ $<usd> at the live rate", step: 1 },
     { kind: "agent", text: "The quote came back with the exact payInstant calldata.", step: 2 },
     { kind: "cmd", text: `baw contract-call preview --to ${hub} --value … --inputData 0x… --json`, step: 3 },
     { kind: "out", text: "ok · requestId <id>", step: 3 },
-    { kind: "agent", text: "Preview checks out: ₹<amount> to <their-name>.ai, final once sent. Reply yes to pay.", step: 3 },
+    { kind: "agent", text: "Preview checks out: ₹50 to friend.ai, final once sent. Reply yes to pay.", step: 3 },
     { kind: "you", text: "yes", step: 4 },
     { kind: "cmd", text: "baw contract-call execute --requestId <id> --json", step: 4 },
     { kind: "out", text: "PaymentSent · tx <tx-hash>", step: 4 },
@@ -133,7 +133,7 @@ export function AgentConsole({ className }: { className?: string }) {
           <h2 id="agent-console-title" className="text-lg font-semibold text-mist-50">
             Agent session
           </h2>
-          <p className="mt-0.5 text-[13px] text-mist-400">Example of an AI agent paying with the baw CLI (placeholders, not a real payment)</p>
+          <p className="mt-0.5 text-[13px] text-mist-400">Example · an AI agent pays friend.ai ₹50 with the baw CLI (not a real payment)</p>
         </div>
         {reduced ? null : (
           <div className="flex shrink-0 items-center gap-1">

@@ -45,6 +45,9 @@ import {
 } from "./orders-shared";
 import { estimateNetworkFee, getCoinPrices, getFxRates } from "./pricing.server";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 /**
  * Guest Checkout domain logic. The chain is the source of truth: an order only moves to ESCROW_LOCKED, COMPLETED,
  * REFUNDED or CANCELLED after AgentPayHub.getEscrow (and the escrow's own transaction) confirm it. Client-reported
@@ -58,7 +61,7 @@ const RECENT_MS = 24 * 3600 * 1000;
 const MAX_OPEN_ORDERS = 300;
 
 function chainDown(cfg: AppConfig): string {
-  return cfg.mode === "local"
+  return !IS_MAINNET_BUILD && cfg.mode === "local"
     ? "Can't reach the local chain. Is Anvil running, with ./contracts/script/local-dev.sh deployed?"
     : "Can't reach the chain right now. Please try again shortly.";
 }
@@ -194,7 +197,7 @@ async function loadMarket(cfg: AppConfig): Promise<Market> {
       primaryKey: null,
       unavailable:
         cfg.mode === "mainnet"
-          ? "The Demo Shop isn't set up on this deployment (set NEXT_PUBLIC_DEMO_MERCHANT)."
+          ? "Guest Checkout isn't set up on this deployment (set NEXT_PUBLIC_DEMO_MERCHANT)."
           : "No demo merchants in contracts/deployments/31337.json. Re-run ./contracts/script/local-dev.sh.",
     };
   }
@@ -203,7 +206,7 @@ async function loadMarket(cfg: AppConfig): Promise<Market> {
   return {
     merchants,
     primaryKey: cfg.demoMerchant ? merchantKey(cfg.demoMerchant) : null,
-    unavailable: merchants.length ? null : "No Demo Shop merchant has opted in to an Anchorium Pulse profile yet.",
+    unavailable: merchants.length ? null : "No Guest Checkout seller has opted in to an Anchorium Pulse profile yet.",
   };
 }
 
@@ -335,7 +338,7 @@ async function priceOrder(cfg: AppConfig, body: Record<string, unknown>): Promis
   if (!token) return fail(400, `token must be one of ${COINS.join(", ")}.`);
   const tokenAddress = coinAddress(cfg.tokens, token);
   if (!tokenAddress) {
-    return fail(400, cfg.mode === "local" ? `${COIN_META[token].label} isn't deployed on this local chain. Re-run ./contracts/script/local-dev.sh.` : `${COIN_META[token].label} isn't configured on this network.`);
+    return fail(400, (!IS_MAINNET_BUILD && cfg.mode === "local") ? `${COIN_META[token].label} isn't deployed on this local chain. Re-run ./contracts/script/local-dev.sh.` : `${COIN_META[token].label} isn't configured on this network.`);
   }
   if (!cfg.hub) return fail(503, "The hub isn't configured on this server yet.");
 
@@ -355,7 +358,7 @@ async function priceOrder(cfg: AppConfig, body: Record<string, unknown>): Promis
   if (!allowed) {
     return fail(409, `${COIN_META[token].label} is quote-ready but not enabled on this hub yet (the hub owner enables it with setTokenAllowed). Pick another coin.`);
   }
-  if (!market.merchants.length) return fail(503, market.unavailable ?? "The Demo Shop is unavailable.");
+  if (!market.merchants.length) return fail(503, market.unavailable ?? "Guest Checkout is unavailable.");
 
   const [fx, prices] = await Promise.all([getFxRates(), getCoinPrices(cfg)]);
   let merchant: MarketMerchant | null;

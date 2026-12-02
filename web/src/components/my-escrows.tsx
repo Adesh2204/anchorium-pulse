@@ -19,6 +19,9 @@ import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
 import { useToast } from "./toast";
 import { Button, FilterPills, IconButton, Skeleton, cx, useCopy } from "./ui";
 
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
+
 type Filter = "all" | "pay" | "receive" | "soon" | "expired";
 const SOON_SEC = 3600;
 
@@ -126,6 +129,7 @@ function Notice({ children, actions }: { children: ReactNode; actions?: ReactNod
 function useOpenGuestOrders() {
   return useQuery({
     queryKey: ["desk-open-count"],
+    enabled: GUEST_CHECKOUT_ENABLED,
     refetchInterval: 30_000,
     retry: 0,
     queryFn: async () => (await apiJson<DeskResponse>("/api/orders?scope=desk")).open.length,
@@ -236,7 +240,12 @@ export function MyEscrows() {
   }
 
   const lockEscrow = () => select("escrow", { scroll: true, announce: true });
-  const guestLine = (
+  const guestLine = !GUEST_CHECKOUT_ENABLED ? (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-5 py-3 text-[13px]">
+      <span className="text-mist-400">Guest Checkout and the Sponsor Desk open after launch.</span>
+      <span className="rounded-full border border-pulse-400/30 px-2 py-0.5 text-xs font-medium text-pulse-300">Coming soon</span>
+    </div>
+  ) : (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-5 py-3 text-[13px]">
       <span className="text-mist-400">
         {guests.data === undefined
@@ -268,6 +277,13 @@ export function MyEscrows() {
         >
           Connect a wallet to see the escrows you pay or receive, each with its deadline and a one-tap release.
         </Notice>
+        {guestLine}
+      </>,
+    );
+  } else if (!cfg.hub) {
+    body = panel(
+      <>
+        <Notice>Your escrows show up here once payments open: each with its deadline and a one-tap release.</Notice>
         {guestLine}
       </>,
     );

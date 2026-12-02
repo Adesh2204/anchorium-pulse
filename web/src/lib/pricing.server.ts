@@ -1,7 +1,7 @@
 import { parseEther } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { getPublicClient } from "./chain.server";
-import { COINS, type Coin } from "./coins";
+import { COINS, COIN_META, type Coin } from "./coins";
 import { MAINNET_PUBLIC_RPCS, MAINNET_REFERENCE_RPC } from "./config.server";
 import type { AppConfig } from "./config-types";
 import type { Fiat } from "./fiat";
@@ -89,7 +89,7 @@ export async function getNativeUsdE8(cfg: AppConfig): Promise<NativePrice> {
       if (usdE8 > 0n) {
         result = {
           usdE8,
-          source: cfg.mode === "local" ? "hub oracle (local mock feed)" : "hub oracle (Chainlink)",
+          source: (!IS_MAINNET_BUILD && cfg.mode === "local") ? "hub oracle (local mock feed)" : "hub oracle (Chainlink)",
           fetchedAt: Date.now(),
           fallback: false,
         };
@@ -110,20 +110,19 @@ export async function getNativeUsdE8(cfg: AppConfig): Promise<NativePrice> {
 
 // ───────────────────────────── multi-coin spot prices ─────────────────────────────
 
+// Build-time flag, declared here so a mainnet build drops the other coins' price sources (it only settles BNB + USDT).
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 /** Price API ids. "binancecoin" is CoinGecko's id for the chain's native gas coin (an API key, never shown in the UI). */
-const GECKO_IDS: Record<Coin, string> = {
-  USDT: "tether",
-  NATIVE: "binancecoin",
-  USDC: "usd-coin",
-  BTC: "bitcoin",
-  SOL: "solana",
-  NEAR: "near",
-  ETH: "ethereum",
-};
+const GECKO_IDS: Partial<Record<Coin, string>> = IS_MAINNET_BUILD
+  ? { USDT: "tether", NATIVE: "binancecoin" }
+  : { USDT: "tether", NATIVE: "binancecoin", USDC: "usd-coin", BTC: "bitcoin", SOL: "solana", NEAR: "near", ETH: "ethereum" };
 /** Second source (Coinbase public exchange rates) for the coins it lists. */
-const COINBASE_CODES: Partial<Record<Coin, string>> = { USDT: "USDT", USDC: "USDC", BTC: "BTC", SOL: "SOL", NEAR: "NEAR", ETH: "ETH" };
-/** Last-resort prices, flagged as fallback wherever they are used (late-2026 levels). */
-const FALLBACK_USD: Record<Exclude<Coin, "NATIVE">, number> = { USDT: 1, USDC: 1, BTC: 60_000, SOL: 71, NEAR: 3, ETH: 1_650 };
+const COINBASE_CODES: Partial<Record<Coin, string>> = IS_MAINNET_BUILD
+  ? { USDT: "USDT" }
+  : { USDT: "USDT", USDC: "USDC", BTC: "BTC", SOL: "SOL", NEAR: "NEAR", ETH: "ETH" };
+/** Last-resort prices for test chains only, flagged as fallback wherever they are used. Mainnet has none. */
+const FALLBACK_USD: Partial<Record<Coin, number>> = IS_MAINNET_BUILD ? {} : { USDT: 1, USDC: 1, BTC: 60_000, SOL: 71, NEAR: 3, ETH: 1_650 };
 
 type Spot = { usd: Partial<Record<Coin, number>>; source: Partial<Record<Coin, string>>; fetchedAt: number };
 let spotCache: Spot | null = null;
@@ -136,10 +135,11 @@ export async function getSpotPrices(): Promise<Spot> {
     const usd: Spot["usd"] = {};
     const source: Spot["source"] = {};
     try {
-      const ids = COINS.map((c) => GECKO_IDS[c]).join(",");
+      const ids = COINS.map((c) => GECKO_IDS[c]).filter(Boolean).join(",");
       const j = (await getJson(`https://api.coingecko.com/api/v3/simple/price?ids=${ids}&vs_currencies=usd`)) as Record<string, { usd?: unknown }>;
       for (const c of COINS) {
-        const v = j?.[GECKO_IDS[c]]?.usd;
+        const id = GECKO_IDS[c];
+        const v = id ? j?.[id]?.usd : undefined;
         if (validRate(v)) {
           usd[c] = v;
           source[c] = "coingecko";
@@ -193,12 +193,12 @@ export async function getCoinPrices(cfg: AppConfig): Promise<Record<Coin, CoinPr
     const live = spot.usd[coin];
     if (coin === "NATIVE") {
       out.NATIVE = { usdE8: native.usdE8, source: native.source, fallback: native.fallback, fetchedAt: native.fetchedAt, spotUsd: validRate(live) ? live : null };
-    } else if (coin === "USDT" || coin === "USDC") {
+    } else if (COIN_META[coin].stable) {
       out[coin] = { usdE8: 100_000_000n, source: "1:1 USD peg", fallback: false, fetchedAt: spot.fetchedAt, spotUsd: validRate(live) ? live : null };
     } else if (validRate(live)) {
       out[coin] = { usdE8: BigInt(Math.round(live * 1e8)), source: spot.source[coin] ?? "coingecko", fallback: false, fetchedAt: spot.fetchedAt, spotUsd: live };
     } else {
-      out[coin] = { usdE8: BigInt(Math.round(FALLBACK_USD[coin] * 1e8)), source: "fallback (offline)", fallback: true, fetchedAt: Date.now(), spotUsd: null };
+      out[coin] = { usdE8: BigInt(Math.round((FALLBACK_USD[coin] ?? 0) * 1e8)), source: "fallback (offline)", fallback: true, fetchedAt: Date.now(), spotUsd: null };
     }
   }
   return out;
@@ -267,7 +267,7 @@ export const ACTION_GAS = {
 } as const;
 export type GasAction = keyof typeof ACTION_GAS;
 
-export type GasCost = { native: number; inr: number; gasPriceGwei: number; source: string };
+export type GasCost = { native: number; inr: number; gasPriceGwei: number; source: string; fallback: boolean };
 
 /** Network fee of one action in the native coin and in ₹, at the live gas price (mainnet reference off-mainnet). */
 export async function estimateActionGas(cfg: AppConfig, actions: GasAction[]): Promise<Record<GasAction, GasCost> | null> {
@@ -277,7 +277,13 @@ export async function estimateActionGas(cfg: AppConfig, actions: GasAction[]): P
     for (const a of actions) {
       const nativeAmt = Number(ACTION_GAS[a] * gas.wei) / 1e18;
       const usd = nativeAmt * (Number(native.usdE8) / 1e8);
-      out[a] = { native: nativeAmt, inr: Math.round(usd * fx.perUsd.INR * 100) / 100, gasPriceGwei: Number(gas.wei) / 1e9, source: gas.source };
+      out[a] = {
+        native: nativeAmt,
+        inr: Math.round(usd * fx.perUsd.INR * 100) / 100,
+        gasPriceGwei: Number(gas.wei) / 1e9,
+        source: gas.source,
+        fallback: gas.fallback || native.fallback || fx.fallback,
+      };
     }
     return out;
   } catch {

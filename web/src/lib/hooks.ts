@@ -208,8 +208,10 @@ export type Stats = {
 };
 
 export function useStats() {
+  const { cfg } = useApp();
   return useQuery({
-    queryKey: ["stats"],
+    queryKey: ["stats", cfg.hub],
+    enabled: !!cfg.hub,
     refetchInterval: 15_000,
     retry: 0,
     queryFn: async (): Promise<Stats> => {
@@ -273,6 +275,8 @@ export type Quote = {
     nativeUsd: number | null;
     priceSource: string | null;
     fallback: boolean;
+    /** When the oldest of the FX rate and coin price was read (ISO time). */
+    fetchedAt?: string;
   };
   warnings: string[];
 };

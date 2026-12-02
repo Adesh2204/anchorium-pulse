@@ -124,7 +124,8 @@ export function getAppConfig(): AppConfig {
   const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
   const merchantOverride = normaliseMerchant(env("NEXT_PUBLIC_DEMO_MERCHANT"));
 
-  if (mode === "mainnet") {
+  // In a mainnet build the first test is the literal `true`, so everything after this branch (local Anvil) is dropped.
+  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet" || mode === "mainnet") {
     const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
     const rpcUrls = rpcList(env("NEXT_PUBLIC_RPC_URL"), MAINNET_PUBLIC_RPCS);
     return {
