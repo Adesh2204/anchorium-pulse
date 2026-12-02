@@ -11,9 +11,6 @@ import { PulseBell } from "./pulse-bell";
 import { cx } from "./ui";
 import { WalletButton } from "./wallet-button";
 
-// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /**
  * Page frame: icon rail (desktop) or docked tab bar (phone), a sticky top bar with the Live Pulse timeline,
  * activity bell and wallet, then the page. The dashboard gets the full-width canvas; other pages keep a reading width.
@@ -49,7 +46,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogoMark className="mt-0.5 size-4 shrink-0" />
             <p>
               Anchorium Pulse · Payments are final once confirmed on-chain. Zero protocol fee, no yield, no custody of your keys. Fiat amounts are receipt
-              labels; you settle in {IS_MAINNET_BUILD ? "BNB or USDT" : "USDT, Native, USDC, BTC, SOL, NEAR or ETH"}.
+              labels; you settle in {(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? "BNB or USDT" : "USDT, Native, USDC, BTC, SOL, NEAR or ETH"}.
             </p>
           </div>
         </footer>

@@ -2,9 +2,6 @@ import { createConfig, createConnector, fallback, http, injected, mock, type Cre
 import { chainFromConfig } from "./chains";
 import type { AppConfig, TestAccount } from "./config-types";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /**
  * Local-only connector for a pre-funded Anvil account. It forwards eth_sendTransaction to Anvil, which signs with
  * its own unlocked dev account, so the web app never sees or stores a private key.
@@ -106,7 +103,7 @@ export function makeWagmiConfig(cfg: AppConfig) {
   guardWalletAnnouncements();
   const chain = chainFromConfig(cfg);
   const connectors: CreateConnectorFn[] = [safeInjected()];
-  if (!IS_MAINNET_BUILD && cfg.mode === "local") connectors.push(...cfg.testAccounts.map(anvilAccount));
+  if (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") connectors.push(...cfg.testAccounts.map(anvilAccount));
   return createConfig({
     chains: [chain],
     connectors,
@@ -122,4 +119,4 @@ export function makeWagmiConfig(cfg: AppConfig) {
   });
 }
 
-export const isAnvilConnector = (id: string | undefined) => !IS_MAINNET_BUILD && !!id && id.startsWith("anvil-");
+export const isAnvilConnector = (id: string | undefined) => !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && !!id && id.startsWith("anvil-");

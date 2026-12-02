@@ -22,14 +22,22 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - name: Lint (tsc, unused code)
+        run: npm run lint
       - run: npm run typecheck
       - run: npm run test:unit
-      # A real mainnet build with placeholder (non-secret) values, then a grep that fails on sample names, mock
-      # contracts or testnet code in the output (scripts/check-prod-bundle.mjs).
-      - name: Mainnet build + forbidden-content check
+      # The production build (static pages, BSC mainnet) with the same public values as wrangler.jsonc, then the API
+      # Worker bundle, then a grep that fails on sample names, mock contracts, testnet code or credentials in either.
+      - name: Mainnet build
         env:
-          NEXT_PUBLIC_CHAIN_MODE: mainnet
           NEXT_PUBLIC_SITE_URL: https://anchorium-pulse.anchorium-pulse-web.workers.dev
-          NEXT_PUBLIC_HUB_ADDRESS: "0x0000000000000000000000000000000000000001"
-          NEXT_PUBLIC_DEPLOY_BLOCK: "1"
-        run: npm run build:mainnet-check
+          NEXT_PUBLIC_RPC_URL: https://bsc-rpc.publicnode.com
+        run: npm run build
+      - name: API Worker bundle
+        run: npx wrangler deploy --dry-run --outdir ../worker-dist
+      - name: Forbidden-content check (pages + Worker)
+        run: node scripts/check-prod-bundle.mjs out ../worker-dist
+      - name: Bundle size
+        run: |
+          du -sh out ../worker-dist
+          gzip -c ../worker-dist/index.js | wc -c | awk '{ printf "Worker gzip: %.1f KiB\n", $1/1024; if ($1 > 1048576) { print "Worker over 1 MiB gzip"; exit 1 } }'

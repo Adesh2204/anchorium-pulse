@@ -1,14 +1,12 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { getAddress, isAddress, type Address } from "viem";
-import { COINS, type CoinAddresses } from "./coins";
-import type { AppConfig, TestAccount } from "./config-types";
+import type { CoinAddresses } from "./coins";
+import type { AppConfig } from "./config-types";
 
 /** Official BSC mainnet contracts (verified on-chain, see contracts/docs/DESIGN_NOTES.md). */
 export const MAINNET_AGENT_ID: Address = "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F";
 export const MAINNET_USDT: Address = "0x55d398326f99059fF775485246999027B3197955";
 /**
- * Mainnet launches with BNB and USDT only: the two coins the hub's constructor allowlists (decision 2026-12-01).
+ * Mainnet settles BNB and USDT only: the two coins the hub's constructor allowlists (decision 2026-12-01).
  * Adding a coin later = verify its address, have the owner call setTokenAllowed(token, true), then list it here.
  */
 export const MAINNET_TOKENS: CoinAddresses = {
@@ -20,10 +18,8 @@ export const MAINNET_TOKENS: CoinAddresses = {
  * front; the rest stay as fallbacks so one dead endpoint never takes the app down.
  */
 export const MAINNET_PUBLIC_RPCS = ["https://bsc-rpc.publicnode.com", "https://bsc.drpc.org", "https://bsc-dataseed.bnbchain.org"];
-const DEFAULT_MAINNET_RPC = MAINNET_PUBLIC_RPCS[0];
-/** Public mainnet RPC used for read-only reference data (the gas price behind the network-fee estimate) in local mode. */
-export const MAINNET_REFERENCE_RPC = DEFAULT_MAINNET_RPC;
-const DEFAULT_LOCAL_RPC = "http://127.0.0.1:8545";
+/** Public mainnet RPC used for read-only reference data (gas price, Chainlink price) even on a local fork. */
+export const MAINNET_REFERENCE_RPC = MAINNET_PUBLIC_RPCS[0];
 
 /** Runtime env read. Dynamic key access keeps Next.js from inlining build-time values. */
 function env(name: string): string | undefined {
@@ -31,217 +27,53 @@ function env(name: string): string | undefined {
   return value !== undefined && value.trim() !== "" ? value.trim() : undefined;
 }
 
-/** Primary (env) first, then the public list, without duplicates. */
-function rpcList(primary: string | undefined, publics: string[]): string[] {
-  return [...new Set([primary, ...publics].filter((u): u is string => !!u))];
-}
-
 function toAddress(value: unknown): Address | null {
   return typeof value === "string" && isAddress(value) ? getAddress(value) : null;
 }
 
-/** "0xabc…:chai,0xdef…:priya" → TestAccount[] */
-function parseTestAccounts(raw: string | undefined): TestAccount[] {
-  if (!raw) return [];
-  const accounts: TestAccount[] = [];
-  raw.split(",").forEach((entry, index) => {
-    const [address, handle = ""] = entry.split(":");
-    const parsed = toAddress(address?.trim());
-    if (parsed) accounts.push({ index, address: parsed, handle: handle.trim() });
-  });
-  return accounts;
-}
-
-type LocalDeployments = {
-  AgentPayHub?: string;
-  agentId?: string;
-  usdt?: string;
-  tokens?: Record<string, string>;
-  demoMerchants?: string[];
-  deployBlock?: number | string;
-  rpcUrl?: string;
-  testAccounts?: { index?: number; address?: string; handle?: string }[];
-  demoMerchant?: string;
-  demoSponsor?: string;
-};
-
-/** "chai.ai", "@chai" or an address → "chai" / checksummed address; anything else → null. */
-function normaliseMerchant(value: string | undefined): string | null {
-  const v = value?.trim().replace(/^@/, "") ?? "";
-  if (!v) return null;
-  if (isAddress(v)) return getAddress(v);
-  const handle = v.replace(/\.ai$/i, "");
-  return /^[a-z0-9-]{1,63}$/i.test(handle) ? handle.toLowerCase() : null;
-}
-
-/** Coin → address map from a deployments file (unknown keys and bad addresses dropped; USDT falls back to `usdt`). */
-function tokensFrom(raw: Record<string, string> | undefined, usdt: Address | null): CoinAddresses {
-  const out: CoinAddresses = { NATIVE: "0x0000000000000000000000000000000000000000" };
-  for (const coin of COINS) {
-    const a = toAddress(raw?.[coin]);
-    if (a) out[coin] = a;
-  }
-  if (!out.USDT && usdt) out.USDT = usdt;
-  return out;
-}
-
-/** Unique merchant handles/addresses, demo merchant first. */
-function merchantList(first: string | null, rest: (string | undefined)[]): string[] {
-  const out: string[] = [];
-  for (const m of [first, ...rest.map((r) => normaliseMerchant(r))]) {
-    if (m && !out.some((x) => x.toLowerCase() === m.toLowerCase())) out.push(m);
-  }
-  return out;
-}
-
-function readLocalDeployments(): LocalDeployments | null {
-  const file =
-    env("LOCAL_DEPLOYMENTS_FILE") ?? path.join(process.cwd(), "..", "contracts", "deployments", "31337.json");
+/** A local mainnet fork (anvil --fork-url, chain id stays 56): never fall back to the real chain. */
+function isLocalRpc(url: string | undefined): boolean {
+  if (!url) return false;
   try {
-    // Dev-only fallback outside the app folder; keep it out of output file tracing.
-    return JSON.parse(readFileSync(/*turbopackIgnore: true*/ file, "utf8")) as LocalDeployments;
+    const h = new URL(url).hostname;
+    return h === "127.0.0.1" || h === "localhost";
   } catch {
-    return null;
+    return false;
   }
 }
 
 /**
- * Resolves the app configuration for this request.
- * - `NEXT_PUBLIC_CHAIN_MODE=mainnet` → BSC mainnet (56) with the official Agent ID + USDT and NEXT_PUBLIC_HUB_ADDRESS.
- * - otherwise local Anvil (31337): ../contracts/deployments/31337.json (written by local-dev.sh) is the source of
- *   truth, so a fresh `local-dev.sh` run always wins over stale env values; NEXT_PUBLIC_* only fill in when the
- *   file is missing.
- * NEXT_PUBLIC_DEMO_MERCHANT (handle or address) picks the Guest Checkout merchant in either mode;
- * NEXT_PUBLIC_DEMO_MERCHANTS (comma-separated) adds more merchants next to deployments/31337.json's demoMerchants.
+ * The app configuration: BNB Smart Chain mainnet (56) with the official Agent ID + USDT and NEXT_PUBLIC_HUB_ADDRESS.
+ *
+ * - Pages read it at BUILD time (the static export bakes it into the HTML), the API Worker at request time. Both get
+ *   the same values from web/wrangler.jsonc `vars` (scripts/cf-deploy.mjs builds with them).
+ * - Without NEXT_PUBLIC_HUB_ADDRESS every on-chain button says "Payments open very soon".
+ * - Pointing NEXT_PUBLIC_RPC_URL at 127.0.0.1 runs the same app against a local mainnet fork (docs/LAUNCH_DAY.md).
  */
 export function getAppConfig(): AppConfig {
-  const rawMode = env("NEXT_PUBLIC_CHAIN_MODE");
-  const mode = rawMode === "mainnet" || rawMode === "testnet" ? rawMode : "local";
-  // A mainnet build never serves another chain, whatever the runtime env says.
-  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet" && mode !== "mainnet") {
-    throw new Error("[config] mainnet build started with NEXT_PUBLIC_CHAIN_MODE=" + mode);
-  }
-  const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
-  const merchantOverride = normaliseMerchant(env("NEXT_PUBLIC_DEMO_MERCHANT"));
-
-  // In a mainnet build the first test is the literal `true`, so everything after this branch (local Anvil) is dropped.
-  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet" || mode === "mainnet") {
-    const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
-    const rpcUrls = rpcList(env("NEXT_PUBLIC_RPC_URL"), MAINNET_PUBLIC_RPCS);
-    return {
-      mode,
-      chainId: 56,
-      chainName: "BNB Smart Chain",
-      rpcUrl: rpcUrls[0],
-      rpcUrls,
-      hub,
-      agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")) ?? MAINNET_AGENT_ID,
-      usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT,
-      tokens: { ...MAINNET_TOKENS, USDT: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT },
-      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
-      testAccounts: [],
-      siteUrl,
-      explorerTxBase: "https://bscscan.com/tx/",
-      explorerAddressBase: "https://bscscan.com/address/",
-      nativeSymbol: "BNB",
-      configSource: hub ? "env" : "missing",
-      demoMerchant: merchantOverride,
-      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
-      demoSponsor: null,
-    };
-  }
-
-  // Staging only. The build-time check (inlined by Next) removes this whole branch from a mainnet build.
-  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "testnet" && mode === "testnet") {
-    // Staging Worker: same code against BSC testnet. Agent ID and USDT are the mocks deployed by DeployDev.s.sol (97).
-    const TESTNET_PUBLIC_RPCS = [
-      "https://bsc-testnet-rpc.publicnode.com",
-      "https://bsc-testnet.drpc.org",
-      "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
-    ];
-    const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
-    const usdt = toAddress(env("NEXT_PUBLIC_USDT_ADDRESS"));
-    const agentId = toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS"));
-    const rpcUrls = rpcList(env("NEXT_PUBLIC_RPC_URL"), TESTNET_PUBLIC_RPCS);
-    return {
-      mode,
-      chainId: 97,
-      chainName: "BNB Smart Chain Testnet",
-      rpcUrl: rpcUrls[0],
-      rpcUrls,
-      hub,
-      agentId,
-      usdt,
-      tokens: tokensFrom(undefined, usdt),
-      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
-      testAccounts: [],
-      siteUrl,
-      explorerTxBase: "https://testnet.bscscan.com/tx/",
-      explorerAddressBase: "https://testnet.bscscan.com/address/",
-      nativeSymbol: "tBNB",
-      configSource: hub && agentId && usdt ? "env" : "missing",
-      demoMerchant: merchantOverride,
-      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
-      demoSponsor: null,
-    };
-  }
-
-  const file = readLocalDeployments();
-  const fileHub = toAddress(file?.AgentPayHub);
-  const envHub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
-  if (!fileHub && envHub) {
-    return {
-      mode,
-      chainId: 31337,
-      chainName: "Anvil Local",
-      rpcUrl: env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC,
-      rpcUrls: [env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC],
-      hub: envHub,
-      agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")),
-      usdt: toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")),
-      tokens: tokensFrom(undefined, toAddress(env("NEXT_PUBLIC_USDT_ADDRESS"))),
-      deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
-      testAccounts: parseTestAccounts(env("NEXT_PUBLIC_TEST_ACCOUNTS")),
-      siteUrl,
-      explorerTxBase: null,
-      explorerAddressBase: null,
-      nativeSymbol: "ETH",
-      configSource: "env",
-      demoMerchant: merchantOverride,
-      merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
-      demoSponsor: null,
-    };
-  }
-
-  const testAccounts: TestAccount[] = [];
-  (file?.testAccounts ?? []).forEach((t, i) => {
-    const address = toAddress(t.address);
-    if (address) testAccounts.push({ index: t.index ?? i, address, handle: t.handle ?? "" });
-  });
-  const hub = fileHub;
-  const usdt = toAddress(file?.usdt);
-  const demoMerchant = merchantOverride ?? normaliseMerchant(file?.demoMerchant);
-  const localRpc = file?.rpcUrl ?? env("NEXT_PUBLIC_RPC_URL") ?? DEFAULT_LOCAL_RPC;
+  const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
+  const primary = env("NEXT_PUBLIC_RPC_URL");
+  const rpcUrls = isLocalRpc(primary) ? [primary as string] : [...new Set([primary, ...MAINNET_PUBLIC_RPCS].filter((u): u is string => !!u))];
+  const usdt = toAddress(env("NEXT_PUBLIC_USDT_ADDRESS")) ?? MAINNET_USDT;
   return {
-    mode,
-    chainId: 31337,
-    chainName: "Anvil Local",
-    rpcUrl: localRpc,
-    rpcUrls: [localRpc],
+    mode: "mainnet",
+    chainId: 56,
+    chainName: "BNB Smart Chain",
+    rpcUrl: rpcUrls[0],
+    rpcUrls,
     hub,
-    agentId: toAddress(file?.agentId),
+    agentId: toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS")) ?? MAINNET_AGENT_ID,
     usdt,
-    // Older deployments files (before the multi-coin upgrade) have only `usdt`: those chains settle NATIVE + USDT.
-    tokens: tokensFrom(file?.tokens, usdt),
-    deployBlock: file?.deployBlock !== undefined ? String(file.deployBlock) : "0",
-    testAccounts,
-    siteUrl,
-    explorerTxBase: null,
-    explorerAddressBase: null,
-    nativeSymbol: "ETH",
-    configSource: hub ? "deployments-file" : "missing",
-    demoMerchant,
-    merchants: merchantList(demoMerchant, [...(file?.demoMerchants ?? []), ...(env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")]),
-    demoSponsor: normaliseMerchant(file?.demoSponsor),
+    tokens: { ...MAINNET_TOKENS, USDT: usdt },
+    deployBlock: env("NEXT_PUBLIC_DEPLOY_BLOCK") ?? "0",
+    testAccounts: [],
+    siteUrl: env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null,
+    explorerTxBase: "https://bscscan.com/tx/",
+    explorerAddressBase: "https://bscscan.com/address/",
+    nativeSymbol: "BNB",
+    configSource: hub ? "env" : "missing",
+    demoMerchant: null,
+    merchants: [],
+    demoSponsor: null,
   };
 }

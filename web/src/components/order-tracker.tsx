@@ -26,9 +26,6 @@ import { FeeBreakdownList } from "./fee-breakdown";
 import { useToast } from "./toast";
 import { Button, Card, CopyButton, Field, Pill, Skeleton, cx, inputClass } from "./ui";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 const STEPS = ["Order placed", "Escrow locked", "Payment reported", "Settled on-chain"] as const;
 
 function stepIndex(o: OrderView): number {
@@ -423,7 +420,7 @@ export function OrderTracker({ id }: { id: string }) {
               Sponsors with a verified Agent ID see this order on the Sponsor Desk. As soon as one locks {o.tokenAmountFormatted} in escrow for{" "}
               {o.merchant.handle}, this page turns green and shows how to pay them. Don&apos;t send any money before that.
             </p>
-            {(!IS_MAINNET_BUILD && cfg.mode === "local") ? (
+            {(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? (
               <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-xs leading-relaxed text-ember-100">
                 Local demo: use <b>Switch Local Anvil Role</b> → Sponsor in the top bar, then accept {o.id} on the Sponsor Desk.
               </p>

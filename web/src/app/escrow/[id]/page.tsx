@@ -1,16 +1,15 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import { EscrowView } from "@/components/escrow-view";
+import { EscrowShellPage } from "@/components/pages/shell-pages";
 
-type Props = { params: Promise<{ id: string }> };
+export const metadata: Metadata = { title: "Escrow" };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { id } = await params;
-  return { title: `Escrow #${id}`, description: "Status and timeline of this escrow on Anchorium Pulse." };
+/** One prebuilt shell for every id: the Worker serves it for /escrow/<anything>, the browser reads the id. */
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return [{ id: "_" }];
 }
 
-export default async function EscrowPage({ params }: Props) {
-  const { id } = await params;
-  if (!/^\d{1,30}$/.test(id)) notFound();
-  return <EscrowView id={BigInt(id)} />;
+export default function Page() {
+  return <EscrowShellPage />;
 }

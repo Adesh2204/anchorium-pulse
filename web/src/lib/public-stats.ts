@@ -16,9 +16,56 @@
 export type ActivityEvent = { name: string; args: Record<string, string | number | boolean> };
 export type PublicActivity = { actions: number; usdVolumeE8: bigint };
 
+/** Who performed each event (the wallet that sent the transaction), when the event tells us. */
+function actorOf(e: ActivityEvent, escrowPayer: Map<string, string>): string | null {
+  const a = e.args;
+  const str = (v: unknown) => (typeof v === "string" ? v.toLowerCase() : null);
+  switch (e.name) {
+    case "ProfileActivated":
+    case "ProfileDeactivated":
+      return str(a.user);
+    case "PaymentSent":
+    case "EscrowCreated":
+    case "SplitSharePaid":
+      return str(a.payer);
+    case "SplitCreated":
+      return str(a.creator);
+    case "EscrowReleased":
+      // Only the payer can release.
+      return escrowPayer.get(String(a.id)) ?? null;
+    case "EscrowCancelled":
+      // Only the payee can cancel; EscrowCreated carried the payee.
+      return escrowPayer.get(`payee:${String(a.id)}`) ?? null;
+    case "EscrowRefunded":
+      // Any holder may trigger it; the refund goes to the payer, so it counts as the payer's.
+      return escrowPayer.get(String(a.id)) ?? null;
+    default:
+      return null;
+  }
+}
+
+/**
+ * Actions and USD volume created by real (non-team) users. An event counts as one action unless its actor is a team
+ * wallet. Volume adds usdValueE8 from PaymentSent and SplitSharePaid. EscrowReleased carries no USD value, so release
+ * volume is left out: the public number can only under-count, never inflate.
+ */
 export function countPublicActivity(events: ActivityEvent[], team: Set<string>): PublicActivity {
-  // TODO(human): count the actions and USD volume that real (non-team) users created.
-  void events;
-  void team;
-  return { actions: 0, usdVolumeE8: 0n };
+  const escrowPayer = new Map<string, string>();
+  let actions = 0;
+  let usdVolumeE8 = 0n;
+  for (const e of events) {
+    if (e.name === "EscrowCreated") {
+      const id = String(e.args.id);
+      if (typeof e.args.payer === "string") escrowPayer.set(id, e.args.payer.toLowerCase());
+      if (typeof e.args.payee === "string") escrowPayer.set(`payee:${id}`, e.args.payee.toLowerCase());
+    }
+    const actor = actorOf(e, escrowPayer);
+    if (actor === null || team.has(actor)) continue;
+    actions += 1;
+    if (e.name === "PaymentSent" || e.name === "SplitSharePaid") {
+      const v = e.args.usdValueE8;
+      if ((typeof v === "string" && /^\d+$/.test(v)) || typeof v === "number") usdVolumeE8 += BigInt(v);
+    }
+  }
+  return { actions, usdVolumeE8 };
 }

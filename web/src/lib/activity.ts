@@ -8,9 +8,6 @@ import { useApp } from "@/components/app-context";
 import { agentPayHubAbi } from "./abi";
 import { sameAddress } from "./format";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /** One on-chain beat of the hub, shown on the Live Pulse bar. Other people's beats carry no identity. */
 export type PulseKind = "payment" | "escrow" | "release" | "refund" | "cancel" | "split" | "share" | "profile";
 
@@ -79,7 +76,7 @@ export function usePulseActivity() {
       const latest = await publicClient.getBlockNumber();
       const deploy = /^\d+$/.test(cfg.deployBlock) ? BigInt(cfg.deployBlock) : 0n;
       const back = (n: bigint) => (latest > n ? latest - n : 0n);
-      const windows = (!IS_MAINNET_BUILD && cfg.mode === "local") ? [deploy] : [back(28_000n), back(4_000n), back(800n)];
+      const windows = (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? [deploy] : [back(28_000n), back(4_000n), back(800n)];
       let logs: RawLog[] | null = null;
       for (const from of windows) {
         try {

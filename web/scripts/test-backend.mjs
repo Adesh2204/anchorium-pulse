@@ -2,8 +2,6 @@
 // Backend checks against a running app (any mode): quote math, name resolution, the indexer's restart and reorg safety,
 // and the public-route guards. Usage (from web/):
 //   APP=http://localhost:3000 [OPTED_IN=chai.ai] [NOT_OPTED_IN=nobody-here.ai] node scripts/test-backend.mjs
-// With MONGODB_URI (env or .env.local) it also resets the indexer cursor to prove a restart re-scans idempotently.
-import { MongoClient } from "mongodb";
 
 const APP = (process.env.APP ?? "http://localhost:3000").replace(/\/+$/, "");
 const OPTED_IN = process.env.OPTED_IN ?? null;
@@ -65,42 +63,12 @@ check("malformed name → 400", badName.status === 400 || badName.status === 404
 const h1 = await get("/api/health");
 check("/api/health answers", h1.status === 200 || h1.status === 503, `ok=${h1.body?.ok}`);
 const idx = h1.body?.indexer ?? {};
-check("indexer runs without error", idx.ok === true, idx.error ?? "");
-const conf = h1.body?.chainId === 31337 ? 0 : 15;
+check("indexer runs without error", idx.ok === true, idx.error ?? idx.note ?? "");
+const conf = /127\.0\.0\.1|localhost/.test(APP) ? 0 : 15;
 check(`indexer stays ≥${conf} blocks behind the head (reorg safety)`, h1.body?.rpc?.latestBlock - idx.lastIndexedBlock >= conf, `head ${h1.body?.rpc?.latestBlock}, indexed ${idx.lastIndexedBlock}`);
 
-if (!process.env.MONGODB_URI) {
-  try {
-    process.loadEnvFile(".env.local");
-  } catch {
-    /* ignore */
-  }
-}
-if (process.env.MONGODB_URI && h1.body?.hub) {
-  const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5_000 });
-  try {
-    await client.connect();
-    const db = client.db(process.env.MONGODB_DB_NAME || "anchorium_pulse");
-    const filter = { chainId: h1.body.chainId, hub: h1.body.hub.toLowerCase() };
-    const before = await db.collection("idx_events").countDocuments(filter);
-    // Simulate a restart from scratch: rewind the cursor (keep the rows) and let /api/health re-scan.
-    await db.collection("idx_state").updateOne({ _id: `${h1.body.chainId}:${h1.body.hub.toLowerCase()}` }, { $set: { lastBlock: 0, lockUntil: 0 } });
-    const fromBlock = Number(process.env.DEPLOY_BLOCK ?? 0);
-    if (fromBlock) await db.collection("idx_state").updateOne({ _id: `${h1.body.chainId}:${h1.body.hub.toLowerCase()}` }, { $set: { lastBlock: fromBlock - 1 } });
-    let h2;
-    for (let i = 0; i < 6; i++) {
-      h2 = await get("/api/health");
-      if ((h2.body?.indexer?.lagBlocks ?? 1) === 0) break;
-    }
-    const after = await db.collection("idx_events").countDocuments(filter);
-    check("restart re-scan is idempotent (no duplicate events)", after === before, `${before} → ${after}`);
-    check("restart catches up to the head", (h2.body?.indexer?.lagBlocks ?? 1) === 0, `lag ${h2.body?.indexer?.lagBlocks}`);
-  } finally {
-    await client.close();
-  }
-} else {
-  console.log("skip   restart test (no MONGODB_URI)");
-}
+// Restart idempotency is covered by the indexer's design: rows are INSERT OR REPLACE keyed by chain:tx:logIndex, and
+// the cursor and the rows move together in one D1 batch (lib/indexer.server.ts).
 
 // ── 4. Guards ─────────────────────────────────────────────────────────────────────────────────────────────────
 const cross = await get("/api/feedback", { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" });

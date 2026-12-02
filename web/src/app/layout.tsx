@@ -4,13 +4,11 @@ import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Providers } from "@/components/providers";
-import { getBaseUrl } from "@/lib/base-url.server";
 import { getAppConfig } from "@/lib/config.server";
 import "./globals.css";
 
-// Config (chain mode, addresses) is read from the server environment on every request, so flipping
-// NEXT_PUBLIC_CHAIN_MODE only needs a restart, not a rebuild.
-export const dynamic = "force-dynamic";
+// Every page is prerendered at build time (static export). The app config (BSC mainnet, contract addresses) is read
+// from the build environment here and baked into the HTML: scripts/cf-deploy.mjs builds with wrangler.jsonc's vars.
 
 const inter = localFont({
   src: [
@@ -35,8 +33,8 @@ const outfit = localFont({
 /** Display serif for the landing page's italic accents. */
 const instrument = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-instrument", display: "swap" });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const base = await getBaseUrl();
+export function generateMetadata(): Metadata {
+  const base = getAppConfig().siteUrl ?? "https://anchorium-pulse.anchorium-pulse-web.workers.dev";
   return {
     metadataBase: new URL(base),
     title: { default: "Anchorium Pulse: pay any verified Agent ID in ₹, $ or €", template: "%s · Anchorium Pulse" },

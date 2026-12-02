@@ -14,9 +14,6 @@ import { Button, Field, Pill, Segmented, cx, inputClass } from "./ui";
 import { GetAgentIdCard } from "./agent-id-claim";
 import { SwitchChainButton } from "./wallet-button";
 
-// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 export function FiatSegmented({ className }: { className?: string }) {
   const { fiat, setFiat } = usePrefs();
   return (
@@ -310,7 +307,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
   const self = useSelfAccount();
   const health = useChainHealth();
   const { openConnect } = useUi();
-  if (!cfg.hub && (IS_MAINNET_BUILD || cfg.mode !== "local")) {
+  if (!cfg.hub && ((process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") || cfg.mode !== "local")) {
     // Before the contract is set on a deployed build: nothing to send to yet.
     return (
       <Button size="lg" className="w-full" disabled>
@@ -321,7 +318,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
   if (!cfg.hub || (health.data && (!health.data.reachable || !health.data.hubDeployed))) {
     return (
       <Button size="lg" className="w-full" disabled>
-        {!IS_MAINNET_BUILD && cfg.mode === "local" ? "Local chain not ready" : "Network unavailable, try again shortly"}
+        {!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local" ? "Local chain not ready" : "Network unavailable, try again shortly"}
       </Button>
     );
   }
@@ -334,7 +331,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
   }
   if (me.wrongChain) return <SwitchChainButton size="lg" className="w-full" />;
   if (self.data && !self.data.holder) {
-    return !IS_MAINNET_BUILD && cfg.mode === "local" ? (
+    return !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local" ? (
       <div className="rounded-xl border border-rose-400/30 bg-rose-500/[0.08] p-4 text-sm text-rose-100">
         This wallet doesn&apos;t hold an Agent ID. Every Anchorium Pulse action is open to Agent ID holders only. Use one
         of the Anvil test accounts (they hold mock Agent IDs).

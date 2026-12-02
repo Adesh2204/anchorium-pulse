@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ExternalLink, FlaskConical, LogOut, Power, Receipt } from "lucide-react";
-import { signOut } from "next-auth/react";
+import { signOut } from "@/lib/session-client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { agoText, PULSE_LABEL, RECEIPT_KINDS, usePulseActivity } from "@/lib/activity";
@@ -154,14 +154,14 @@ function RecentActivity() {
  * guides), with a slim account block on top: who you are, then only the next setup step you need (network, Agent ID,
  * turn on payments), your pay link and recent activity once payments are on.
  */
-export function DashboardView({ session }: { session: Session }) {
+export function DashboardView({ session }: { session: Session | null }) {
   const { cfg } = useApp();
   const me = useMe();
   const self = useSelfAccount();
   const [leaving, setLeaving] = useState(false);
 
-  const who = session.provider === "wallet" && session.address ? shortAddress(session.address) : (session.name ?? "there");
-  const via = session.provider ? (PROVIDER_LABEL[session.provider] ?? session.provider) : "your account";
+  const who = session?.provider === "wallet" && session.address ? shortAddress(session.address) : (session?.name ?? "there");
+  const via = session?.provider ? (PROVIDER_LABEL[session.provider] ?? session.provider) : "your account";
   const hubReady = !!cfg.hub;
   const connected = me.isConnected && !!me.address;
   const data = self.data;
@@ -173,7 +173,13 @@ export function DashboardView({ session }: { session: Session }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="min-w-0 flex-1 truncate text-sm text-mist-300">
-          <span className="font-medium text-mist-50">{handle && connected ? `Hi, ${handle}.ai` : `Hi, ${who}`}</span> · Signed in with {via}.
+          {session ? (
+            <>
+              <span className="font-medium text-mist-50">{handle && connected ? `Hi, ${handle}.ai` : `Hi, ${who}`}</span> · Signed in with {via}.
+            </>
+          ) : (
+            <span className="text-mist-500">Checking your sign-in…</span>
+          )}
         </p>
         {cfg.mode !== "mainnet" ? (
           <Pill tone="amber">
@@ -185,7 +191,7 @@ export function DashboardView({ session }: { session: Session }) {
           disabled={leaving}
           onClick={() => {
             setLeaving(true);
-            void signOut({ redirectTo: "/" });
+            void signOut("/");
           }}
           className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/[0.12] px-3 text-[13px] font-medium text-mist-200 transition-colors hover:border-white/20 hover:text-mist-50 disabled:opacity-60"
         >
@@ -216,7 +222,7 @@ export function DashboardView({ session }: { session: Session }) {
       ) : null}
 
       {connected && !me.wrongChain && holder && active && me.address ? <PayLinkCard handle={handle} address={me.address} /> : null}
-      {connected && !me.wrongChain && holder && active ? <UpiSettings walletSignIn={session.provider === "wallet"} /> : null}
+      {connected && !me.wrongChain && holder && active ? <UpiSettings walletSignIn={session?.provider === "wallet"} /> : null}
       {connected && hubReady ? <RecentActivity /> : null}
     </div>
   );

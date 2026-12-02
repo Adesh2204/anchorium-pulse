@@ -1,22 +1,21 @@
 import type { Address, Hex, PublicClient } from "viem";
 import { agentPayHubAbi } from "./abi";
+import { db, type D1PreparedStatement } from "./bindings.server";
 import { getPublicClient } from "./chain.server";
 import type { AppConfig } from "./config-types";
-import { getDb, isMongoConfigured } from "./mongodb";
 import { countPublicActivity, type PublicActivity } from "./public-stats";
 
 /**
- * Incremental event indexer for AgentPayHub.
+ * Incremental event indexer for AgentPayHub, stored in D1 and run by the Worker's Cron Trigger (every minute).
  *
  * - Reads every hub event with eth_getLogs, from the deploy block up to `head - CONFIRMATIONS`. Staying behind the
  *   head means short BSC reorgs never reach the index.
- * - The cursor (`lastBlock`) is saved after every chunk, so a restart or a serverless timeout resumes where it stopped.
+ * - The cursor (`last_block`) is saved after every chunk, so a stopped run resumes where it left off.
  * - Rows are upserted by `chainId:txHash:logIndex`, so re-scanning a range is harmless.
- * - A lease (`lockUntil`) stops two serverless instances from scanning at the same time.
+ * - A lease (`lock_until`) stops two runs from scanning at the same time.
  * - Chunk size adapts: it halves when an RPC rejects a range and grows back after successes.
- *
- * It runs on demand (from /api/health, which an uptime monitor pings every 5 minutes, and from read routes) with a
- * time budget, so there is no long-running worker to host. Without MongoDB (local dev) it keeps the index in memory.
+ * - Each run does at most `maxChunks` getLogs calls, so it stays within the Workers Free CPU budget (10 ms): the
+ *   work is network I/O plus decoding a handful of logs. Requests never index; they only read.
  */
 
 export type IndexedEvent = {
@@ -35,17 +34,13 @@ export type IndexedEvent = {
   parties: string[];
 };
 
-type IndexState = { _id: string; lastBlock: number; lockUntil: number; updatedAt: number; chunk: number; lastError: string | null };
+type IndexState = { id: string; lastBlock: number; lockUntil: number; updatedAt: number; chunk: number; lastError: string | null };
 
-/** Blocks to stay behind the head (BSC reorgs are shallow). Anvil needs none; every other chain uses 15. */
-const CONFIRMATIONS: Record<number, number> = { 56: 15, 31337: 0 };
+/** Blocks to stay behind the head (BSC reorgs are shallow). A local fork needs none. */
+const CONFIRMATIONS: Record<number, number> = { 56: 15 };
 const MAX_CHUNK = 5_000;
 const MIN_CHUNK = 100;
-const LEASE_MS = 20_000;
-
-type MemIndex = { events: Map<string, IndexedEvent>; state: Map<string, IndexState> };
-const g = globalThis as typeof globalThis & { _apIndex?: MemIndex };
-const mem: MemIndex = (g._apIndex ??= { events: new Map(), state: new Map() });
+const LEASE_MS = 50_000;
 
 function stateId(cfg: AppConfig): string {
   return `${cfg.chainId}:${(cfg.hub ?? "").toLowerCase()}`;
@@ -66,73 +61,54 @@ function partiesOf(args: Record<string, string | number | boolean>): string[] {
   );
 }
 
+type StateRow = { id: string; last_block: number; lock_until: number; updated_at: number; chunk: number; last_error: string | null };
+
 async function loadState(cfg: AppConfig): Promise<IndexState> {
-  const id = stateId(cfg);
-  const fresh: IndexState = { _id: id, lastBlock: Math.max(0, Number(cfg.deployBlock || "0") - 1), lockUntil: 0, updatedAt: 0, chunk: 2_000, lastError: null };
-  if (!isMongoConfigured()) return mem.state.get(id) ?? fresh;
-  const db = await getDb();
-  return (await db.collection<IndexState>("idx_state").findOne({ _id: id })) ?? fresh;
+  const row = await db().prepare("SELECT * FROM idx_state WHERE id = ?1").bind(stateId(cfg)).first<StateRow>();
+  if (row) return { id: row.id, lastBlock: row.last_block, lockUntil: row.lock_until, updatedAt: row.updated_at, chunk: row.chunk, lastError: row.last_error };
+  return { id: stateId(cfg), lastBlock: Math.max(0, Number(cfg.deployBlock || "0") - 1), lockUntil: 0, updatedAt: 0, chunk: 2_000, lastError: null };
 }
 
-async function saveState(state: IndexState): Promise<void> {
-  if (!isMongoConfigured()) {
-    mem.state.set(state._id, state);
-    return;
-  }
-  const db = await getDb();
-  await db.collection<IndexState>("idx_state").updateOne({ _id: state._id }, { $set: state }, { upsert: true });
+function saveStateStmt(s: IndexState): D1PreparedStatement {
+  return db()
+    .prepare(
+      `INSERT INTO idx_state (id, last_block, lock_until, updated_at, chunk, last_error) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+       ON CONFLICT (id) DO UPDATE SET last_block = excluded.last_block, lock_until = excluded.lock_until, updated_at = excluded.updated_at,
+       chunk = excluded.chunk, last_error = excluded.last_error`,
+    )
+    .bind(s.id, s.lastBlock, s.lockUntil, s.updatedAt, s.chunk, s.lastError);
 }
 
-/** Takes the lease if nobody holds it. Returns false when another instance is indexing right now. */
+/** Takes the lease if nobody holds it. Returns false when another run is indexing right now. */
 async function acquire(cfg: AppConfig): Promise<boolean> {
-  const id = stateId(cfg);
-  const now = Date.now();
-  if (!isMongoConfigured()) {
-    const s = mem.state.get(id);
-    if (s && s.lockUntil > now) return false;
-    mem.state.set(id, { ...(s ?? (await loadState(cfg))), lockUntil: now + LEASE_MS });
-    return true;
-  }
-  const db = await getDb();
-  const col = db.collection<IndexState>("idx_state");
   const initial = await loadState(cfg);
-  try {
-    const res = await col.findOneAndUpdate(
-      { _id: id, $or: [{ lockUntil: { $lt: now } }, { lockUntil: { $exists: false } }] },
-      { $set: { lockUntil: now + LEASE_MS }, $setOnInsert: { lastBlock: initial.lastBlock, updatedAt: 0, chunk: initial.chunk, lastError: null } },
-      { upsert: true, returnDocument: "after" },
+  const now = Date.now();
+  const res = await db()
+    .prepare(
+      `INSERT INTO idx_state (id, last_block, lock_until, updated_at, chunk, last_error) VALUES (?1, ?2, ?3, 0, ?4, NULL)
+       ON CONFLICT (id) DO UPDATE SET lock_until = excluded.lock_until WHERE idx_state.lock_until < ?5`,
+    )
+    .bind(initial.id, initial.lastBlock, now + LEASE_MS, initial.chunk, now)
+    .run();
+  return (res.meta.changes ?? 0) > 0;
+}
+
+function storeStmts(rows: IndexedEvent[]): D1PreparedStatement[] {
+  const out: D1PreparedStatement[] = [];
+  for (const r of rows) {
+    const refId = typeof r.args.id === "string" ? r.args.id : null;
+    out.push(
+      db()
+        .prepare(
+          `INSERT OR REPLACE INTO idx_events (id, chain_id, hub, name, block, log_index, tx_hash, at, ref_id, args) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`,
+        )
+        .bind(r._id, r.chainId, r.hub, r.name, r.block, r.logIndex, r.txHash, r.at, refId, JSON.stringify(r.args)),
     );
-    return !!res;
-  } catch {
-    // Duplicate-key on upsert = someone else holds the lease.
-    return false;
+    for (const p of r.parties) {
+      out.push(db().prepare("INSERT OR IGNORE INTO idx_parties (event_id, party, block, log_index) VALUES (?1, ?2, ?3, ?4)").bind(r._id, p, r.block, r.logIndex));
+    }
   }
-}
-
-async function storeEvents(rows: IndexedEvent[]): Promise<void> {
-  if (!rows.length) return;
-  if (!isMongoConfigured()) {
-    for (const r of rows) mem.events.set(r._id, r);
-    return;
-  }
-  const db = await getDb();
-  const col = db.collection<IndexedEvent>("idx_events");
-  await col.bulkWrite(rows.map((r) => ({ replaceOne: { filter: { _id: r._id }, replacement: r, upsert: true } })), { ordered: false });
-}
-
-let indexesReady: Promise<unknown> | null = null;
-async function ensureIndexes(): Promise<void> {
-  if (!isMongoConfigured()) return;
-  indexesReady ??= (async () => {
-    const db = await getDb();
-    const col = db.collection("idx_events");
-    await col.createIndex({ chainId: 1, hub: 1, parties: 1, block: -1 });
-    await col.createIndex({ chainId: 1, hub: 1, name: 1, block: -1 });
-    await col.createIndex({ chainId: 1, hub: 1, "args.id": 1 });
-  })().catch(() => {
-    indexesReady = null;
-  });
-  await indexesReady;
+  return out;
 }
 
 async function blockTimes(client: PublicClient, blocks: number[]): Promise<Map<number, number>> {
@@ -152,15 +128,13 @@ async function blockTimes(client: PublicClient, blocks: number[]): Promise<Map<n
 
 export type IndexStatus = { lastIndexedBlock: number; head: number | null; lagBlocks: number | null; ran: boolean; error: string | null };
 
-/** Scans new blocks for up to `budgetMs`. Safe to call from any request; returns quickly if another run is active. */
-export async function catchUp(cfg: AppConfig, budgetMs = 6_000): Promise<IndexStatus> {
+/** Scans up to `maxChunks` new block ranges. Returns quickly if another run holds the lease. */
+export async function catchUp(cfg: AppConfig, maxChunks = 4): Promise<IndexStatus> {
   if (!cfg.hub) return { lastIndexedBlock: 0, head: null, lagBlocks: null, ran: false, error: "hub not configured" };
-  await ensureIndexes();
   const client = getPublicClient(cfg);
-  const started = Date.now();
   let head: number;
   try {
-    head = Number(await client.getBlockNumber()) - (CONFIRMATIONS[cfg.chainId] ?? 15);
+    head = Number(await client.getBlockNumber()) - (CONFIRMATIONS[cfg.chainId] ?? 0);
   } catch (error) {
     const s = await loadState(cfg);
     return { lastIndexedBlock: s.lastBlock, head: null, lagBlocks: null, ran: false, error: `rpc: ${(error as Error).message?.slice(0, 120)}` };
@@ -172,8 +146,10 @@ export async function catchUp(cfg: AppConfig, budgetMs = 6_000): Promise<IndexSt
   const state = await loadState(cfg);
   let chunk = Math.min(MAX_CHUNK, Math.max(MIN_CHUNK, state.chunk || 2_000));
   let error: string | null = null;
+  let calls = 0;
   try {
-    while (state.lastBlock < head && Date.now() - started < budgetMs) {
+    while (state.lastBlock < head && calls < maxChunks) {
+      calls++;
       const from = state.lastBlock + 1;
       const to = Math.min(head, from + chunk - 1);
       let logs;
@@ -202,51 +178,64 @@ export async function catchUp(cfg: AppConfig, budgetMs = 6_000): Promise<IndexSt
           parties: partiesOf(args),
         };
       });
-      await storeEvents(rows);
       state.lastBlock = to;
       state.updatedAt = Date.now();
       state.lastError = null;
       chunk = Math.min(MAX_CHUNK, chunk * 2);
       state.chunk = chunk;
-      await saveState({ ...state, lockUntil: Date.now() + LEASE_MS });
+      // Events and the cursor move together in one D1 transaction.
+      await db().batch([...storeStmts(rows), saveStateStmt({ ...state, lockUntil: Date.now() + LEASE_MS })]);
     }
   } catch (e) {
     error = `getLogs: ${(e as Error).message?.slice(0, 160)}`;
     state.lastError = error;
   } finally {
-    await saveState({ ...state, lockUntil: 0 }).catch(() => null);
+    await saveStateStmt({ ...state, lockUntil: 0 })
+      .run()
+      .catch(() => null);
   }
   return { lastIndexedBlock: state.lastBlock, head, lagBlocks: Math.max(0, head - state.lastBlock), ran: true, error };
 }
 
-/** Last indexed block without scanning (for /api/health when the RPC is down). */
+/** Last indexed block without scanning (for /api/health). */
 export async function indexState(cfg: AppConfig): Promise<{ lastIndexedBlock: number; updatedAt: number; lastError: string | null }> {
   const s = await loadState(cfg);
   return { lastIndexedBlock: s.lastBlock, updatedAt: s.updatedAt, lastError: s.lastError };
 }
 
+type EventRow = { id: string; chain_id: number; hub: string; name: string; block: number; log_index: number; tx_hash: string; at: number; args: string };
+
+function toEvent(r: EventRow): IndexedEvent {
+  const args = JSON.parse(r.args) as Record<string, string | number | boolean>;
+  return { _id: r.id, chainId: r.chain_id, hub: r.hub, name: r.name, block: r.block, logIndex: r.log_index, txHash: r.tx_hash as Hex, at: r.at, args, parties: partiesOf(args) };
+}
+
 /** Indexed events, newest first, optionally only those an address took part in or with a given name / id. */
-export async function queryEvents(
-  cfg: AppConfig,
-  q: { party?: string; names?: string[]; id?: string; limit?: number },
-): Promise<IndexedEvent[]> {
-  const limit = Math.min(200, Math.max(1, q.limit ?? 50));
+export async function queryEvents(cfg: AppConfig, q: { party?: string; names?: string[]; id?: string; limit?: number }): Promise<IndexedEvent[]> {
+  const limit = Math.min(200, Math.max(1, Math.floor(q.limit ?? 50) || 50));
   const hub = (cfg.hub ?? "").toLowerCase();
-  if (!isMongoConfigured()) {
-    return [...mem.events.values()]
-      .filter((e) => e.chainId === cfg.chainId && e.hub === hub)
-      .filter((e) => !q.party || e.parties.includes(q.party.toLowerCase()))
-      .filter((e) => !q.names || q.names.includes(e.name))
-      .filter((e) => !q.id || e.args.id === q.id)
-      .sort((a, b) => b.block - a.block || b.logIndex - a.logIndex)
-      .slice(0, limit);
+  const where = ["e.chain_id = ?", "e.hub = ?"];
+  const params: unknown[] = [cfg.chainId, hub];
+  let from = "idx_events e";
+  if (q.party) {
+    from = "idx_parties p JOIN idx_events e ON e.id = p.event_id";
+    where.push("p.party = ?");
+    params.push(q.party.toLowerCase());
   }
-  const db = await getDb();
-  const filter: Record<string, unknown> = { chainId: cfg.chainId, hub };
-  if (q.party) filter.parties = q.party.toLowerCase();
-  if (q.names) filter.name = { $in: q.names };
-  if (q.id) filter["args.id"] = q.id;
-  return db.collection<IndexedEvent>("idx_events").find(filter).sort({ block: -1, logIndex: -1 }).limit(limit).toArray();
+  if (q.names?.length) {
+    where.push(`e.name IN (${q.names.map(() => "?").join(",")})`);
+    params.push(...q.names);
+  }
+  if (q.id) {
+    where.push("e.ref_id = ?");
+    params.push(q.id);
+  }
+  params.push(limit);
+  const { results } = await db()
+    .prepare(`SELECT e.* FROM ${from} WHERE ${where.join(" AND ")} ORDER BY e.block DESC, e.log_index DESC LIMIT ?`)
+    .bind(...params)
+    .all<EventRow>();
+  return results.map(toEvent);
 }
 
 const ACTIVITY_EVENTS = [
@@ -263,35 +252,27 @@ const ACTIVITY_EVENTS = [
 
 /** Actions and USD volume with `exclude` (team wallets) left out, from every indexed hub event, oldest first. */
 export async function publicActivity(cfg: AppConfig, exclude: Set<string>): Promise<PublicActivity> {
-  const hub = (cfg.hub ?? "").toLowerCase();
-  const rows: IndexedEvent[] = isMongoConfigured()
-    ? await (await getDb())
-        .collection<IndexedEvent>("idx_events")
-        .find({ chainId: cfg.chainId, hub, name: { $in: ACTIVITY_EVENTS } }, { projection: { name: 1, args: 1, block: 1, logIndex: 1 } })
-        .sort({ block: 1, logIndex: 1 })
-        .toArray()
-    : [...mem.events.values()]
-        .filter((e) => e.chainId === cfg.chainId && e.hub === hub && ACTIVITY_EVENTS.includes(e.name))
-        .sort((a, b) => a.block - b.block || a.logIndex - b.logIndex);
-  const lower = (v: string | number | boolean) => (typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v) ? v.toLowerCase() : v);
-  const events = rows.map((e) => ({ name: e.name, args: Object.fromEntries(Object.entries(e.args).map(([k, v]) => [k, lower(v)])) }));
-  return countPublicActivity(events, exclude);
+  const { results } = await db()
+    .prepare(
+      `SELECT name, args FROM idx_events WHERE chain_id = ?1 AND hub = ?2 AND name IN (${ACTIVITY_EVENTS.map((_, i) => `?${i + 3}`).join(",")})
+       ORDER BY block ASC, log_index ASC`,
+    )
+    .bind(cfg.chainId, (cfg.hub ?? "").toLowerCase(), ...ACTIVITY_EVENTS)
+    .all<{ name: string; args: string }>();
+  return countPublicActivity(
+    results.map((r) => ({ name: r.name, args: JSON.parse(r.args) as Record<string, string | number | boolean> })),
+    exclude,
+  );
 }
 
 /** Distinct wallets that did at least one on-chain action (UserFirstSeen), minus `exclude`. */
 export async function uniqueUsers(cfg: AppConfig, exclude: Set<string>): Promise<{ total: number; real: number; real24h: number }> {
-  const rows = await queryEvents(cfg, { names: ["UserFirstSeen"], limit: 200 });
-  // Above 200 users, count in the database instead of in memory.
-  let all = rows;
-  if (rows.length === 200 && isMongoConfigured()) {
-    const db = await getDb();
-    all = await db
-      .collection<IndexedEvent>("idx_events")
-      .find({ chainId: cfg.chainId, hub: (cfg.hub ?? "").toLowerCase(), name: "UserFirstSeen" }, { projection: { args: 1, at: 1 } })
-      .toArray();
-  }
+  const { results } = await db()
+    .prepare("SELECT args, at FROM idx_events WHERE chain_id = ?1 AND hub = ?2 AND name = 'UserFirstSeen'")
+    .bind(cfg.chainId, (cfg.hub ?? "").toLowerCase())
+    .all<{ args: string; at: number }>();
   const since = Date.now() / 1000 - 86_400;
-  const users = all.map((e) => ({ user: String(e.args.user ?? ""), at: e.at }));
+  const users = results.map((r) => ({ user: String((JSON.parse(r.args) as Record<string, unknown>).user ?? ""), at: r.at }));
   const real = users.filter((u) => !exclude.has(u.user));
   return { total: users.length, real: real.length, real24h: real.filter((u) => u.at >= since).length };
 }

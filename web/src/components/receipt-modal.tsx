@@ -5,12 +5,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Address, Hex } from "viem";
 import { formatFiatMinor, minorToDecimalString, type Fiat } from "@/lib/fiat";
 import { shortHash } from "@/lib/format";
+import { useReceiptImage } from "@/lib/receipt-canvas";
 import { MODE_HEADLINE, receiptQuery, xIntentUrl, type ReceiptMode } from "@/lib/receipt-shared";
 import { useApp } from "./app-context";
 import { CopyButton, Sheet } from "./ui";
-
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
 
 export type ReceiptInfo = {
   hash: Hex;
@@ -34,7 +32,7 @@ export function receiptLinks(r: ReceiptInfo, origin: string) {
     mode: r.mode,
     memo: r.memo,
   });
-  return { imageUrl: `/api/receipt?${query}`, shareUrl: `${origin}/receipt?${query}` };
+  return { query, shareUrl: `${origin}/receipt?${query}` };
 }
 
 export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null; onClose: () => void }) {
@@ -43,9 +41,11 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
   useEffect(() => {
     if (!cfg.siteUrl) setOrigin(window.location.origin);
   }, [cfg.siteUrl]);
-  if (!receipt) return null;
+  const links = receipt ? receiptLinks(receipt, origin) : null;
+  const { imageUrl } = useReceiptImage(links?.query ?? null);
+  if (!receipt || !links) return null;
 
-  const { imageUrl, shareUrl } = receiptLinks(receipt, origin);
+  const { shareUrl } = links;
   const amount = formatFiatMinor(receipt.fiatMinor, receipt.fiat);
   const headline = MODE_HEADLINE[receipt.mode];
   const postText = `${amount} ${headline} with Anchorium Pulse • Verified Agent ID`;
@@ -63,11 +63,11 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
           </p>
           <p className="mt-1 text-xs text-mist-400">{receipt.tokenText}</p>
         </div>
-        <img
-          src={imageUrl}
-          alt={`Receipt: ${amount} ${headline}`}
-          className="aspect-[1200/630] w-full rounded-xl border border-white/10 bg-ink-950 object-cover"
-        />
+        {imageUrl ? (
+          <img src={imageUrl} alt={`Receipt: ${amount} ${headline}`} className="aspect-[1200/630] w-full rounded-xl border border-white/10 bg-ink-950 object-cover" />
+        ) : (
+          <div className="aspect-[1200/630] w-full animate-pulse rounded-xl border border-white/10 bg-ink-900" aria-label="Drawing the receipt image" />
+        )}
         <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-ink-950 px-3 py-2 text-xs text-mist-300">
           <span className="truncate font-mono">tx {shortHash(receipt.hash)}</span>
           <span className="flex items-center gap-1">
@@ -99,16 +99,14 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
         <div className="grid grid-cols-2 gap-2">
           <CopyButton text={shareUrl} label="Copy link" size="md" />
           <a
-            href={imageUrl}
+            href={imageUrl ?? undefined}
+            aria-disabled={!imageUrl}
             download="anchorium-pulse-receipt.png"
             className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
           >
             <Download className="size-4" aria-hidden /> Download PNG
           </a>
         </div>
-        {(!IS_MAINNET_BUILD && cfg.mode === "local") ? (
-          <p className="text-center text-xs text-mist-500">Local mode: X can&apos;t preview localhost links. Set NEXT_PUBLIC_SITE_URL on a public deploy.</p>
-        ) : null}
       </div>
     </Sheet>
   );

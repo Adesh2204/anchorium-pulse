@@ -1,22 +1,28 @@
 #!/usr/bin/env node
 /**
- * One-command Cloudflare deploy that always matches the Worker's runtime config.
+ * One-command Cloudflare deploy (Workers Free): static pages + the API Worker, always built from wrangler.jsonc.
  *
- *   npm run deploy:cf                 # production Worker (top-level vars in wrangler.jsonc)
- *   npm run deploy:cf -- staging      # the "staging" env in wrangler.jsonc
+ *   npm run deploy              # build, check, migrate D1, deploy
+ *   npm run deploy -- --dry-run # everything except the D1 migration and the upload
  *
- * Why: Next.js inlines NEXT_PUBLIC_* into the bundle at BUILD time, while wrangler.jsonc sets them at RUNTIME. Building
- * without them gives a "local" bundle (Demo Shop, sample names, guest checkout open) served as mainnet. This script
- * copies the vars from wrangler.jsonc into the build env, runs the forbidden-content check for mainnet, removes the
- * .env.local values OpenNext copies into the Worker (the real values are Worker secrets), then deploys.
+ * Steps:
+ *   1. Read `vars` from wrangler.jsonc and build the static pages (next build → out/) with exactly those NEXT_PUBLIC_*
+ *      values, so the pages and the API always agree (the hub address is baked into the pages at build time).
+ *   2. Bundle the Worker (wrangler --dry-run) and run scripts/check-prod-bundle.mjs over out/ and the Worker bundle.
+ *   3. Apply D1 migrations (web/migrations) to the remote database.
+ *   4. wrangler deploy, with APP_COMMIT set to the current git SHA (shown by /api/health).
+ *
+ * Wrangler must be logged in to the Cloudflare account that owns the Worker (see docs/DEPLOY.md).
  */
 import { execSync } from "node:child_process";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-const envName = process.argv[2] ?? "";
+const dryRun = process.argv.includes("--dry-run");
 
 /** Drops // and /* *\/ comments outside strings, then trailing commas, so JSON.parse can read wrangler.jsonc. */
-function parseJsonc(text) {
+export function parseJsonc(text) {
   let out = "";
   for (let i = 0, inStr = false; i < text.length; i++) {
     const c = text[i];
@@ -38,29 +44,39 @@ function parseJsonc(text) {
 }
 
 const wrangler = parseJsonc(readFileSync("wrangler.jsonc", "utf8"));
-const vars = envName ? wrangler.env?.[envName]?.vars : wrangler.vars;
-if (!vars) {
-  console.error(`cf-deploy: no vars for env "${envName || "(production)"}" in wrangler.jsonc`);
+const vars = wrangler.vars ?? {};
+if (vars.NEXT_PUBLIC_CHAIN_MODE !== "mainnet") {
+  console.error("cf-deploy: wrangler.jsonc vars must set NEXT_PUBLIC_CHAIN_MODE=mainnet");
   process.exit(2);
 }
 
+// Only the NEXT_PUBLIC_* values from wrangler.jsonc reach the page build. Secrets never do.
 const buildEnv = { ...process.env };
+for (const k of Object.keys(buildEnv)) if (k.startsWith("NEXT_PUBLIC_")) delete buildEnv[k];
 for (const [k, v] of Object.entries(vars)) if (k.startsWith("NEXT_PUBLIC_")) buildEnv[k] = String(v);
-if (envName) buildEnv.CLOUDFLARE_ENV = envName;
+let commit = "local";
 try {
-  buildEnv.APP_COMMIT = execSync("git rev-parse --short=12 HEAD", { encoding: "utf8" }).trim();
+  commit = execSync("git rev-parse --short=12 HEAD", { encoding: "utf8" }).trim();
 } catch {
   /* not a git checkout: /api/health reports "local" */
 }
-const mode = buildEnv.NEXT_PUBLIC_CHAIN_MODE;
-console.log(`cf-deploy: building "${envName || "production"}" (NEXT_PUBLIC_CHAIN_MODE=${mode})`);
+buildEnv.APP_COMMIT = commit;
 
 const run = (cmd) => execSync(cmd, { stdio: "inherit", env: buildEnv });
-run("npx opennextjs-cloudflare build");
-// Empty OpenNext's copy of .env.local right after the build, so it never sits on disk or gets uploaded, even if a
-// later step fails.
-const nextEnv = ".open-next/cloudflare/next-env.mjs";
-if (existsSync(nextEnv)) writeFileSync(nextEnv, "export const production = {};\nexport const development = {};\nexport const test = {};\n");
-if (mode === "mainnet") run("node scripts/check-prod-bundle.mjs");
 
-run(`npx opennextjs-cloudflare deploy --env=${JSON.stringify(envName)}`);
+console.log(`cf-deploy: building pages (hub ${vars.NEXT_PUBLIC_HUB_ADDRESS || "not set: payments open very soon"}, commit ${commit})`);
+rmSync("out", { recursive: true, force: true });
+run("npx next build");
+
+const workerOut = mkdtempSync(path.join(tmpdir(), "ap-worker-"));
+run(`npx wrangler deploy --dry-run --outdir ${JSON.stringify(workerOut)}`);
+run(`node scripts/check-prod-bundle.mjs out ${JSON.stringify(workerOut)}`);
+rmSync(workerOut, { recursive: true, force: true });
+
+if (dryRun) {
+  console.log("cf-deploy: --dry-run, stopping before the D1 migration and the upload.");
+  process.exit(0);
+}
+
+run("npx wrangler d1 migrations apply anchorium-pulse --remote");
+run(`npx wrangler deploy --var APP_COMMIT:${commit}`);

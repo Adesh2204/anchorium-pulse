@@ -30,9 +30,6 @@ import { useToast } from "./toast";
 import { TrustBadge, VerifiedAgentId } from "./trust-badge";
 import { Button, Card, CodeBlock, CopyButton, Field, Pill, Sheet, Skeleton, Stat, inputClass } from "./ui";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /** Mock settlement coins local-dev.sh deploys next to mock USDT (18 decimals each). */
 const MOCK_COIN_MINTS = [
   ["USDC", "10000000000000000000000", "10,000 mock USDC"],
@@ -75,7 +72,7 @@ function PaymentSecurityCard() {
   const [saving, setSaving] = useState(false);
 
   const refresh = useCallback(async () => {
-    await ensureDefaultPin((!IS_MAINNET_BUILD && cfg.mode === "local"));
+    await ensureDefaultPin((!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local"));
     setStatus(readAuthStatus());
   }, [cfg.mode]);
 
@@ -199,7 +196,7 @@ function LocalTestHelper() {
   const connectors = useConnectors();
   const { mutateAsync, isPending } = useConnect();
   const toast = useToast();
-  if ((IS_MAINNET_BUILD || cfg.mode !== "local")) return null;
+  if (((process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") || cfg.mode !== "local")) return null;
   const deployer = cfg.testAccounts[0]?.address ?? "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266";
   const mintCmd = [
     `# Give your own browser wallet a mock Agent ID, mock USDT, USDC, BTC, SOL, NEAR and ETH, and 10 test coins (Anvil only):`,
@@ -298,7 +295,7 @@ export function ProfileView() {
           </Button>
         </Card>
         <PaymentSecurityCard />
-        {IS_MAINNET_BUILD ? null : <LocalTestHelper />}
+        {(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? null : <LocalTestHelper />}
       </div>
     );
   }
@@ -425,7 +422,7 @@ export function ProfileView() {
       ) : null}
 
       <PaymentSecurityCard />
-      {IS_MAINNET_BUILD ? null : <LocalTestHelper />}
+      {(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? null : <LocalTestHelper />}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { ArrowLeft, Loader2, ShieldCheck, Wallet } from "lucide-react";
-import { signIn } from "next-auth/react";
 import Link from "next/link";
 import { useState } from "react";
 import { createSiweMessage } from "viem/siwe";
@@ -11,6 +10,7 @@ import { ParticleField } from "@/components/landing/particle-field";
 import { cx } from "@/components/ui";
 import { OAUTH_PROVIDERS, type OAuthProviderId } from "@/lib/auth-shared";
 import { describeTxError } from "@/lib/errors";
+import { signInWithProvider, signInWithWallet } from "@/lib/session-client";
 import { WalletPicker } from "@/components/wallet-picker";
 import { ProviderIcon } from "./brand-icons";
 
@@ -31,7 +31,7 @@ export function LoginPanel({ callbackUrl, enabled, error }: { callbackUrl: strin
       const { accounts, chainId } = await connectAsync({ connector });
       const address = accounts[0];
       setBusy({ kind: "wallet", uid: connector.uid, step: "Check your wallet to sign…" });
-      const { nonce } = (await fetch("/api/siwe-nonce", { cache: "no-store" }).then((r) => r.json())) as { nonce: string };
+      const { nonce } = (await fetch("/api/auth/nonce", { cache: "no-store", credentials: "same-origin" }).then((r) => r.json())) as { nonce: string };
       const now = new Date();
       const siwe = createSiweMessage({
         domain: window.location.host,
@@ -46,8 +46,9 @@ export function LoginPanel({ callbackUrl, enabled, error }: { callbackUrl: strin
       });
       const signature = await signMessageAsync({ message: siwe, account: address, connector });
       setBusy({ kind: "wallet", uid: connector.uid, step: "Verifying…" });
-      const res = await signIn("wallet", { message: siwe, signature, redirect: false });
-      if (!res || res.error) throw new Error("We couldn't verify that signature. Please try again.");
+      await signInWithWallet(siwe, signature).catch((e: unknown) => {
+        throw new Error(`We couldn't sign you in. ${e instanceof Error ? e.message : "Please try again."}`);
+      });
       window.location.assign(callbackUrl);
     } catch (e) {
       setBusy(null);
@@ -59,7 +60,7 @@ export function LoginPanel({ callbackUrl, enabled, error }: { callbackUrl: strin
     setMessage(null);
     setBusy({ kind: "oauth", id });
     try {
-      await signIn(id, { redirectTo: callbackUrl });
+      signInWithProvider(id, callbackUrl);
     } catch {
       setBusy(null);
       setMessage("Couldn't reach the sign-in service. Please try again.");

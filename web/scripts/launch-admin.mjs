@@ -1,73 +1,74 @@
 #!/usr/bin/env node
-// Launch-day admin for the team (never exposed over HTTP). Reads MONGODB_URI / MONGODB_DB_NAME from the environment or
-// web/.env.local and never prints the connection string.
+// Launch-day admin for the team (never exposed over HTTP). Reads the production D1 database through wrangler, so it
+// needs the same Cloudflare login as `npm run deploy`. Prints no secrets.
 //
-//   npm run launch -- report  [--chain 56]      real users, funnel, feedback summary (team wallets excluded)
-//   npm run launch -- testers [--chain 56]      list Early testers wall requests
-//   npm run launch -- approve <name.ai> [--chain 56]   show a tester's name (after they confirmed consent to you)
-//   npm run launch -- remove  <name.ai> [--chain 56]   take a name off the wall
-//   npm run launch -- errors  [--chain 56]      latest client errors
-import { MongoClient } from "mongodb";
+//   npm run launch -- report              real users, funnel, feedback summary (TEAM_WALLETS env excluded)
+//   npm run launch -- testers             list Early testers wall requests
+//   npm run launch -- approve <name.ai>   show a tester's name (after they confirmed consent to you)
+//   npm run launch -- remove  <name.ai>   take a name off the wall
+//   npm run launch -- errors              latest browser errors
+//   npm run launch -- orders              latest guest orders and payment links
+import { execFileSync } from "node:child_process";
 
 const args = process.argv.slice(2);
 const cmd = args[0] ?? "report";
-const chainArg = args.indexOf("--chain");
-const chainId = chainArg >= 0 ? Number(args[chainArg + 1]) : 56;
 const name = args[1] && !args[1].startsWith("--") ? args[1].toLowerCase().replace(/\.ai$/, "") : null;
+const chainId = 56;
+const team = new Set((process.env.TEAM_WALLETS ?? "").split(",").map((a) => a.trim().toLowerCase()).filter((a) => /^0x[0-9a-f]{40}$/.test(a)));
 
-if (!process.env.MONGODB_URI) {
+/** Runs one SQL statement on the remote D1 database and returns its rows. */
+function q(sql) {
+  const out = execFileSync("npx", ["wrangler", "d1", "execute", "anchorium-pulse", "--remote", "--json", "--command", sql], { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
+  const parsed = JSON.parse(out);
+  return parsed[0]?.results ?? [];
+}
+const esc = (s) => String(s).replace(/'/g, "''");
+
+if (cmd === "report") {
+  const users = q(`SELECT args, at FROM idx_events WHERE chain_id = ${chainId} AND name = 'UserFirstSeen'`).map((r) => ({ user: JSON.parse(r.args).user, at: r.at }));
+  const real = users.filter((u) => !team.has(u.user));
+  const day = Date.now() / 1000 - 86_400;
+  console.log(`On-chain users: ${real.length} real (${users.length - real.length} team), ${real.filter((u) => u.at >= day).length} in the last 24 h`);
+  const signIns = q("SELECT provider, count(*) AS n FROM users GROUP BY provider");
+  console.log(`Sign-in accounts: ${signIns.map((r) => `${r.provider} ${r.n}`).join(", ") || "none"}`);
+  const funnel = q(`SELECT event, address FROM funnel WHERE chain_id = ${chainId}`);
+  const counts = {};
+  for (const r of funnel) if (!(r.address && team.has(r.address))) counts[r.event] = (counts[r.event] ?? 0) + 1;
+  console.log("Funnel:", Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(" · ") || "empty");
+  const refs = q(`SELECT ref, count(*) AS n FROM funnel WHERE chain_id = ${chainId} AND event = 'visit' AND ref IS NOT NULL GROUP BY ref ORDER BY n DESC`);
+  if (refs.length) console.log("Invite refs:", refs.map((r) => `${r.ref} ${r.n}`).join(" · "));
+  const fb = q(`SELECT rating, would_use, confused FROM feedback WHERE chain_id = ${chainId} ORDER BY at DESC`);
+  if (fb.length) {
+    const avg = fb.reduce((s, f) => s + f.rating, 0) / fb.length;
+    console.log(`Feedback: ${fb.length} answers, average ${avg.toFixed(1)}/5, would use: ${["yes", "maybe", "no"].map((w) => `${w} ${fb.filter((f) => f.would_use === w).length}`).join(" ")}`);
+    for (const f of fb.filter((f) => f.confused).slice(0, 10)) console.log(`  - ${f.confused.slice(0, 160)}`);
+  } else console.log("Feedback: none yet");
+} else if (cmd === "testers") {
+  for (const t of q(`SELECT name, address, approved FROM testers WHERE chain_id = ${chainId} ORDER BY at`)) console.log(`${t.approved ? "SHOWN  " : "pending"} ${t.name} ${t.address}`);
+} else if (cmd === "approve" || cmd === "remove") {
+  if (!name || !/^[a-z0-9-]{1,63}$/.test(name)) {
+    console.error("usage: npm run launch -- approve|remove <name>.ai");
+    process.exit(2);
+  }
+  q(`UPDATE testers SET approved = ${cmd === "approve" ? 1 : 0} WHERE id = '${chainId}:${esc(name)}'`);
+  const [row] = q(`SELECT approved FROM testers WHERE id = '${chainId}:${esc(name)}'`);
+  console.log(row ? `${name}.ai ${row.approved ? "is now shown" : "is hidden"} on the wall.` : `${name}.ai has no wall request.`);
+} else if (cmd === "errors") {
+  for (const e of q(`SELECT at, commit_sha, path, message FROM client_errors WHERE chain_id = ${chainId} ORDER BY at DESC LIMIT 30`)) {
+    console.log(`${new Date(e.at).toISOString()} ${e.commit_sha} ${e.path} ${String(e.message).slice(0, 140)}`);
+  }
+} else if (cmd === "orders") {
   try {
-    process.loadEnvFile(".env.local");
-  } catch {
-    /* fall through */
-  }
-}
-const uri = process.env.MONGODB_URI?.trim();
-if (!uri) {
-  console.error("MONGODB_URI is not set (env or web/.env.local).");
-  process.exit(1);
-}
-const dbName = process.env.MONGODB_DB_NAME?.trim() || "anchorium_pulse";
-const team = new Set((process.env.TEAM_WALLETS ?? "").split(",").map((a) => a.trim().toLowerCase()).filter(Boolean));
-
-const client = new MongoClient(uri, { serverSelectionTimeoutMS: 5_000, appName: "anchorium-pulse-launch-admin" });
-try {
-  await client.connect();
-  const db = client.db(dbName);
-  console.log(`db=${dbName} chain=${chainId} teamWallets=${team.size}`);
-  if (cmd === "report") {
-    const users = await db.collection("idx_events").find({ chainId, name: "UserFirstSeen" }).toArray();
-    const real = users.filter((u) => !team.has(String(u.args?.user)));
-    const actions = await db.collection("idx_events").countDocuments({ chainId, name: { $in: ["PaymentSent", "EscrowCreated", "EscrowReleased", "SplitCreated", "SplitSharePaid", "ProfileActivated"] }, parties: { $nin: [...team] } });
-    console.log(`\nReal unique on-chain users (team excluded): ${real.length}`);
-    for (const u of real) console.log(`  ${u.args.user}  first seen ${new Date(u.at * 1000).toISOString()}  tx ${u.txHash}`);
-    console.log(`Actions by non-team wallets: ${actions}`);
-    const funnel = await db.collection("funnel").aggregate([{ $match: { chainId, address: { $nin: [...team] } } }, { $group: { _id: "$event", n: { $sum: 1 } } }]).toArray();
-    console.log("\nFunnel (distinct wallets or browsers):");
-    for (const step of ["visit", "wallet_connected", "right_chain", "has_agent_id", "claim_started", "claim_completed", "profile_activated", "first_tx_sent", "shared_link", "feedback_sent"]) {
-      console.log(`  ${step.padEnd(18)} ${funnel.find((f) => f._id === step)?.n ?? 0}`);
+    for (const o of q("SELECT id, status, amount_inr_paise, created_at FROM guest_orders ORDER BY created_at DESC LIMIT 20")) {
+      console.log(`${new Date(o.created_at).toISOString()} ${o.id} ${o.status} ₹${(o.amount_inr_paise / 100).toFixed(2)}`);
     }
-    const refs = await db.collection("funnel").aggregate([{ $match: { chainId, event: "visit", ref: { $ne: null } } }, { $group: { _id: "$ref", n: { $sum: 1 } } }, { $sort: { n: -1 } }]).toArray();
-    if (refs.length) console.log(`\nInvites: ${refs.map((r) => `${r._id}.ai → ${r.n}`).join(", ")}`);
-    const fb = await db.collection("feedback").find({ chainId }).sort({ at: -1 }).toArray();
-    const avg = fb.length ? (fb.reduce((s, f) => s + f.rating, 0) / fb.length).toFixed(1) : "-";
-    console.log(`\nFeedback: ${fb.length} (avg ${avg}/5; would use: yes ${fb.filter((f) => f.wouldUse === "yes").length}, maybe ${fb.filter((f) => f.wouldUse === "maybe").length}, no ${fb.filter((f) => f.wouldUse === "no").length})`);
-    for (const f of fb.slice(0, 15)) if (f.confused) console.log(`  [${f.rating}/5] ${f.confused.replace(/\s+/g, " ").slice(0, 160)}`);
-  } else if (cmd === "testers") {
-    for (const t of await db.collection("testers").find({ chainId }).toArray()) console.log(`${t.approved ? "SHOWN  " : "pending"} ${t.name} ${t.address}`);
-  } else if (cmd === "approve" || cmd === "remove") {
-    if (!name) throw new Error(`usage: npm run launch -- ${cmd} <name.ai>`);
-    const r = await db.collection("testers").updateOne({ _id: `${chainId}:${name}` }, { $set: { approved: cmd === "approve" } });
-    console.log(r.matchedCount ? `${name}.ai ${cmd === "approve" ? "is now shown" : "is hidden"} on the wall.` : `${name}.ai has no wall request on chain ${chainId}.`);
-  } else if (cmd === "errors") {
-    for (const e of await db.collection("client_errors").find({ chainId }).sort({ at: -1 }).limit(30).toArray()) console.log(`${e.at.toISOString()} ${e.commit} ${e.path} ${e.message.slice(0, 140)}`);
-  } else {
-    console.error(`unknown command ${cmd}`);
-    process.exitCode = 1;
+    for (const l of q("SELECT id, status, fiat, amount_minor, created_at FROM pay_links ORDER BY created_at DESC LIMIT 20")) {
+      console.log(`${new Date(l.created_at).toISOString()} link ${l.id} ${l.status} ${l.fiat} ${(l.amount_minor / 100).toFixed(2)}`);
+    }
+  } catch {
+    console.log("No payment links or guest orders yet.");
   }
-} catch (error) {
-  console.error(`launch admin failed: ${error instanceof Error ? error.message : "unknown error"}`);
-  process.exitCode = 1;
-} finally {
-  await client.close();
+} else {
+  console.error(`unknown command "${cmd}". Try: report, testers, approve, remove, errors, orders`);
+  process.exit(2);
 }
