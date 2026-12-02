@@ -24,9 +24,9 @@ const FORBIDDEN = [
   ["testnet RPC", /bsc-testnet|prebsc|data-seed-prebsc/i],
   ["chain 97 config", /\b(chainId|id)\s*:\s*97\b/],
   ["viem bscTestnet", /bscTestnet/],
-  // Hosting is Cloudflare only; no retired Vercel URLs or env names.
+  // Hosting is Cloudflare only: no retired Vercel URLs. (Env names are not checked: next-auth and Next.js read
+  // VERCEL_URL / VERCEL_ENV internally, which is harmless on Workers.)
   ["Vercel URL", /\.vercel\.app/i],
-  ["Vercel env var", /\bVERCEL_(URL|ENV|GIT_[A-Z_]+|PROJECT_[A-Z_]+)\b/],
   // No credentials in the shipped files.
   ["database credentials", /mongodb(\+srv)?:\/\/[^\s"'@/]+:[^\s"'@/]+@/i],
 ];

@@ -57,9 +57,10 @@ console.log(`cf-deploy: building "${envName || "production"}" (NEXT_PUBLIC_CHAIN
 
 const run = (cmd) => execSync(cmd, { stdio: "inherit", env: buildEnv });
 run("npx opennextjs-cloudflare build");
-if (mode === "mainnet") run("node scripts/check-prod-bundle.mjs");
-
+// Empty OpenNext's copy of .env.local right after the build, so it never sits on disk or gets uploaded, even if a
+// later step fails.
 const nextEnv = ".open-next/cloudflare/next-env.mjs";
 if (existsSync(nextEnv)) writeFileSync(nextEnv, "export const production = {};\nexport const development = {};\nexport const test = {};\n");
+if (mode === "mainnet") run("node scripts/check-prod-bundle.mjs");
 
 run(`npx opennextjs-cloudflare deploy --env=${JSON.stringify(envName)}`);

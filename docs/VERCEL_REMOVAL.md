@@ -48,7 +48,7 @@ Anchorium Pulse runs only on **Cloudflare Workers**: <https://anchorium-pulse.an
 | `docs/DEPLOY_PLAN.md` | Vercel architecture and env table | Cloudflare Workers; note at the top |
 | `docs/MAINNET_AUDIT.md` | cited Chainlink's feed directory on a `vercel.app` domain | cites Chainlink's docs page for the same feed |
 | `README.md`, `launch/testers.md` | "on Vercel", "`TEAM_WALLETS` in Vercel" | Cloudflare Workers, Worker secret |
-| CI (`.github/workflows/*`) | no Vercel steps; Vercel's checks were only on the fork | unchanged: typecheck, unit tests, mainnet build, bundle check. The bundle check now also fails on `.vercel.app` URLs, `VERCEL_*` env names and database credentials |
+| CI (`.github/workflows/*`) | no Vercel steps; Vercel's checks were only on the fork | unchanged: typecheck, unit tests, mainnet build, bundle check. The bundle check now also fails on `.vercel.app` URLs and database credentials (not on `VERCEL_*` names: next-auth and Next.js read them internally, harmless on Workers) |
 | Vercel production deploys from the fork | built the app on every push to the fork's `feat/anchorium-pulse` | Cloudflare deploys with `npm run deploy` |
 | Preview URLs per PR | Vercel preview deployments | removed. Optional later: `wrangler versions upload` preview URLs |
 
