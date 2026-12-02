@@ -2,10 +2,13 @@ import { defineChain, type Chain } from "viem";
 import { bsc } from "viem/chains";
 import type { AppConfig } from "./config-types";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 /** viem chain for the configured mode. Mainnet keeps viem's BSC definition (incl. multicall3). */
 export function chainFromConfig(cfg: Pick<AppConfig, "mode" | "rpcUrl"> & { rpcUrls?: string[] }): Chain {
   const http = cfg.rpcUrls?.length ? cfg.rpcUrls : [cfg.rpcUrl];
-  if (cfg.mode === "mainnet") {
+  if (IS_MAINNET_BUILD || cfg.mode === "mainnet") {
     return { ...bsc, rpcUrls: { default: { http } } };
   }
   // Staging only: the build-time check drops this branch (and its testnet strings) from a mainnet build.

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { BadgeCheck, LoaderCircle, Wallet, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { COINS, COIN_META, type Coin } from "@/lib/coins";
@@ -12,6 +13,9 @@ import { useUi } from "./providers";
 import { Button, Field, Pill, Segmented, cx, inputClass } from "./ui";
 import { GetAgentIdCard } from "./agent-id-claim";
 import { SwitchChainButton } from "./wallet-button";
+
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
 
 export function FiatSegmented({ className }: { className?: string }) {
   const { fiat, setFiat } = usePrefs();
@@ -42,8 +46,8 @@ export function QuoteReadyBadge() {
 }
 
 /**
- * The seven settlement coins as a selector grid (USDT, 1-Click Native, USDC, BTC, SOL, NEAR, ETH), with the
- * selected coin's name, live price and hub status underneath. Coins the hub hasn't allowlisted carry an amber dot.
+ * The settlement coins on this chain as a selector grid (mainnet: BNB and USDT), with the selected coin's name, live
+ * price and hub status underneath. Coins the hub hasn't allowlisted carry an amber dot.
  */
 export function CoinPicker({
   value,
@@ -101,8 +105,11 @@ export function CoinPicker({
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-mist-400" data-testid="coin-caption">
         <span className="text-mist-200">{COIN_META[value].name}</span>
-        {priceText(selected?.usdPrice ?? null) ? <span className="tabular">· {priceText(selected?.usdPrice ?? null)}</span> : null}
-        {selected?.fallback && !COIN_META[value].stable ? <span className="text-ember-200">· live price unavailable</span> : null}
+        {selected?.fallback && !COIN_META[value].stable ? (
+          <span className="text-ember-200">· Price unavailable, try again</span>
+        ) : priceText(selected?.usdPrice ?? null) ? (
+          <span className="tabular">· {priceText(selected?.usdPrice ?? null)}</span>
+        ) : null}
         {notEnabled || notDeployed ? <QuoteReadyBadge /> : null}
       </div>
     </div>
@@ -176,7 +183,7 @@ export function RecipientField({
       <input
         id={id}
         className={cx(inputClass, state.status === "ok" && "border-pulse-400/40")}
-        placeholder="their-name.ai or 0x address"
+        placeholder="name.ai or 0x…"
         value={value}
         onChange={(e) => onChange(e.target.value)}
         autoComplete="off"
@@ -207,6 +214,12 @@ export function QuoteLine({ quote, isFetching, error }: { quote?: Quote; isFetch
       {coinPrice ? (
         <span className="tabular">
           · 1 {quote.tokenSymbol} = {coinPrice}
+        </span>
+      ) : null}
+      {quote.rates.priceSource ? (
+        <span title="Where the price comes from and when it was read; it refreshes every 30 s">
+          · {quote.rates.priceSource}
+          {quote.rates.fetchedAt ? `, ${new Date(quote.rates.fetchedAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : ""}
         </span>
       ) : null}
       {quote.rates.fallback ? <span className="text-ember-200">· offline fallback rate</span> : null}
@@ -297,10 +310,18 @@ export function ActionGate({ children }: { children: ReactNode }) {
   const self = useSelfAccount();
   const health = useChainHealth();
   const { openConnect } = useUi();
+  if (!cfg.hub && (IS_MAINNET_BUILD || cfg.mode !== "local")) {
+    // Before the contract is set on a deployed build: nothing to send to yet.
+    return (
+      <Button size="lg" className="w-full" disabled>
+        Payments open soon
+      </Button>
+    );
+  }
   if (!cfg.hub || (health.data && (!health.data.reachable || !health.data.hubDeployed))) {
     return (
       <Button size="lg" className="w-full" disabled>
-        {cfg.mode === "local" ? "Local chain not ready" : "Network unavailable, try again shortly"}
+        {!IS_MAINNET_BUILD && cfg.mode === "local" ? "Local chain not ready" : "Network unavailable, try again shortly"}
       </Button>
     );
   }
@@ -313,7 +334,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
   }
   if (me.wrongChain) return <SwitchChainButton size="lg" className="w-full" />;
   if (self.data && !self.data.holder) {
-    return cfg.mode === "local" ? (
+    return !IS_MAINNET_BUILD && cfg.mode === "local" ? (
       <div className="rounded-xl border border-rose-400/30 bg-rose-500/[0.08] p-4 text-sm text-rose-100">
         This wallet doesn&apos;t hold an Agent ID. Every Anchorium Pulse action is open to Agent ID holders only. Use one
         of the Anvil test accounts (they hold mock Agent IDs).
@@ -323,4 +344,28 @@ export function ActionGate({ children }: { children: ReactNode }) {
     );
   }
   return <>{children}</>;
+}
+
+type GasKey = "payNative" | "payToken" | "escrowCreate" | "splitCreate" | "splitShare";
+type GasEstimate = { native: number; inr: number; gasPriceGwei: number; source: string };
+
+/** Network fee of the next action, live only (from /api/gas): "≈ 0.00004 BNB (₹0.30)". Hidden when not live. */
+export function NetworkFeeLine({ action }: { action: GasKey }) {
+  const { cfg } = useApp();
+  const { data } = useQuery({
+    queryKey: ["gas"],
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: 0,
+    queryFn: async () => ((await (await fetch("/api/gas", { cache: "no-store" })).json()) as { estimates: Record<GasKey, GasEstimate> | null }).estimates,
+  });
+  const e = data?.[action];
+  if (!e) return null;
+  const native = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 2 }).format(e.native);
+  const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(e.inr);
+  return (
+    <p className="text-xs text-mist-500" title={`${e.gasPriceGwei.toFixed(2)} gwei · ${e.source}`}>
+      Network fee ≈ {native} {cfg.nativeSymbol} ({inr}), paid from your wallet to the network. Zero protocol fee.
+    </p>
+  );
 }

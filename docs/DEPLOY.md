@@ -116,6 +116,12 @@ npm run deploy -- staging  # the testnet "staging" Worker in wrangler.jsonc
 4. empties the copy of `.env.local` OpenNext puts in the Worker (the real values are Worker secrets);
 5. deploys and prints the **version ID**. Write it down for rollback.
 
+A mainnet build also swaps the local/staging-only Guest Checkout modules (demo shop, sample catalog, sponsor desk,
+order tracker) for empty stand-ins from `web/src/mainnet-stubs/`, and compiles out every local-chain branch and the
+coins mainnet doesn't settle (it ships BNB and USDT only). To drop code from mainnet, test
+`process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet"` **in the module that uses it**: an imported constant is not folded
+across modules, so its dead branch would still ship. The bundle check enforces the result.
+
 Building without step 1 would ship a *local* bundle (Demo Shop, sample names, guest checkout open) while the runtime says
 mainnet, so always deploy with `npm run deploy`, never with a bare `opennextjs-cloudflare deploy`.
 

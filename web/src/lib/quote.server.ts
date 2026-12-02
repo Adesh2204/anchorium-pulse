@@ -1,4 +1,4 @@
-import { erc20Abi, getAddress, isAddress, type Address } from "viem";
+import { erc20Abi, getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { getPublicClient, isTokenAllowed, resolveOptedIn } from "./chain.server";
 import { COINS, COIN_META, coinAddress, coinAmountText, coinForAddress, parseCoin, type Coin } from "./coins";
@@ -19,6 +19,9 @@ import {
 import { sameAddress, utf8Bytes } from "./format";
 import { bawPreviewCommand, bawScript, castSendCommand, hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "./hub-calls";
 import { getCoinPrices, getFxRates, RATE_CACHE_SECONDS, type CoinPrice } from "./pricing.server";
+
+// Build-time flag, declared here so the minifier drops local-only branches (and their strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
 
 export const NOT_ACTIVATED_MESSAGE = "This Agent ID has not activated an Anchorium Pulse profile.";
 const ACTIONS = ["pay", "escrow", "split", "share"] as const;
@@ -47,7 +50,7 @@ async function chainNow(cfg: AppConfig): Promise<number> {
 }
 
 function notDeployed(cfg: AppConfig, coin: Coin): string {
-  return cfg.mode === "local"
+  return (!IS_MAINNET_BUILD && cfg.mode === "local")
     ? `${COIN_META[coin].label} isn't deployed on this local chain yet. Re-run ./contracts/script/local-dev.sh`
     : `${COIN_META[coin].label} isn't configured on this network`;
 }
@@ -59,22 +62,28 @@ function stepJson(step: TxStep, from: string | null, cfg: AppConfig) {
     value: step.value.toString(),
     data: step.data,
     cli: bawPreviewCommand(step, from),
-    ...(cfg.mode === "local" ? { localCli: castSendCommand(step, from ?? "<ANVIL_ACCOUNT>", cfg.rpcUrl) } : {}),
+    ...(!IS_MAINNET_BUILD && cfg.mode === "local" ? { localCli: castSendCommand(step, from ?? "<ANVIL_ACCOUNT>", cfg.rpcUrl) } : {}),
   };
 }
 
 /**
- * GET /api/quote. Converts a fiat amount into the exact amount (wei) of any of the seven settlement coins and, when a
+ * GET /api/quote. Converts a fiat amount into the exact amount (wei) of a settlement coin (mainnet: BNB or USDT) and, when a
  * recipient (or split id) is given, returns ready-to-sign calldata plus the copy-ready `baw contract-call preview`
  * command. Coins the hub hasn't allowlisted yet still quote, flagged with tokenAllowed: false.
  */
 export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<QuoteResult> {
-  if (!cfg.hub) {
-    return fail(503, cfg.mode === "local"
-      ? "Hub not deployed. Start `anvil` and run ./contracts/script/local-dev.sh"
-      : "NEXT_PUBLIC_HUB_ADDRESS is not set for mainnet mode");
+  // Without the contract a plain conversion still works (live prices need no hub); anything that builds a
+  // transaction (a recipient, or paying a split share) needs the contract.
+  const buildsTx = !!q.get("recipient") || q.get("action") === "share";
+  if (!cfg.hub && ((!IS_MAINNET_BUILD && cfg.mode === "local") || buildsTx)) {
+    return fail(
+      503,
+      !IS_MAINNET_BUILD && cfg.mode === "local"
+        ? "Hub not deployed. Start `anvil` and run ./contracts/script/local-dev.sh"
+        : "Payments open soon: the payment contract isn't live yet.",
+    );
   }
-  const hub = cfg.hub;
+  const hub = (cfg.hub ?? zeroAddress) as Address;
   const action = (q.get("action") ?? "pay") as Action;
   if (!ACTIONS.includes(action)) return fail(400, "action must be pay, escrow, split or share");
 
@@ -250,8 +259,11 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
     steps = needsApproval ? withApproval({ token, tokenAddress, hub, amount: amountWei, allowance, call }) : [call];
   }
 
+  // Mainnet never quotes on a made-up number: if the live FX rate or coin price is unavailable, say so instead.
+  if (IS_MAINNET_BUILD && (fx.fallback || price.fallback)) return fail(503, "Price unavailable, try again");
+
   // The hub settles only allowlisted tokens. A coin the owner hasn't enabled yet still quotes, clearly marked.
-  const allowed = tokenAddress ? await isTokenAllowed(cfg, tokenAddress) : false;
+  const allowed = !cfg.hub ? null : tokenAddress ? await isTokenAllowed(cfg, tokenAddress) : false;
   if (allowed === false) {
     warnings.push(
       `${COIN_META[token].label} isn't enabled on this hub yet (the owner enables it with setTokenAllowed). The quote is ready; paying reverts until then.`,
@@ -309,7 +321,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       cli: call ? bawPreviewCommand(call, from) : null,
       cliScript: steps.length ? bawScript(steps, from) : null,
       steps: steps.map((s) => stepJson(s, from, cfg)),
-      ...(cfg.mode === "local"
+      ...((!IS_MAINNET_BUILD && cfg.mode === "local")
         ? { note: "Local Anvil mode: the baw command targets BSC mainnet (56); use localCli to run it on Anvil." }
         : {}),
       warnings: [

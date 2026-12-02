@@ -21,7 +21,7 @@ import {
 } from "@/lib/hooks";
 import { hubCalldata, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
-import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
+import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField, NetworkFeeLine } from "./form-parts";
 import { usePrefs } from "./prefs";
 import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
 import { useToast } from "./toast";
@@ -115,7 +115,9 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
     }
   }
 
-  const payLabel = minor ? `Pay ${formatFiatMinor(minor, fiat)} now` : "Pay now";
+  // Token payments are two transactions (an exact-amount approval, then the payment); the button says so.
+  const amountText = minor ? ` ${formatFiatMinor(minor, fiat)}` : "";
+  const payLabel = asset === "NATIVE" ? `Pay${amountText}` : `Approve, then pay${amountText}`;
   return (
     <div className="space-y-5">
       {fixedRecipient ? null : <RecipientField id="pay-to" value={to} onChange={setTo} state={recipient} />}
@@ -134,8 +136,9 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
         </Button>
       </div>
       {asset !== "NATIVE" ? (
-        <p className="text-xs text-mist-500">{COIN_META[asset].label} is two transactions: an exact-amount approval, then the payment.</p>
+        <p className="text-xs text-mist-500">{COIN_META[asset].label} is two steps in your wallet: 1. approve the exact amount, 2. pay.</p>
       ) : null}
+      {cfg.hub ? <NetworkFeeLine action={asset === "NATIVE" ? "payNative" : "payToken"} /> : null}
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );

@@ -13,6 +13,9 @@ import { useApp } from "./app-context";
 import { useToast } from "./toast";
 import { Sheet, cx } from "./ui";
 
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 type Role = { id: string; label: string; sub: string; href: string; account: TestAccount | null; icon: typeof UserRound };
 
 /**
@@ -20,6 +23,8 @@ type Role = { id: string; label: string; sub: string; href: string; account: Tes
  * test accounts (Anvil signs, so no key is ever handled); the guest simply has no wallet connected.
  */
 export function RoleSwitcher() {
+  // Dev-only: local Anvil roles. A mainnet build drops the whole switcher (and its strings) at compile time.
+  if (IS_MAINNET_BUILD) return null;
   const { cfg } = useApp();
   const me = useMe();
   const router = useRouter();
@@ -29,7 +34,7 @@ export function RoleSwitcher() {
   const { mutateAsync: disconnect } = useDisconnect();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<Role["id"] | null>(null);
-  if (cfg.mode !== "local") return null;
+  if ((IS_MAINNET_BUILD || cfg.mode !== "local")) return null;
 
   const find = (handle: string | null) => (handle ? (cfg.testAccounts.find((a) => a.handle === handle) ?? null) : null);
   const sponsor = find(cfg.demoSponsor);

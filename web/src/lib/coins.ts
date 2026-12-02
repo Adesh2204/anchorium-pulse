@@ -1,12 +1,18 @@
 import { formatUnits, getAddress, isAddress, zeroAddress, type Address } from "viem";
 
+// Build-time flag, declared here so the minifier drops the local/staging-only coins (and their names) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
+/** Every coin the code knows about (local and staging test chains). */
+export type Coin = "USDT" | "NATIVE" | "USDC" | "BTC" | "SOL" | "NEAR" | "ETH";
+
 /**
  * Settlement coins, in picker order. Every one settles through AgentPayHub as-is: NATIVE is the chain's gas coin
  * (`address(0)`), the rest are 18-decimal ERC-20s the hub owner allowlisted with the existing `setTokenAllowed`.
+ * A mainnet build ships BNB and USDT only (the two coins the hub's constructor allowlists).
  * Shared by the server (quotes, orders) and the client (pickers, labels).
  */
-export const COINS = ["USDT", "NATIVE", "USDC", "BTC", "SOL", "NEAR", "ETH"] as const;
-export type Coin = (typeof COINS)[number];
+export const COINS: readonly Coin[] = IS_MAINNET_BUILD ? ["NATIVE", "USDT"] : ["USDT", "NATIVE", "USDC", "BTC", "SOL", "NEAR", "ETH"];
 
 /** Token address per coin on the configured chain (NATIVE is always the zero address). */
 export type CoinAddresses = Partial<Record<Coin, Address>>;
@@ -25,15 +31,22 @@ export type CoinMeta = {
   glyph: string;
 };
 
-export const COIN_META: Record<Coin, CoinMeta> = {
-  USDT: { label: "USDT", short: "USDT", name: "Tether USD", decimals: 2, stable: true, glyph: "₮" },
-  NATIVE: { label: "Native", short: "Native", name: "1-Click Native · Native Gas Token", decimals: 4, stable: false, glyph: "⚡" },
-  USDC: { label: "USDC", short: "USDC", name: "USD Coin", decimals: 2, stable: true, glyph: "$" },
-  BTC: { label: "BTC", short: "BTC", name: "Wrapped BTC", decimals: 6, stable: false, glyph: "₿" },
-  SOL: { label: "SOL", short: "SOL", name: "Wrapped SOL", decimals: 4, stable: false, glyph: "◎" },
-  NEAR: { label: "NEAR", short: "NEAR", name: "Wrapped NEAR", decimals: 2, stable: false, glyph: "Ⓝ" },
-  ETH: { label: "ETH", short: "ETH", name: "Wrapped ETH", decimals: 4, stable: false, glyph: "Ξ" },
-};
+const USDT_META: CoinMeta = { label: "USDT", short: "USDT", name: "Tether USD (BEP-20)", decimals: 2, stable: true, glyph: "₮" };
+
+export const COIN_META: Record<Coin, CoinMeta> = IS_MAINNET_BUILD
+  ? ({
+      USDT: USDT_META,
+      NATIVE: { label: "BNB", short: "BNB", name: "BNB · the network's own coin", decimals: 4, stable: false, glyph: "⚡" },
+    } as Record<Coin, CoinMeta>)
+  : {
+      USDT: USDT_META,
+      NATIVE: { label: "Native", short: "Native", name: "1-Click Native · Native Gas Token", decimals: 4, stable: false, glyph: "⚡" },
+      USDC: { label: "USDC", short: "USDC", name: "USD Coin", decimals: 2, stable: true, glyph: "$" },
+      BTC: { label: "BTC", short: "BTC", name: "Wrapped BTC", decimals: 6, stable: false, glyph: "₿" },
+      SOL: { label: "SOL", short: "SOL", name: "Wrapped SOL", decimals: 4, stable: false, glyph: "◎" },
+      NEAR: { label: "NEAR", short: "NEAR", name: "Wrapped NEAR", decimals: 2, stable: false, glyph: "Ⓝ" },
+      ETH: { label: "ETH", short: "ETH", name: "Wrapped ETH", decimals: 4, stable: false, glyph: "Ξ" },
+    };
 
 export const NATIVE_ADDRESS: Address = zeroAddress;
 

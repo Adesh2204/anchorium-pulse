@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 // Commands always run from web/, so the working directory is the app root.
@@ -33,6 +34,21 @@ const nextConfig: NextConfig = {
   // The receipt image route reads the bundled Inter fonts from disk.
   outputFileTracingIncludes: { "/api/receipt": ["./assets/fonts/**/*"] },
   poweredByHeader: false,
+  // Mainnet: swap the local/staging-only Guest Checkout modules (demo shop, sample catalog, sponsor desk, order
+  // tracker) for empty stand-ins, so none of their code or sample content ships. See src/mainnet-stubs/README.md.
+  webpack(config, { webpack }) {
+    if (mode === "mainnet") {
+      const stub = (name: string) => path.join(appRoot, "src", "mainnet-stubs", name);
+      const swaps: [RegExp, string][] = [
+        [/[\\/]src[\\/]components[\\/]checkout-view\.tsx$/, stub("checkout-view.tsx")],
+        [/[\\/]src[\\/]components[\\/]sponsor-desk\.tsx$/, stub("sponsor-desk.tsx")],
+        [/[\\/]src[\\/]components[\\/]order-tracker\.tsx$/, stub("order-tracker.tsx")],
+        [/[\\/]src[\\/]lib[\\/]catalog\.ts$/, stub("catalog.ts")],
+      ];
+      for (const [from, to] of swaps) config.plugins.push(new webpack.NormalModuleReplacementPlugin(from, to));
+    }
+    return config;
+  },
   // Staging and local builds tell every crawler to stay out, on every response.
   async headers() {
     return mode === "mainnet" ? [] : [{ source: "/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] }];

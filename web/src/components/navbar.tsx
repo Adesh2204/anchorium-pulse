@@ -3,18 +3,23 @@
 import { HeartHandshake, LayoutGrid, ShoppingBag, Terminal, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { useApp } from "./app-context";
 import { LogoMark } from "./logo";
 import { useUi } from "./providers";
 import { RoleSwitcher } from "./role-switcher";
 import { cx } from "./ui";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
+// Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
+const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
+
 /** Which chain this page talks to, as a dot and a label (ember = local test chain). */
 export function NetworkBadge({ className }: { className?: string }) {
   const { cfg } = useApp();
   const test = cfg.mode !== "mainnet";
-  const label = cfg.mode === "local" ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Staging · test network" : "BNB Smart Chain";
+  const label = IS_MAINNET_BUILD ? "BNB Smart Chain" : (!IS_MAINNET_BUILD && cfg.mode === "local") ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Staging · test network" : "BNB Smart Chain";
   return (
     <span className={cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className)}>
       <span className={cx("size-1.5 rounded-full", test ? "bg-ember-400" : "bg-bronze-300")} aria-hidden />
@@ -35,6 +40,17 @@ const LINKS: NavLink[] = [
     : []),
   { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
 ];
+
+/** On mainnet Guest Checkout is not open yet: the rail keeps its icons, without a link, marked "coming soon". */
+const SOON: { label: string; icon: LucideIcon }[] = GUEST_CHECKOUT_ENABLED
+  ? []
+  : [
+      { label: "Guest Checkout · coming soon", icon: ShoppingBag },
+      { label: "Sponsor Desk · coming soon", icon: HeartHandshake },
+    ];
+
+/** Rail order as in the design: dashboard, shop, sponsor, profile. */
+const RAIL: (NavLink | { label: string; icon: LucideIcon })[] = [LINKS[0], ...SOON, ...LINKS.slice(1)];
 
 function isActive(pathname: string, match: string[]): boolean {
   return match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`)));
@@ -63,7 +79,17 @@ export function SideRail() {
         <LogoMark className="size-10" />
       </Link>
       <nav aria-label="Main" className="mt-8 flex flex-col items-center gap-1.5">
-        {LINKS.map(({ href, label, icon: Icon, match }) => {
+        {RAIL.map((item) => {
+          if (!("href" in item)) {
+            const { label, icon: Icon } = item;
+            return (
+              <span key={label} role="img" aria-label={label} tabIndex={0} className={cx(railItem, "cursor-default text-mist-600 outline-none focus-visible:ring-2 focus-visible:ring-pulse-400/50")}>
+                <Icon className="size-5" aria-hidden />
+                <RailTip>{label}</RailTip>
+              </span>
+            );
+          }
+          const { href, label, icon: Icon, match } = item;
           const active = isActive(pathname, match);
           return (
             <Link

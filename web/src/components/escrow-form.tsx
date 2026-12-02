@@ -22,7 +22,7 @@ import {
 } from "@/lib/hooks";
 import { hubCalldata, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
-import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField } from "./form-parts";
+import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField, NetworkFeeLine } from "./form-parts";
 import { usePrefs } from "./prefs";
 import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
 import { useToast } from "./toast";
@@ -145,6 +145,7 @@ export function EscrowForm() {
           <Terminal className="size-5" aria-hidden /> Copy baw CLI
         </Button>
       </div>
+      {cfg.hub ? <NetworkFeeLine action="escrowCreate" /> : null}
       <ReceiptModal receipt={receipt} onClose={() => setReceipt(null)} />
     </div>
   );

@@ -24,6 +24,15 @@ const FORBIDDEN = [
   ["testnet RPC", /bsc-testnet|prebsc|data-seed-prebsc/i],
   ["chain 97 config", /\b(chainId|id)\s*:\s*97\b/],
   ["viem bscTestnet", /bscTestnet/],
+  // Mainnet content rules (no sample people/orders, BNB + USDT only, no local chain, no demo shop).
+  ["sample person Rohan", /\bRohan\b/],
+  ["sample order AP-4821", /AP-4821/],
+  ["sample product Prompt Pack", /Prompt Pack/i],
+  ["local Anvil chain", /\banvil/i],
+  ["coin not on mainnet (USDC/BTC/SOL/NEAR)", /["'`\s(]\b(USDC|BTC|SOL|NEAR)\b/],
+  ["seven coins copy", /seven coins/i],
+  ["Demo Shop", /Demo Shop/],
+  ["faucet", /faucet/i],
   // Hosting is Cloudflare only: no retired Vercel URLs. (Env names are not checked: next-auth and Next.js read
   // VERCEL_URL / VERCEL_ENV internally, which is harmless on Workers.)
   ["Vercel URL", /\.vercel\.app/i],

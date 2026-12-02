@@ -4,6 +4,9 @@ import { agentIdAbi } from "./agent-id-abi";
 import { chainFromConfig } from "./chains";
 import type { AppConfig } from "./config-types";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 const clients = new Map<string, PublicClient>();
 
 /** Cached viem public client for the configured chain (JSON-RPC batching on). */
@@ -109,7 +112,7 @@ export async function isTokenAllowed(cfg: AppConfig, token: Address): Promise<bo
   if (!cfg.hub) return null;
   const key = `${cfg.chainId}:${cfg.hub}:${token.toLowerCase()}`;
   const hit = allowCache.get(key);
-  if (hit && Date.now() - hit.at < (cfg.mode === "local" ? LOCAL_ALLOW_TTL_MS : ALLOW_TTL_MS)) return hit.allowed;
+  if (hit && Date.now() - hit.at < ((!IS_MAINNET_BUILD && cfg.mode === "local") ? LOCAL_ALLOW_TTL_MS : ALLOW_TTL_MS)) return hit.allowed;
   let allowed: boolean | null;
   try {
     allowed = await getPublicClient(cfg).readContract({ address: cfg.hub, abi: agentPayHubAbi, functionName: "allowedToken", args: [token] });

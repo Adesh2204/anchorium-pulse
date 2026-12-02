@@ -9,6 +9,9 @@ import { MODE_HEADLINE, receiptQuery, xIntentUrl, type ReceiptMode } from "@/lib
 import { useApp } from "./app-context";
 import { CopyButton, Sheet } from "./ui";
 
+// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
+const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
+
 export type ReceiptInfo = {
   hash: Hex;
   mode: Extract<ReceiptMode, "instant" | "escrow" | "split" | "release">;
@@ -103,7 +106,7 @@ export function ReceiptModal({ receipt, onClose }: { receipt: ReceiptInfo | null
             <Download className="size-4" aria-hidden /> Download PNG
           </a>
         </div>
-        {cfg.mode === "local" ? (
+        {(!IS_MAINNET_BUILD && cfg.mode === "local") ? (
           <p className="text-center text-xs text-mist-500">Local mode: X can&apos;t preview localhost links. Set NEXT_PUBLIC_SITE_URL on a public deploy.</p>
         ) : null}
       </div>
