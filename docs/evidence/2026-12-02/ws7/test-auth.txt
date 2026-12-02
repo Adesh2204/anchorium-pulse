@@ -1,0 +1,15 @@
+PASS  nonce issued with an httpOnly cookie
+PASS  a wrong signature is refused  (HTTP 401)
+PASS  a signature without this browser's nonce is refused  (HTTP 401)
+PASS  valid signature signs in and sets the session cookie  (HTTP 200)
+PASS  session reports the wallet  (0x<throwaway test wallet, deleted>)
+PASS  a tampered session cookie is rejected
+PASS  sign-out clears the cookie
+PASS  google: redirects to accounts.google.com  (HTTP 302)
+PASS  google: callback is https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/auth/callback/google  (https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/auth/callback/google)
+PASS  google: callback without our state cookie is refused
+PASS  github: redirects to github.com  (HTTP 302)
+PASS  github: callback is https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/auth/callback/github  (https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/auth/callback/github)
+PASS  github: callback without our state cookie is refused
+
+13 passed, 0 failed

@@ -1,0 +1,4208 @@
+{
+ "base": "https://anchorium-pulse.anchorium-pulse-web.workers.dev",
+ "rps": 30,
+ "seconds": 20,
+ "at": "2026-12-02T12:22:28.335Z",
+ "results": [
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 81,
+   "is1102": false,
+   "ray": "a63a4b9efa2c897e-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 64,
+   "is1102": false,
+   "ray": "a63a4b9efd665109-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 65,
+   "is1102": false,
+   "ray": "a63a4b9f3be0455c-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 37,
+   "is1102": false,
+   "ray": "a63a4b9f3b19897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 38,
+   "is1102": false,
+   "ray": "a63a4b9f7ef45109-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4b9fac46897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4b9fecfa897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 36,
+   "is1102": false,
+   "ray": "a63a4ba01d89897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 41,
+   "is1102": false,
+   "ray": "a63a4ba049995109-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 41,
+   "is1102": false,
+   "ray": "a63a4ba08ec6897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4ba0bab65109-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 36,
+   "is1102": false,
+   "ray": "a63a4ba0e815897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 37,
+   "is1102": false,
+   "ray": "a63a4ba11c0c5109-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 35,
+   "is1102": false,
+   "ray": "a63a4ba15951897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 31,
+   "is1102": false,
+   "ray": "a63a4ba18d4b5109-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4ba1ba88897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4ba1fb23897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4ba25fb35109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4ba298365109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4ba2c8dd5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 30,
+   "is1102": false,
+   "ray": "a63a4ba2f97a5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 28,
+   "is1102": false,
+   "ray": "a63a4ba33a125109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4ba36ab35109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4ba3ab615109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4ba3dbf35109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 302,
+   "is1102": false,
+   "ray": "a63a4ba22bbe897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4ba44a2f897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 29,
+   "is1102": false,
+   "ray": "a63a4ba47ac8897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 113,
+   "is1102": false,
+   "ray": "a63a4ba40c935109-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 34,
+   "is1102": false,
+   "ray": "a63a4ba4eedc5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 99,
+   "is1102": false,
+   "ray": "a63a4ba4ab4e897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 107,
+   "is1102": false,
+   "ray": "a63a4ba51dce455c-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 42,
+   "is1102": false,
+   "ray": "a63a4ba578fb5109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 92,
+   "is1102": false,
+   "ray": "a63a4ba54d3a897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4ba5eef9897e-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 77,
+   "is1102": false,
+   "ray": "a63a4ba5e8c5caa8-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4ba61f86897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4ba6580a897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4ba688a0897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4ba6b93f897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 39,
+   "is1102": false,
+   "ray": "a63a4ba6f9c9897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4ba72dba5109-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4ba75ae1897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4ba79b77897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4ba7cc2d897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4ba7fcc3897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4ba83d5f897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4ba86dfd897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4ba89e8a897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4ba8df17897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4ba93c625109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4ba97d145109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4ba9adc15109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4ba9de6d5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4baa1f2d5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4baa4fcc5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4baa786a5109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4baab8fa5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 282,
+   "is1102": false,
+   "ray": "a63a4ba90fb3897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4baaed20897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bab1db5897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bab5e41897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4babcc3e5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 91,
+   "is1102": false,
+   "ray": "a63a4bab8f06897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 42,
+   "is1102": false,
+   "ray": "a63a4bac6bac455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 109,
+   "is1102": false,
+   "ray": "a63a4babfccf5109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bac9d40caa8-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 96,
+   "is1102": false,
+   "ray": "a63a4bac28d9897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4baccaf2897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bacfb90897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bad3c39897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bad6cb8897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 36,
+   "is1102": false,
+   "ray": "a63a4badad46897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4badda275109-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bae0e7c897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bae3f13897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bae7f9a897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4baea817897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4baed89d897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4baf1974897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4baf5a32897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4baf7ab9897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bafbb50897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bb028c15109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bb059915109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bb08a285109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bb0cadf5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bb0fb875109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bb12c1e5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bb16ced5109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bb19d925109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 286,
+   "is1102": false,
+   "ray": "a63a4bafec09897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bb1ca36897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bb1fadd897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bb23b80897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bb2990f5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 109,
+   "is1102": false,
+   "ray": "a63a4bb26c29897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bb33ec6897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 92,
+   "is1102": false,
+   "ray": "a63a4bb2d99b5109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bb37f61897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 113,
+   "is1102": false,
+   "ray": "a63a4bb3090f455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bb3aff4897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bb3d876897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bb41939897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bb449eb897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bb48a95897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bb4bb2c897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bb4ebdd897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bb51c90897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bb55d3d897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bb58dd9897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4bb5be58897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bb5feff897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 28,
+   "is1102": false,
+   "ray": "a63a4bb62f7e897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4bb66842897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bb698ec897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bb6fe705109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bb73f145109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bb76fab5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bb798595109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bb7d8f95109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bb809875109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bb84a345109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bb87acc5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 293,
+   "is1102": false,
+   "ray": "a63a4bb6c98b897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bb8af7c897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bb8e825897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bb918a7897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bb98dec5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 101,
+   "is1102": false,
+   "ray": "a63a4bb9493b897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bba2c20897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 101,
+   "is1102": false,
+   "ray": "a63a4bb9be875109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bba4cc1897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 105,
+   "is1102": false,
+   "ray": "a63a4bb9ee6d455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bba8d85897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbace8c897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbaff19897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbb2fb2897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bbb584f897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbb98f9897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bbbc9a5897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bbbfa89897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbc3b31897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4bbc6baf897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bbc9c54897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bbcdd10897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bbd0dca897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bbd3e82897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bbd7f1a897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bbddc4b5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bbe1cf15109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bbe4dc55109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bbe7e6f5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bbebf305109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bbeefd05109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bbf189d5109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bbf59995109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 290,
+   "is1102": false,
+   "ray": "a63a4bbdafbf897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bbf8db8897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bbfce67897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bbfff00897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bc05e735109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 95,
+   "is1102": false,
+   "ray": "a63a4bc02fa3897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4bc0fc7b455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 107,
+   "is1102": false,
+   "ray": "a63a4bc09ef75109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 43,
+   "is1102": false,
+   "ray": "a63a4bc13d39455c-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 111,
+   "is1102": false,
+   "ray": "a63a4bc0c98b897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bc169a95109-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4bc19c35897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bc1dcf2897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bc20d9a897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bc23e41897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bc27eeb897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc2afa0897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bc2d853897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc318ee897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bc34987897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bc38a38897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc3bad9897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bc3eb75897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bc42c34897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bc45cdd897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bc4cc985109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bc4fd3f5109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bc52df95109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bc56e895109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bc59f2c5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bc5cfd55109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bc5f8795109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bc6390c5109-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bc669c75109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 320,
+   "is1102": false,
+   "ray": "a63a4bc48d90897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bc69bfc897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bc6dca6897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bc73c2b5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 99,
+   "is1102": false,
+   "ray": "a63a4bc70d68897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bc7da21455c-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 28,
+   "is1102": false,
+   "ray": "a63a4bc81ad9455c-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 104,
+   "is1102": false,
+   "ray": "a63a4bc7af1f897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc84b61455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 169,
+   "is1102": false,
+   "ray": "a63a4bc77cd05109-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bc879a0897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bc8ba63897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bc8eb0c897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bc92bb2897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc95c29897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bc98cb2897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bc9bd66897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bc9fe03897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 29,
+   "is1102": false,
+   "ray": "a63a4bca2edd897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 33,
+   "is1102": false,
+   "ray": "a63a4bca5f6a897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bca9ff1897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4bcac89f897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4bcaf94b897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bcb39e7897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bcbab3a5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bcbdbe55109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bcc0c655109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bcc4d135109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bcc7dad5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bccae375109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bcceecc5109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bcd1f5c5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 305,
+   "is1102": false,
+   "ray": "a63a4bcb6a9c897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bcd4fdf5109-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bcd791e897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 11,
+   "is1102": false,
+   "ray": "a63a4bcdba14897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bce1a125109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 99,
+   "is1102": false,
+   "ray": "a63a4bcdeacd897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 39,
+   "is1102": false,
+   "ray": "a63a4bcecf15455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 119,
+   "is1102": false,
+   "ray": "a63a4bce5ac75109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 111,
+   "is1102": false,
+   "ray": "a63a4bce8cbb897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bcf2dd55109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 57,
+   "is1102": false,
+   "ray": "a63a4bcf2c92563c-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bcf6fcc897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bcf9867897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bcfc905897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bd009b0897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bd03a7f897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bd06b1b897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bd0abc5897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bd0dc4d897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bd10cec897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bd14d8f897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bd17e21897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bd1aecb897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bd1df76897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bd21829897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd278ee5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd2b9a35109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bd2ea745109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bd31b215109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bd35be85109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bd38c725109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bd3cd285109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bd3fdd65109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 294,
+   "is1102": false,
+   "ray": "a63a4bd248eb897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd42e8f897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bd46f24897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bd49fba897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bd5094e5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 112,
+   "is1102": false,
+   "ray": "a63a4bd4c858897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bd59ac7897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 107,
+   "is1102": false,
+   "ray": "a63a4bd539d05109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4bd5db58897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 109,
+   "is1102": false,
+   "ray": "a63a4bd56b00455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bd60bf8897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bd64cac897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bd67d46897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bd6add5897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bd6de5e897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bd71eed897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bd74f95897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bd77836897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bd7b8c9897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bd7e967897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bd82a2d897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bd85ae3897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 28,
+   "is1102": false,
+   "ray": "a63a4bd88b67897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bd8bbf2897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bd8fc82897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd95f4f5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bd9982e5109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd9c8bd5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bd9f9525109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bda39eb5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bda6a915109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bdaab495109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bdadbd85109-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bdb0c955109-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bdb4d685109-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bdb7e0e5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 399,
+   "is1102": false,
+   "ray": "a63a4bd92d2e897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 11,
+   "is1102": false,
+   "ray": "a63a4bdbdf9c5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 104,
+   "is1102": false,
+   "ray": "a63a4bdbac77897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bdc7f45897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 104,
+   "is1102": false,
+   "ray": "a63a4bdc187e5109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bdcbff2897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 112,
+   "is1102": false,
+   "ray": "a63a4bdc4f86455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bdce8cf897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bdd199f897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bdd5a52897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bdd8b21897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bddbbd2897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bddfc7b897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bde2d02897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bde5d90897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bde9e40897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 37,
+   "is1102": false,
+   "ray": "a63a4bdecf05897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bdef9bb5109-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bdf3894897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bdf691a897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bdf99b1897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bdfda6a897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be03db95109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be07e505109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be0af295109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be0dff55109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4be118bc5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be1495b5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be18a035109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4be1bac35109-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4be1eb645109-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be22c0c5109-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be25ca45109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 448,
+   "is1102": false,
+   "ray": "a63a4be00af2897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 30,
+   "is1102": false,
+   "ray": "a63a4be2caf0455c-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 110,
+   "is1102": false,
+   "ray": "a63a4be28d665109-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4be3580e5109-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 97,
+   "is1102": false,
+   "ray": "a63a4be2eb43897e-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4be39d2a897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 107,
+   "is1102": false,
+   "ray": "a63a4be32c0e455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4be3cdde897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4be3fe71897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4be43f12897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4be46fc3897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4be49859897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4be4d905897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4be509a8897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4be53a3e897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4be57ad7897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4be5ab93897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4be5dc3b897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4be61cdb897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4be64d80897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4be67e1c897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4be6beb6897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be71c845109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4be75d365109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be78de25109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be7be725109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4be7ff115109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4be82fa95109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be858525109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4be898e95109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 286,
+   "is1102": false,
+   "ray": "a63a4be6ef48897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4be8ccba897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4be90d80897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4be93e23897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4be9ac1a5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 102,
+   "is1102": false,
+   "ray": "a63a4be96ed7897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bea4961897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 103,
+   "is1102": false,
+   "ray": "a63a4be9dcb95109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bea7a05897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 110,
+   "is1102": false,
+   "ray": "a63a4bea08c2455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4beaaa9a897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4beadb3c897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4beb1be9897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4beb4c99897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4beb8d4b897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bebbe0f897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bebeeb1897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bec1f6b897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bec5810897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bec88bd897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4becb95e897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4becfa0d897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bed2aae897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bed6b46897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bed9bed897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bedfa6a5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bee3b2d5109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bee6bdb5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4beeacab5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4beedd665109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bef0e0b5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bef4ed35109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bef7f7b5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 284,
+   "is1102": false,
+   "ray": "a63a4bedccc5897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4befaab7897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4befebab897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bf01c4a897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4bf07ae25109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 103,
+   "is1102": false,
+   "ray": "a63a4bf04cfb897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bf12fbb897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 93,
+   "is1102": false,
+   "ray": "a63a4bf0bbb05109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bf15863897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 115,
+   "is1102": false,
+   "ray": "a63a4bf0ee8e455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bf1890f897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bf1b9a8897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bf1fa4c897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bf22ad6897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4bf26b81897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bf29c26897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bf2ccd5897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bf30da6897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bf32e37897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bf36ef7897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4bf3afce897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bf3d88c897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bf4093e897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bf449fb897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bf47ab7897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf4d8565109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf519075109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bf549aa5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf57a2e5109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bf5bae35109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bf5eb635109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf61bf25109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 276,
+   "is1102": false,
+   "ray": "a63a4bf4ab75897e-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bf65cc65109-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bf6898c897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf6ba47897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bf6faf6897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bf76f935109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 104,
+   "is1102": false,
+   "ray": "a63a4bf72ba6897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bf80e5b897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 112,
+   "is1102": false,
+   "ray": "a63a4bf798135109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bf83f01897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 103,
+   "is1102": false,
+   "ray": "a63a4bf7cc35455c-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bf86fc0897e-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bf89860897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bf8d8f9897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bf90993897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bf94a36897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bf97acb897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bf9ab74897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bf9dc0a897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4bfa1cb4897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bfa4d42897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4bfa8dfe897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4bfabe91897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bfaef36897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bfb1fc2897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4bfb5879897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bfbbd3b5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bfbfde25109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bfc2e865109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bfc5f315109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bfc9fc45109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bfcc85d5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4bfcf8ff5109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bfd39a35109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 281,
+   "is1102": false,
+   "ray": "a63a4bfb88ff897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4bfd6ed4897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bfd9f72897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4bfdd810897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4bfe4cb05109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 98,
+   "is1102": false,
+   "ray": "a63a4bfe08be897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 39,
+   "is1102": false,
+   "ray": "a63a4bfedbc0455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 114,
+   "is1102": false,
+   "ray": "a63a4bfe7d495109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 109,
+   "is1102": false,
+   "ray": "a63a4bfeaab2897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bff48115109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 72,
+   "is1102": false,
+   "ray": "a63a4bff4af2197f-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4bff8d13897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4bffbd8e897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4bffee3d897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c001ee0897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c005fac897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c008872897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c00b914897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c00f9bd897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c012a63897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c015b12897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4c019bea897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c01cc92897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4c020d35897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4c023dda897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c02aac15109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c02db7b5109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c030c505109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c033cc75109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c037d935109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c03dc14455c-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c041cc8455c-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 294,
+   "is1102": false,
+   "ray": "a63a4c026e55897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c044bf2897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c047c8c897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c04bd1a897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c051831455c-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 107,
+   "is1102": false,
+   "ray": "a63a4c04edd8897e-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 327,
+   "is1102": false,
+   "ray": "a63a4c03ae255109-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c05b878897e-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 93,
+   "is1102": false,
+   "ray": "a63a4c0558ea455c-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4c05f926897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c0629c0897e-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 123,
+   "is1102": false,
+   "ray": "a63a4c05883d197f-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 25,
+   "is1102": false,
+   "ray": "a63a4c065a7d897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c069b3d897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c06cbe0897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c06fc9e897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c073d63897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4c076e1b897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c079ec4897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c07df64897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c080809897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4c08489c897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c087933897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c08a9e3897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 30,
+   "is1102": false,
+   "ray": "a63a4c08daa3897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c091b3e897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c0979515109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c09ba065109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c09eab25109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c0a1b445109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c0a5c2e5109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c0a8cc75109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c0acd7c5109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 278,
+   "is1102": false,
+   "ray": "a63a4c094bfd897e-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c0afe2d5109-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c0b29e8897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c0b6a91897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c0b9b26897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c0bf94f5109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 92,
+   "is1102": false,
+   "ray": "a63a4c0bcbd1897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 35,
+   "is1102": false,
+   "ray": "a63a4c0c9951455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 105,
+   "is1102": false,
+   "ray": "a63a4c0c3a145109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 110,
+   "is1102": false,
+   "ray": "a63a4c0c6dbf897e-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 45,
+   "is1102": false,
+   "ray": "a63a4c0cd873197f-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c0d0ce85109-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4c0d3881897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c0d7934897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c0da9e7897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c0ddaa6897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c0e1b6f897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c0e4c11897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c0e7cad897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c0ebd65897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4c0eee12897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c0f2eb7897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c0f5fa2897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4c0f8870897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c0fb90e897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c0ff9bb897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c10686b5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c1099245109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c10c9bd5109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c10fa625109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c113b295109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c116bd55109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c119c775109-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c11dd185109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 283,
+   "is1102": false,
+   "ray": "a63a4c102a66897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c120fdb897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 12,
+   "is1102": false,
+   "ray": "a63a4c12389d897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c127962897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c12e8d55109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 91,
+   "is1102": false,
+   "ray": "a63a4c12a9d9897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 27,
+   "is1102": false,
+   "ray": "a63a4c138e79455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 100,
+   "is1102": false,
+   "ray": "a63a4c1319665109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 26,
+   "is1102": false,
+   "ray": "a63a4c13bb465109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 103,
+   "is1102": false,
+   "ray": "a63a4c134ba5897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c13ec065109-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c141e63897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c145f0c897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c148fb2897e-DEL"
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c14b862897e-DEL"
+  },
+  {
+   "route": "/profile",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c14f908897e-DEL"
+  },
+  {
+   "route": "/orders",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4c1529d7897e-DEL"
+  },
+  {
+   "route": "/sponsor",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c155a71897e-DEL"
+  },
+  {
+   "route": "/receipt",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c159b1c897e-DEL"
+  },
+  {
+   "route": "/pay/friend.ai",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4c15cbc7897e-DEL"
+  },
+  {
+   "route": "/split/1",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4c15fc67897e-DEL"
+  },
+  {
+   "route": "/escrow/1",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4c163d26897e-DEL"
+  },
+  {
+   "route": "/l/abcdefghjk",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4c166dbd897e-DEL"
+  },
+  {
+   "route": "/order/GABCDEFG",
+   "status": 200,
+   "ms": 23,
+   "is1102": false,
+   "ray": "a63a4c16ae67897e-DEL"
+  },
+  {
+   "route": "/SKILL.md",
+   "status": 200,
+   "ms": 20,
+   "is1102": false,
+   "ray": "a63a4c16df09897e-DEL"
+  },
+  {
+   "route": "/api/config",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c174f1d5109-DEL"
+  },
+  {
+   "route": "/api/stats",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c177fb25109-DEL"
+  },
+  {
+   "route": "/api/activity",
+   "status": 200,
+   "ms": 13,
+   "is1102": false,
+   "ray": "a63a4c17a8685109-DEL"
+  },
+  {
+   "route": "/api/coins",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c17e9235109-DEL"
+  },
+  {
+   "route": "/api/gas",
+   "status": 200,
+   "ms": 14,
+   "is1102": false,
+   "ray": "a63a4c1819d05109-DEL"
+  },
+  {
+   "route": "/api/quote?action=pay&fiat=INR&amount=50&token=NATIVE",
+   "status": 200,
+   "ms": 16,
+   "is1102": false,
+   "ray": "a63a4c184a8e5109-DEL"
+  },
+  {
+   "route": "/api/auth/session",
+   "status": 200,
+   "ms": 18,
+   "is1102": false,
+   "ray": "a63a4c188b415109-DEL"
+  },
+  {
+   "route": "/api/health",
+   "status": 200,
+   "ms": 269,
+   "is1102": false,
+   "ray": "a63a4c170fa2897e-DEL"
+  },
+  {
+   "route": "/api/auth/nonce",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c18bd0f897e-DEL"
+  },
+  {
+   "route": "/api/testers",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c18eda0897e-DEL"
+  },
+  {
+   "route": "/api/receipt/data?fiat=INR&amount=50&mode=instant",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c191e6e897e-DEL"
+  },
+  {
+   "route": "/api/upi/payee/friend.ai",
+   "status": 200,
+   "ms": 17,
+   "is1102": false,
+   "ray": "a63a4c195f4a897e-DEL"
+  },
+  {
+   "route": "/api/sponsor/open-count",
+   "status": 200,
+   "ms": 15,
+   "is1102": false,
+   "ray": "a63a4c19cf165109-DEL"
+  },
+  {
+   "route": "/api/sponsor/desk",
+   "status": 200,
+   "ms": 97,
+   "is1102": false,
+   "ray": "a63a4c198fd6897e-DEL"
+  },
+  {
+   "route": "/",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c1a6d17455c-DEL"
+  },
+  {
+   "route": "/api/links/abcdefghjk",
+   "status": 200,
+   "ms": 101,
+   "is1102": false,
+   "ray": "a63a4c19ffb85109-DEL"
+  },
+  {
+   "route": "/dashboard",
+   "status": 200,
+   "ms": 24,
+   "is1102": false,
+   "ray": "a63a4c1a99bb5109-DEL"
+  },
+  {
+   "route": "/api/orders/GABCDEFG",
+   "status": 200,
+   "ms": 112,
+   "is1102": false,
+   "ray": "a63a4c1a29b1897e-DEL"
+  },
+  {
+   "route": "/login",
+   "status": 200,
+   "ms": 22,
+   "is1102": false,
+   "ray": "a63a4c1aca675109-DEL"
+  },
+  {
+   "route": "/start",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c1afc4f897e-DEL"
+  },
+  {
+   "route": "/agents",
+   "status": 200,
+   "ms": 19,
+   "is1102": false,
+   "ray": "a63a4c1b3d42897e-DEL"
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "ms": 21,
+   "is1102": false,
+   "ray": "a63a4c1b6ddf897e-DEL"
+  }
+ ]
+}
