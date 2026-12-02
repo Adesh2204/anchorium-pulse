@@ -56,3 +56,6 @@ web/out/
 
 # Copied from skill/anchorium-pulse/SKILL.md by web/scripts/sync-abi.mjs at build time
 web/public/SKILL.md
+
+# Local mainnet-fork rehearsal config (docs/LAUNCH_DAY.md)
+web/wrangler.fork.jsonc

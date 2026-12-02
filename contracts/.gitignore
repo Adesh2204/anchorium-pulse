@@ -6,3 +6,5 @@ broadcast/**/dry-run/
 lcov.info
 coverage/
 deployments/31337.json
+deployments/fork-*.json
+broadcast/**/fork/

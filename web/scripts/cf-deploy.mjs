@@ -4,6 +4,7 @@
  *
  *   npm run deploy              # build, check, migrate D1, deploy
  *   npm run deploy -- --dry-run # everything except the D1 migration and the upload
+ *   npm run deploy -- --dry-run --config wrangler.fork.jsonc   # build against another config (fork rehearsal)
  *
  * Steps:
  *   1. Read `vars` from wrangler.jsonc and build the static pages (next build → out/) with exactly those NEXT_PUBLIC_*
@@ -20,6 +21,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const dryRun = process.argv.includes("--dry-run");
+const configIdx = process.argv.indexOf("--config");
+const configFile = configIdx >= 0 ? process.argv[configIdx + 1] : "wrangler.jsonc";
+const cfgFlag = configFile === "wrangler.jsonc" ? "" : ` -c ${JSON.stringify(configFile)}`;
 
 /** Drops // and /* *\/ comments outside strings, then trailing commas, so JSON.parse can read wrangler.jsonc. */
 export function parseJsonc(text) {
@@ -43,7 +47,7 @@ export function parseJsonc(text) {
   return JSON.parse(out.replace(/,(\s*[}\]])/g, "$1"));
 }
 
-const wrangler = parseJsonc(readFileSync("wrangler.jsonc", "utf8"));
+const wrangler = parseJsonc(readFileSync(configFile, "utf8"));
 const vars = wrangler.vars ?? {};
 if (vars.NEXT_PUBLIC_CHAIN_MODE !== "mainnet") {
   console.error("cf-deploy: wrangler.jsonc vars must set NEXT_PUBLIC_CHAIN_MODE=mainnet");
@@ -69,7 +73,7 @@ rmSync("out", { recursive: true, force: true });
 run("npx next build");
 
 const workerOut = mkdtempSync(path.join(tmpdir(), "ap-worker-"));
-run(`npx wrangler deploy --dry-run --outdir ${JSON.stringify(workerOut)}`);
+run(`npx wrangler deploy --dry-run --outdir ${JSON.stringify(workerOut)}${cfgFlag}`);
 run(`node scripts/check-prod-bundle.mjs out ${JSON.stringify(workerOut)}`);
 rmSync(workerOut, { recursive: true, force: true });
 
@@ -78,5 +82,5 @@ if (dryRun) {
   process.exit(0);
 }
 
-run("npx wrangler d1 migrations apply anchorium-pulse --remote");
-run(`npx wrangler deploy --var APP_COMMIT:${commit}`);
+run(`npx wrangler d1 migrations apply anchorium-pulse --remote${cfgFlag}`);
+run(`npx wrangler deploy --var APP_COMMIT:${commit}${cfgFlag}`);

@@ -46,7 +46,7 @@ contract Deploy is Script {
         if (vm.isContext(VmSafe.ForgeContext.ScriptBroadcast) || vm.isContext(VmSafe.ForgeContext.ScriptResume)) {
             _write(hub);
         } else {
-            console2.log("dry run: deployments/56.json not written");
+            console2.log("dry run: deployments file not written");
         }
     }
 
@@ -90,6 +90,8 @@ contract Deploy is Script {
         vm.serializeUint(k, "maxStaleness", MAINNET_STALENESS);
         vm.serializeAddress(k, "owner", hub.owner());
         string memory json = vm.serializeUint(k, "scriptBlock", block.number);
-        vm.writeJson(json, "deployments/56.json");
+        // A local mainnet fork rehearsal (docs/LAUNCH_DAY.md) writes deployments/fork-56.json instead, so it can never
+        // be mistaken for the real deployment.
+        vm.writeJson(json, vm.envOr("DEPLOYMENTS_OUT", string("deployments/56.json")));
     }
 }
