@@ -1,9 +1,23 @@
+import type { Address } from "viem";
 import { isTokenAllowed } from "./chain.server";
 import { COINS, COIN_META, coinAddress, type Coin } from "./coins";
 import type { AppConfig } from "./config-types";
 import { usdE8ToNumber } from "./fiat";
-import type { CheckoutCoin } from "./orders-shared";
 import { getCoinPrices, type CoinPrice } from "./pricing.server";
+
+/** One settlement coin as /api/coins reports it. */
+export type CheckoutCoin = {
+  coin: Coin;
+  label: string;
+  name: string;
+  address: Address | null;
+  /** hub.allowedToken: false = not enabled on the hub, null = unknown (chain unreadable or hub not set). */
+  allowed: boolean | null;
+  usdPrice: number | null;
+  priceSource: string | null;
+  /** True when the price is a last-resort fallback. */
+  fallback: boolean;
+};
 
 /** Stablecoins settle at $1 by definition; every other coin needs a live (non-fallback) price before an order locks it. */
 export const priceUsable = (p: CoinPrice) => p.usdE8 > 0n && !p.fallback;

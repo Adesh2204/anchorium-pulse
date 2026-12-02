@@ -10,8 +10,7 @@ import { coinAmountText, coinForAddress } from "@/lib/coins";
 import { shortAddress, timeLeft } from "@/lib/format";
 import { fetchPublicProfile, txPhaseLabel, useMe, useMyEscrows, useNow, usePublicLabel, useTxRunner, type EscrowRow } from "@/lib/hooks";
 import { hubCalldata, type TxStep } from "@/lib/hub-calls";
-import { apiJson } from "@/lib/orders-client";
-import type { DeskResponse } from "@/lib/orders-shared";
+import { apiJson } from "@/lib/shop-client";
 import { useApp } from "./app-context";
 import { SectionHeader, useDashboard } from "./dashboard/shared";
 import { useUi } from "./providers";
@@ -20,8 +19,6 @@ import { useToast } from "./toast";
 import { Button, FilterPills, IconButton, Skeleton, cx, useCopy } from "./ui";
 
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
-
 type Filter = "all" | "pay" | "receive" | "soon" | "expired";
 const SOON_SEC = 3600;
 
@@ -129,10 +126,9 @@ function Notice({ children, actions }: { children: ReactNode; actions?: ReactNod
 function useOpenGuestOrders() {
   return useQuery({
     queryKey: ["desk-open-count"],
-    enabled: GUEST_CHECKOUT_ENABLED,
     refetchInterval: 30_000,
     retry: 0,
-    queryFn: async () => (await apiJson<DeskResponse>("/api/orders?scope=desk")).open.length,
+    queryFn: async () => (await apiJson<{ open: number }>("/api/sponsor/open-count")).open,
   });
 }
 
@@ -240,12 +236,7 @@ export function MyEscrows() {
   }
 
   const lockEscrow = () => select("escrow", { scroll: true, announce: true });
-  const guestLine = !GUEST_CHECKOUT_ENABLED ? (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-5 py-3 text-[13px]">
-      <span className="text-mist-400">Guest Checkout and the Sponsor Desk open after launch.</span>
-      <span className="rounded-full border border-pulse-400/30 px-2 py-0.5 text-xs font-medium text-pulse-300">Coming soon</span>
-    </div>
-  ) : (
+  const guestLine = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t border-white/[0.06] px-5 py-3 text-[13px]">
       <span className="text-mist-400">
         {guests.data === undefined

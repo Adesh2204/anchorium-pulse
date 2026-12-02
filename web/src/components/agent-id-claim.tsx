@@ -18,7 +18,7 @@ const PracticeMint =
   process.env.NEXT_PUBLIC_CHAIN_MODE === "testnet" ? dynamic(() => import("./practice-mint").then((m) => m.PracticeMint)) : () => null;
 
 /**
- * Official sources only (checked 2026-12-01, see docs/MAINNET_AUDIT.md): the Binance hackathon announcement says the
+ * Official sources only (re-checked 2026-12-02 against the announcement below; it names no AI Pro or MPC Wallet requirement): the Binance hackathon announcement says the
  * Agent ID "can only be claimed within the Binance App: Wallet > homepage banner > Agent ID", one per user.
  */
 export const OFFICIAL_ANNOUNCEMENT_URL = "https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf";
@@ -27,7 +27,7 @@ export const OFFICIAL_AGENTIC_WALLET_DOCS = "https://web3.binance.com/en/dev-doc
 export const CLAIM_STEPS = [
   "Open the Binance App and go to Wallet.",
   "Tap the Agent ID banner on the Wallet home screen.",
-  "Pick your .ai name and claim it. Each person can claim one Agent ID.",
+  "Pick your .ai name and claim it. Each person can claim one Agent ID, and it can't be transferred.",
   "Come back here and tap “I've claimed it, check again”.",
 ];
 

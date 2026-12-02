@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { PULSE_LABEL, RECEIPT_KINDS, usePulseActivity, type PulseKind } from "@/lib/activity";
 import { useMyEscrows } from "@/lib/hooks";
-import { useChainNow } from "@/lib/orders-client";
+import { useChainNow } from "@/lib/hooks";
 import { cx } from "./ui";
 
 export const PULSE_ICON: Record<PulseKind, LucideIcon> = {

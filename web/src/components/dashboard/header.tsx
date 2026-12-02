@@ -4,13 +4,10 @@ import { ChevronDown, HeartHandshake, Lock, Plus, ShoppingBag, Split as SplitIco
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useStats } from "@/lib/hooks";
-import { useApp } from "../app-context";
 import { cx } from "../ui";
 import { useCountUp, useDashboard, type ComposerTab } from "./shared";
 
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
-
 /** The O of the wordmark: the logo's pulse line inside a gold ring. */
 function PulseO() {
   return (
@@ -40,12 +37,8 @@ const MENU: MenuItem[] = [
   { label: "Instant Pay", sub: "Pay a verified Agent ID now", icon: Zap, tab: "pay" },
   { label: "Smart Escrow", sub: "Lock now, release when done", icon: Lock, tab: "escrow" },
   { label: "Split Bill", sub: "One link, everyone pays a share", icon: SplitIcon, tab: "split" },
-  ...(GUEST_CHECKOUT_ENABLED
-    ? ([
-        { label: "Guest order", sub: "Shop with no crypto wallet", icon: ShoppingBag, href: "/checkout" },
-        { label: "Sponsor an order", sub: "Lock escrow for a guest", icon: HeartHandshake, href: "/sponsor" },
-      ] satisfies MenuItem[])
-    : []),
+  { label: "Request money", sub: "A payment link anyone can pay", icon: ShoppingBag, href: "/orders" },
+  { label: "Sponsor an order", sub: "Help a guest with no wallet pay", icon: HeartHandshake, href: "/sponsor" },
 ];
 
 /** "New": start any flow from the header. */
@@ -154,10 +147,9 @@ function StatBlock({ value, label, format, delta }: { value: number | null; labe
 
 /**
  * Live stats with TEAM_WALLETS excluded (Agent IDs, actions, volume), growth since this page opened. Read from the hub
- * and the indexer only: before the contract exists it says so, and a failed read shows dashes, never made-up numbers.
+ * and the indexer only. The home view hides it until the contract exists; a failed read shows dashes, never made-up numbers.
  */
 export function LiveStats() {
-  const { cfg } = useApp();
   const { data, isError } = useStats();
   const [base, setBase] = useState<{ users: number; actions: number; volume: number } | null>(null);
   useEffect(() => {
@@ -174,9 +166,7 @@ export function LiveStats() {
         delta={base && data ? (data.publicActions ?? 0) - base.actions : 0}
       />
       <StatBlock value={data?.publicUsdVolume ?? null} label="volume" format={compactUsd} delta={base && data ? (data.publicUsdVolume ?? 0) - base.volume : 0} />
-      {!cfg.hub ? (
-        <span className="text-[13px] text-mist-500">Live stats start when payments open</span>
-      ) : isError && !data ? (
+      {isError && !data ? (
         <span className="text-[13px] text-mist-500">Live stats unavailable right now</span>
       ) : null}
     </div>

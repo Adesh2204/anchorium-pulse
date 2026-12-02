@@ -6,12 +6,9 @@ import { usePathname } from "next/navigation";
 import { useApp } from "./app-context";
 import { LogoMark } from "./logo";
 import { useUi } from "./providers";
-import { RoleSwitcher } from "./role-switcher";
 import { cx } from "./ui";
 
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
-
 /** Which chain this page talks to, as a dot and a label (ember = local test chain). */
 export function NetworkBadge({ className }: { className?: string }) {
   const { cfg } = useApp();
@@ -29,25 +26,13 @@ type NavLink = { href: string; label: string; icon: LucideIcon; match: string[] 
 
 const LINKS: NavLink[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutGrid, match: ["/dashboard"] },
-  ...(GUEST_CHECKOUT_ENABLED
-    ? [
-        { href: "/checkout", label: "Demo Shop", icon: ShoppingBag, match: ["/checkout", "/order"] },
-        { href: "/sponsor", label: "Sponsor", icon: HeartHandshake, match: ["/sponsor"] },
-      ]
-    : []),
+  { href: "/orders", label: "Orders", icon: ShoppingBag, match: ["/orders", "/order", "/l"] },
+  { href: "/sponsor", label: "Sponsor Desk", icon: HeartHandshake, match: ["/sponsor"] },
   { href: "/profile", label: "Profile", icon: UserRound, match: ["/profile"] },
 ];
 
-/** On mainnet Guest Checkout is not open yet: the rail keeps its icons, without a link, marked "coming soon". */
-const SOON: { label: string; icon: LucideIcon }[] = GUEST_CHECKOUT_ENABLED
-  ? []
-  : [
-      { label: "Guest Checkout · coming soon", icon: ShoppingBag },
-      { label: "Sponsor Desk · coming soon", icon: HeartHandshake },
-    ];
-
-/** Rail order as in the design: dashboard, shop, sponsor, profile. */
-const RAIL: (NavLink | { label: string; icon: LucideIcon })[] = [LINKS[0], ...SOON, ...LINKS.slice(1)];
+/** Rail order as in the design: dashboard, orders, sponsor desk, profile. */
+const RAIL: NavLink[] = LINKS;
 
 function isActive(pathname: string, match: string[]): boolean {
   return match.some((m) => (m === "/" ? pathname === "/" : pathname === m || pathname.startsWith(`${m}/`)));
@@ -77,15 +62,6 @@ export function SideRail() {
       </Link>
       <nav aria-label="Main" className="mt-8 flex flex-col items-center gap-1.5">
         {RAIL.map((item) => {
-          if (!("href" in item)) {
-            const { label, icon: Icon } = item;
-            return (
-              <span key={label} role="img" aria-label={label} tabIndex={0} className={cx(railItem, "cursor-default text-mist-600 outline-none focus-visible:ring-2 focus-visible:ring-pulse-400/50")}>
-                <Icon className="size-5" aria-hidden />
-                <RailTip>{label}</RailTip>
-              </span>
-            );
-          }
           const { href, label, icon: Icon, match } = item;
           const active = isActive(pathname, match);
           return (
@@ -145,13 +121,12 @@ export function MobileTabBar() {
   );
 }
 
-/** Network, the local demo role switcher and the agent guide: one quiet line under the top bar. */
+/** Network and the agent guide: one quiet line under the top bar. */
 export function MetaChips() {
   const { openGuide } = useUi();
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
       <NetworkBadge />
-      <RoleSwitcher />
       <button
         type="button"
         onClick={openGuide}

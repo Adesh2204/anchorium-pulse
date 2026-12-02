@@ -1,0 +1,226 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link2, Plus, Share2 } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useApp } from "@/components/app-context";
+import { PayCode } from "@/components/pay-code";
+import { useToast } from "@/components/toast";
+import { Button, Card, CopyButton, Field, inputClass, Pill, Segmented, Skeleton } from "@/components/ui";
+import { FIAT_META, FIATS, parseFiatMinor, type Fiat } from "@/lib/fiat";
+import { formatDateTime } from "@/lib/format";
+import { useSession } from "@/lib/session-client";
+import { apiJson, linkUrl, savedGuestOrders } from "@/lib/shop-client";
+import { LINK_EXPIRY_HOURS, LINK_NOTE_MAX, type LinkView, type OrderView } from "@/lib/shop-shared";
+import { fiatText, inrText, StatusPill, WalletSignInCard } from "./common";
+
+const EXPIRY_LABEL: Record<number, string> = { 0: "Never", 24: "1 day", 72: "3 days", 168: "1 week", 720: "30 days" };
+
+function useOrigin(): string {
+  const { cfg } = useApp();
+  const [origin, setOrigin] = useState(cfg.siteUrl ?? "");
+  useEffect(() => {
+    if (!cfg.siteUrl) setOrigin(window.location.origin);
+  }, [cfg.siteUrl]);
+  return origin;
+}
+
+function CreateLinkForm({ onCreated }: { onCreated: (l: LinkView) => void }) {
+  const { cfg } = useApp();
+  const toast = useToast();
+  const [fiat, setFiat] = useState<Fiat>("INR");
+  const [amount, setAmount] = useState("");
+  const [note, setNote] = useState("");
+  const [hours, setHours] = useState<number>(0);
+  const minor = parseFiatMinor(amount);
+  const create = useMutation({
+    mutationFn: () => apiJson<{ link: LinkView }>("/api/links", { body: { fiat, amountMinor: minor?.toString(), note, expiresInHours: hours } }),
+    onSuccess: (r) => {
+      setAmount("");
+      setNote("");
+      onCreated(r.link);
+      toast({ kind: "success", title: "Payment link ready", body: "Share it: anyone can pay it with a wallet, by UPI or with no wallet at all." });
+    },
+    onError: (e) => toast({ kind: "error", title: "Couldn't create the link", body: (e as Error).message }),
+  });
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-base font-semibold text-mist-50">Request money</h2>
+        <p className="mt-1 text-sm text-mist-400">A link for a fixed amount, paid to your .ai name. Share it on WhatsApp or as a QR code.</p>
+      </div>
+      <Segmented label="Currency" value={fiat} onChange={setFiat} options={FIATS.map((f) => ({ value: f, label: `${FIAT_META[f].symbol} ${f}` }))} />
+      <Field label="Amount" htmlFor="link-amount">
+        <input id="link-amount" inputMode="decimal" className={inputClass} placeholder={`${FIAT_META[fiat].symbol} 0`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      </Field>
+      <Field label="What's it for?" htmlFor="link-note" aside={<span className="text-xs text-mist-500">{Array.from(note).length}/{LINK_NOTE_MAX}</span>}>
+        <input id="link-note" className={inputClass} maxLength={LINK_NOTE_MAX} placeholder="Logo design, dinner, rent share…" value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      <Field label="Link expires">
+        <Segmented label="Link expires" size="sm" value={String(hours)} onChange={(v) => setHours(Number(v))} options={LINK_EXPIRY_HOURS.map((h) => ({ value: String(h), label: EXPIRY_LABEL[h] }))} />
+      </Field>
+      <Button size="lg" className="w-full" disabled={!cfg.hub || !minor || minor < 100n} loading={create.isPending} onClick={() => create.mutate()}>
+        {cfg.hub ? (
+          <>
+            <Plus className="size-5" aria-hidden /> Create payment link
+          </>
+        ) : (
+          "Payments open very soon"
+        )}
+      </Button>
+      <p className="text-xs text-mist-500">Your profile must be turned on (Profile page): the link pays your .ai name. Nobody but you can create links for it.</p>
+    </Card>
+  );
+}
+
+function LinkRow({ link, origin, onClose }: { link: LinkView; origin: string; onClose: (id: string) => void }) {
+  const url = linkUrl(origin, link.id);
+  const [qr, setQr] = useState(false);
+  const share = async () => {
+    try {
+      await navigator.share({ title: "Payment request", text: `Pay ${fiatText(link.fiat, link.amountMinor)}${link.note ? ` for ${link.note}` : ""}`, url });
+    } catch {
+      /* cancelled or not supported: Copy is next to it */
+    }
+  };
+  return (
+    <li className="space-y-3 border-t border-white/[0.06] py-4 first:border-t-0 first:pt-0">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="tabular text-base font-semibold text-mist-50">{fiatText(link.fiat, link.amountMinor)}</span>
+        <span className="min-w-0 flex-1 truncate text-sm text-mist-300">{link.note || "No note"}</span>
+        <Pill tone={link.status === "open" ? "pulse" : "neutral"}>{link.status === "open" ? "Open" : "Closed"}</Pill>
+      </div>
+      <p className="text-xs text-mist-500">
+        Paid {link.paidCount} time{link.paidCount === 1 ? "" : "s"} with a wallet · created {formatDateTime(link.createdAt / 1000)}
+        {link.expiresAt ? ` · expires ${formatDateTime(link.expiresAt / 1000)}` : ""}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <CopyButton text={url} label="Copy link" />
+        <Button variant="secondary" size="sm" onClick={() => void share()}>
+          <Share2 className="size-4" aria-hidden /> Share
+        </Button>
+        <Button variant="secondary" size="sm" onClick={() => setQr((v) => !v)}>
+          {qr ? "Hide QR" : "QR code"}
+        </Button>
+        <Link href={`/l/${link.id}`} className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium text-mist-200 hover:bg-white/[0.05]">
+          <Link2 className="size-4" aria-hidden /> Open
+        </Link>
+        {link.status === "open" ? (
+          <Button variant="ghost" size="sm" onClick={() => onClose(link.id)}>
+            Close link
+          </Button>
+        ) : null}
+      </div>
+      {qr ? <PayCode value={url} label={`QR code for the payment link ${url}`} size={176} /> : null}
+    </li>
+  );
+}
+
+function OrderRow({ o, href }: { o: OrderView; href: string }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/[0.06] py-3 first:border-t-0 first:pt-0">
+      <Link href={href} className="font-mono text-sm font-semibold text-mist-50 underline-offset-2 hover:underline">
+        {o.id}
+      </Link>
+      <span className="tabular text-sm text-mist-300">
+        {fiatText(o.fiat, o.amountMinor)}
+        {o.fiat !== "INR" ? ` (${inrText(o.amountInrPaise)})` : ""}
+      </span>
+      <span className="min-w-0 flex-1 truncate text-sm text-mist-400">{o.note}</span>
+      <StatusPill status={o.status} />
+    </li>
+  );
+}
+
+/** /orders: your payment links ("Request money"), guest orders made through them, and orders you placed as a guest. */
+export function OrdersPage() {
+  const { status, user } = useSession();
+  const origin = useOrigin();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const isWallet = user?.provider === "wallet";
+  const mine = useQuery({
+    queryKey: ["links-mine"],
+    enabled: isWallet,
+    queryFn: () => apiJson<{ links: LinkView[]; orders: OrderView[] }>("/api/links/mine"),
+    refetchInterval: 15_000,
+  });
+  const [placed, setPlaced] = useState<{ id: string; key: string }[]>([]);
+  useEffect(() => setPlaced(savedGuestOrders()), []);
+  const close = useMutation({
+    mutationFn: (id: string) => apiJson(`/api/links/${id}/close`, { body: {} }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["links-mine"] }),
+    onError: (e) => toast({ kind: "error", title: "Couldn't close the link", body: (e as Error).message }),
+  });
+
+  const guestPlaced = placed.length ? (
+    <Card className="space-y-3">
+      <h2 className="text-base font-semibold text-mist-50">Orders you placed without a wallet</h2>
+      <ul className="space-y-2">
+        {placed.map((p) => (
+          <li key={p.id}>
+            <Link href={`/order/${p.id}#k=${p.key}`} className="font-mono text-sm text-mist-100 underline-offset-2 hover:underline">
+              {p.id}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  ) : null;
+
+  if (status === "loading") return <Skeleton className="mx-auto h-64 max-w-3xl" />;
+  if (!isWallet) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <WalletSignInCard
+          title="Orders and payment links"
+          body="Sign in with the wallet behind your .ai name to request money with a payment link and see the orders paid through it."
+          callbackUrl="/orders"
+        />
+        {guestPlaced}
+      </div>
+    );
+  }
+  return (
+    <div className="mx-auto grid max-w-5xl gap-5 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="min-w-0 space-y-5">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-mist-50">Orders</h1>
+          <p className="mt-1 text-sm text-mist-400">Your payment links and every guest order paid through them.</p>
+        </div>
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold text-mist-50">Your payment links</h2>
+          {mine.isPending ? (
+            <Skeleton className="h-24" />
+          ) : mine.data?.links.length ? (
+            <ul>
+              {mine.data.links.map((l) => (
+                <LinkRow key={l.id} link={l} origin={origin} onClose={(id) => close.mutate(id)} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-mist-400">No links yet. Create one on the right and share it.</p>
+          )}
+        </Card>
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold text-mist-50">Guest orders</h2>
+          <p className="text-sm text-mist-400">People without a wallet pay your link through a verified sponsor. You get BNB or USDT on-chain when the sponsor releases the escrow.</p>
+          {mine.data?.orders.length ? (
+            <ul>
+              {mine.data.orders.map((o) => (
+                <OrderRow key={o.id} o={o} href={`/order/${o.id}`} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-mist-500">No guest orders yet.</p>
+          )}
+        </Card>
+        {guestPlaced}
+      </div>
+      <div className="min-w-0">
+        <CreateLinkForm onCreated={() => void qc.invalidateQueries({ queryKey: ["links-mine"] })} />
+      </div>
+    </div>
+  );
+}

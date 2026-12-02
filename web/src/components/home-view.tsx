@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useApp } from "./app-context";
 import { AgentConsole } from "./dashboard/agent-console";
 import { Composer } from "./dashboard/composer";
 import { LiveStats, NewMenu, Wordmark } from "./dashboard/header";
@@ -20,6 +21,7 @@ const rise = (i: number): CSSProperties => ({ animationDelay: `${i * 0.06}s` });
  * works); from 1280px the composer, agent session and notes move to a right-hand column.
  */
 export function HomeView({ account }: { account?: ReactNode } = {}) {
+  const { cfg } = useApp();
   const toast = useToast();
   const [tab, setTab] = useState<ComposerTab>("pay");
 
@@ -63,9 +65,12 @@ export function HomeView({ account }: { account?: ReactNode } = {}) {
               Instant payments, escrow for jobs and split bills between verified Agent IDs, settled on-chain in seconds. Also in $ and €.
             </p>
             <HeroActions />
-            <div className="mt-7 border-t border-white/[0.06] pt-5">
-              <LiveStats />
-            </div>
+            {/* Hidden until payments open: never "offline", never placeholder numbers. */}
+            {cfg.hub ? (
+              <div className="mt-7 border-t border-white/[0.06] pt-5">
+                <LiveStats />
+              </div>
+            ) : null}
             <div className="mt-7 border-t border-white/[0.06] pt-5">
               <ThreeSteps />
               <TestersWall />

@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
-
 type Step = { title: string; body: ReactNode };
 
 /** Inline code: commands, endpoints and file names. */
@@ -64,28 +62,24 @@ const AGENT_STEPS: Step[] = [
 const GUEST_STEPS: Step[] = [
   {
     title: "Order, no wallet",
-    body: (
-      <>
-        The buyer picks an item from the seller. Order #1234 is priced live in USDT.
-      </>
-    ),
+    body: "The seller shares a payment link. The buyer taps “Pay without a wallet”: order G4KX92PM waits on the Sponsor Desk, up to ₹2,000.",
   },
   {
     title: "Sponsor locks escrow",
     body: (
       <>
-        A sponsor, a verified Agent ID holder, accepts it on the Sponsor Desk and locks the USDT in AgentPayHub escrow. The
-        server checks <C>getEscrow</C> on-chain.
+        A sponsor, a verified Agent ID holder, accepts it and locks BNB or USDT for the seller in AgentPayHub escrow. The server checks{" "}
+        <C>getEscrow</C> on-chain before the buyer sees anything to pay.
       </>
     ),
   },
   {
-    title: "Settle privately",
-    body: "The buyer pays the sponsor off-chain with reference #1234 and taps “I've Sent”. Anchorium Pulse takes no fee and never touches the fiat.",
+    title: "Pay by UPI",
+    body: "The buyer pays the sponsor directly from their UPI app (link or QR) and types in the UPI reference. Anchorium Pulse never touches the money.",
   },
   {
     title: "Release",
-    body: "The sponsor confirms and releases: the seller gets the USDT and +1 soulbound trust, and the buyer's item unlocks.",
+    body: "The sponsor finds the payment in their bank and releases the escrow: the seller is paid on-chain and gains +1 soulbound trust.",
   },
 ];
 
@@ -107,38 +101,16 @@ function StepList({ steps }: { steps: Step[] }) {
   );
 }
 
-export type GuestFlowOrder = { item: string; fiatText: string; tokenText: string; merchant: string };
-
-/** The same four steps, told for the buyer's own order (used inside the checkout sheet). */
-function guestStepsFor(o: GuestFlowOrder): Step[] {
-  return [
-    { title: "Order, no wallet", body: `Your ${o.item} order is priced live: ${o.tokenText} for ${o.merchant}. No wallet or sign-up.` },
-    {
-      title: "Sponsor locks escrow",
-      body: `A verified Agent ID holder accepts it on the Sponsor Desk and locks ${o.tokenText} in AgentPayHub escrow. The server checks getEscrow on-chain before you're told to pay.`,
-    },
-    {
-      title: "Settle privately",
-      body: `You pay your sponsor ${o.fiatText} off-chain with your order reference and tap “I've Sent”. Anchorium Pulse never touches the fiat.`,
-    },
-    {
-      title: "Release",
-      body: `Your sponsor confirms and releases: ${o.merchant} gets ${o.tokenText} and +1 soulbound trust, and your item unlocks on your order page.`,
-    },
-  ];
+/** The guest checkout flow on its own. */
+export function GuestFlowSteps() {
+  return <StepList steps={GUEST_STEPS} />;
 }
 
-/** The guest checkout flow on its own: the generic story, or the buyer's own order when given. */
-export function GuestFlowSteps({ order }: { order?: GuestFlowOrder | null } = {}) {
-  return <StepList steps={order ? guestStepsFor(order) : GUEST_STEPS} />;
-}
-
-function Flow({ title, sub, soon, children }: { title: string; sub: string; soon?: boolean; children: ReactNode }) {
+function Flow({ title, sub, children }: { title: string; sub: string; children: ReactNode }) {
   return (
     <div className="rounded-2xl border border-white/[0.08] bg-ink-900 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-[15px] font-semibold text-mist-50">{title}</h3>
-        {soon ? <span className="rounded-full border border-pulse-400/30 px-2 py-0.5 text-xs font-medium text-pulse-300">Coming soon</span> : null}
       </div>
       <p className="mt-1 text-[13px] text-mist-400">{sub}</p>
       <div className="mt-5 border-t border-white/[0.06] pt-5">{children}</div>
@@ -160,7 +132,7 @@ export function HowItWorks() {
         <Flow title="AI agent pays directly · 6 steps" sub="An agent with an Agent ID pays another .ai name from its own wallet.">
           <StepList steps={AGENT_STEPS} />
         </Flow>
-        <Flow title="Guest Checkout via a peer sponsor · 4 steps" sub="The buyer has no crypto wallet; a sponsor pays the seller on-chain." soon={!GUEST_CHECKOUT_ENABLED}>
+        <Flow title="Guest Checkout via a peer sponsor · 4 steps" sub="The buyer has no crypto wallet; a sponsor pays the seller on-chain.">
           <GuestFlowSteps />
         </Flow>
       </div>

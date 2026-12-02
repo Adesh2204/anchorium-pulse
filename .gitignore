@@ -53,3 +53,6 @@ web/.wrangler/
 
 # Static export (next build) output, deployed by web/scripts/cf-deploy.mjs
 web/out/
+
+# Copied from skill/anchorium-pulse/SKILL.md by web/scripts/sync-abi.mjs at build time
+web/public/SKILL.md

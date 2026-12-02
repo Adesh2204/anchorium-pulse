@@ -6,7 +6,7 @@ import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 
 const ROOTS = process.argv.slice(2).length ? process.argv.slice(2) : ["out"];
-const EXT = /\.(js|mjs|cjs|html|json|rsc|txt|css|body|meta)$/;
+const EXT = /\.(js|mjs|cjs|html|json|rsc|txt|css|body|meta|md)$/;
 
 /** [label, pattern]. Each is something a real-money mainnet build must never ship. */
 const FORBIDDEN = [
@@ -26,6 +26,8 @@ const FORBIDDEN = [
   // Mainnet content rules (no sample people/orders, BNB + USDT only, no local chain, no demo shop).
   ["sample person Rohan", /\bRohan\b/],
   ["sample person priya", /priya/i],
+  ["coming soon copy", /coming soon/i],
+  ["launching soon copy", /launching soon/i],
   ["sample order AP-4821", /AP-4821/],
   ["sample product Prompt Pack", /Prompt Pack/i],
   ["local Anvil chain", /\banvil/i],
