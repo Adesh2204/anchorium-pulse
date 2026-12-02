@@ -6,7 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 CHAIN_ID="${1:?usage: record-deployment.sh <chainId>}"
-RUN="broadcast/Deploy.s.sol/${CHAIN_ID}/run-latest.json"
+SCRIPT="Deploy.s.sol"; [[ "$CHAIN_ID" == "56" ]] || SCRIPT="DeployDev.s.sol"
+RUN="broadcast/${SCRIPT}/${CHAIN_ID}/run-latest.json"
 OUT="deployments/${CHAIN_ID}.json"
 [[ -f "$RUN" ]] || { echo "missing $RUN (did you --broadcast?)"; exit 1; }
 [[ -f "$OUT" ]] || { echo "missing $OUT"; exit 1; }

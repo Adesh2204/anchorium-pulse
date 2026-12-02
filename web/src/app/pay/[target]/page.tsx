@@ -6,6 +6,7 @@ import { resolveOptedIn, type PublicProfile } from "@/lib/chain.server";
 import { getAppConfig } from "@/lib/config.server";
 import { shortAddress } from "@/lib/format";
 import { NOT_ACTIVATED_MESSAGE } from "@/lib/quote.server";
+import { getUpiPayee } from "@/lib/upi.server";
 
 type Props = { params: Promise<{ target: string }> };
 
@@ -39,8 +40,11 @@ export default async function PayTargetPage({ params }: Props) {
   const r = await resolve(target);
   if (r.kind === "ok") {
     const p = r.profile;
+    // The UPI tab appears only if the owner added a UPI ID. A database hiccup just hides it; crypto still works.
+    const upi = await getUpiPayee(getAppConfig().chainId, p.address).catch(() => null);
     return (
       <PayTargetView
+        upi={upi ? { vpa: upi.vpa, name: upi.name } : null}
         target={{
           address: p.address,
           handle: p.handle,
@@ -61,7 +65,7 @@ export default async function PayTargetPage({ params }: Props) {
           : r.message}
       </p>
       <Link
-        href="/"
+        href="/dashboard"
         className="mt-5 inline-flex h-11 items-center justify-center rounded-xl border border-white/[0.12] px-4 text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
       >
         Back to Anchorium Pulse

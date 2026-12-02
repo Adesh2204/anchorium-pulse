@@ -4,7 +4,7 @@ import { getPublicClient } from "@/lib/chain.server";
 import { getAppConfig } from "@/lib/config.server";
 import { formatUsd, usdE8ToNumber } from "@/lib/fiat";
 import { teamWallets } from "@/lib/guard.server";
-import { catchUp, uniqueUsers as indexedUsers } from "@/lib/indexer.server";
+import { catchUp, publicActivity, uniqueUsers as indexedUsers } from "@/lib/indexer.server";
 import { getDb, isMongoConfigured } from "@/lib/mongodb";
 
 const FUNNEL = ["visit", "wallet_connected", "right_chain", "has_agent_id", "claim_started", "claim_completed", "profile_activated", "first_tx_sent", "shared_link", "feedback_sent"];
@@ -48,7 +48,12 @@ export async function GET() {
     const usd = usdE8ToNumber(totalUsdVolumeE8);
     const team = teamWallets();
     await catchUp(cfg, 3_000).catch(() => null);
-    const [users, funnel] = await Promise.all([indexedUsers(cfg, team).catch(() => null), funnelCounts(cfg.chainId, team)]);
+    const [users, funnel, activity] = await Promise.all([
+      indexedUsers(cfg, team).catch(() => null),
+      funnelCounts(cfg.chainId, team),
+      publicActivity(cfg, team).catch(() => null),
+    ]);
+    const publicUsd = activity ? usdE8ToNumber(activity.usdVolumeE8) : null;
     return NextResponse.json(
       {
         ok: true,
@@ -59,6 +64,9 @@ export async function GET() {
         totalUsdVolumeFormatted: formatUsd(usd),
         realUsers: users?.real ?? null,
         realUsers24h: users?.real24h ?? null,
+        // Team wallets excluded: what the UI shows. null = the indexer is unavailable, so the UI hides the number.
+        publicActions: activity?.actions ?? null,
+        publicUsdVolume: publicUsd === null ? null : Number(publicUsd.toFixed(2)),
         teamWalletsExcluded: team.size,
         funnel,
         chainId: cfg.chainId,

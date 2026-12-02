@@ -8,29 +8,18 @@ import type { AppConfig, TestAccount } from "./config-types";
 export const MAINNET_AGENT_ID: Address = "0x60B9262456dE011F7d15a54CdD8c48bAaa8B022F";
 export const MAINNET_USDT: Address = "0x55d398326f99059fF775485246999027B3197955";
 /**
- * BSC-pegged 18-decimal tokens (symbol and decimals checked on-chain). Only NATIVE and USDT are allowlisted by the hub's
- * constructor; the rest settle once the hub owner calls setTokenAllowed(token, true). Until then they quote fine and
- * the UI marks them "Quote Ready (Enable on Hub)".
+ * Mainnet launches with BNB and USDT only: the two coins the hub's constructor allowlists (decision 2026-12-01).
+ * Adding a coin later = verify its address, have the owner call setTokenAllowed(token, true), then list it here.
  */
 export const MAINNET_TOKENS: CoinAddresses = {
   NATIVE: "0x0000000000000000000000000000000000000000",
   USDT: MAINNET_USDT,
-  USDC: "0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d",
-  BTC: "0x7130d2A12B9BCbFAe4f2634d864A1Ee1Ce3Ead9c",
-  SOL: "0x570A5D26f7765Ecb712C0924E4De545B89fD43dF",
-  NEAR: "0x1Fa4a73a3F0133f0025378af00236f3aBDEE5D63",
-  ETH: "0x2170Ed0880ac9A755fd29B2688956BD959F933F8",
 };
 /**
  * Public BSC RPCs, best first for eth_getLogs (the indexer's heaviest call). A configured NEXT_PUBLIC_RPC_URL goes in
  * front; the rest stay as fallbacks so one dead endpoint never takes the app down.
  */
 export const MAINNET_PUBLIC_RPCS = ["https://bsc-rpc.publicnode.com", "https://bsc.drpc.org", "https://bsc-dataseed.bnbchain.org"];
-export const TESTNET_PUBLIC_RPCS = [
-  "https://bsc-testnet-rpc.publicnode.com",
-  "https://bsc-testnet.drpc.org",
-  "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
-];
 const DEFAULT_MAINNET_RPC = MAINNET_PUBLIC_RPCS[0];
 /** Public mainnet RPC used for read-only reference data (the gas price behind the network-fee estimate) in local mode. */
 export const MAINNET_REFERENCE_RPC = DEFAULT_MAINNET_RPC;
@@ -45,10 +34,6 @@ function env(name: string): string | undefined {
 /** Primary (env) first, then the public list, without duplicates. */
 function rpcList(primary: string | undefined, publics: string[]): string[] {
   return [...new Set([primary, ...publics].filter((u): u is string => !!u))];
-}
-
-function cleanUrl(value: string | undefined): string | null {
-  return value && /^https?:\/\//.test(value) ? value.replace(/\/+$/, "") : null;
 }
 
 function toAddress(value: unknown): Address | null {
@@ -132,10 +117,12 @@ function readLocalDeployments(): LocalDeployments | null {
 export function getAppConfig(): AppConfig {
   const rawMode = env("NEXT_PUBLIC_CHAIN_MODE");
   const mode = rawMode === "mainnet" || rawMode === "testnet" ? rawMode : "local";
+  // A mainnet build never serves another chain, whatever the runtime env says.
+  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet" && mode !== "mainnet") {
+    throw new Error("[config] mainnet build started with NEXT_PUBLIC_CHAIN_MODE=" + mode);
+  }
   const siteUrl = env("NEXT_PUBLIC_SITE_URL")?.replace(/\/+$/, "") ?? null;
   const merchantOverride = normaliseMerchant(env("NEXT_PUBLIC_DEMO_MERCHANT"));
-
-  const urls = { practiceUrl: cleanUrl(env("NEXT_PUBLIC_PRACTICE_URL")), liveUrl: cleanUrl(env("NEXT_PUBLIC_LIVE_URL")) };
 
   if (mode === "mainnet") {
     const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
@@ -156,7 +143,6 @@ export function getAppConfig(): AppConfig {
       explorerTxBase: "https://bscscan.com/tx/",
       explorerAddressBase: "https://bscscan.com/address/",
       nativeSymbol: "BNB",
-      ...urls,
       configSource: hub ? "env" : "missing",
       demoMerchant: merchantOverride,
       merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
@@ -164,8 +150,14 @@ export function getAppConfig(): AppConfig {
     };
   }
 
-  if (mode === "testnet") {
-    // Practice mode: same code against BSC testnet. Agent ID and USDT are the mocks deployed by Deploy.s.sol (97).
+  // Staging only. The build-time check (inlined by Next) removes this whole branch from a mainnet build.
+  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "testnet" && mode === "testnet") {
+    // Staging Worker: same code against BSC testnet. Agent ID and USDT are the mocks deployed by DeployDev.s.sol (97).
+    const TESTNET_PUBLIC_RPCS = [
+      "https://bsc-testnet-rpc.publicnode.com",
+      "https://bsc-testnet.drpc.org",
+      "https://data-seed-prebsc-1-s1.bnbchain.org:8545",
+    ];
     const hub = toAddress(env("NEXT_PUBLIC_HUB_ADDRESS"));
     const usdt = toAddress(env("NEXT_PUBLIC_USDT_ADDRESS"));
     const agentId = toAddress(env("NEXT_PUBLIC_AGENT_ID_ADDRESS"));
@@ -186,7 +178,6 @@ export function getAppConfig(): AppConfig {
       explorerTxBase: "https://testnet.bscscan.com/tx/",
       explorerAddressBase: "https://testnet.bscscan.com/address/",
       nativeSymbol: "tBNB",
-      ...urls,
       configSource: hub && agentId && usdt ? "env" : "missing",
       demoMerchant: merchantOverride,
       merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
@@ -214,7 +205,6 @@ export function getAppConfig(): AppConfig {
       explorerTxBase: null,
       explorerAddressBase: null,
       nativeSymbol: "ETH",
-      ...urls,
       configSource: "env",
       demoMerchant: merchantOverride,
       merchants: merchantList(merchantOverride, (env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")),
@@ -248,7 +238,6 @@ export function getAppConfig(): AppConfig {
     explorerTxBase: null,
     explorerAddressBase: null,
     nativeSymbol: "ETH",
-    ...urls,
     configSource: hub ? "deployments-file" : "missing",
     demoMerchant,
     merchants: merchantList(demoMerchant, [...(file?.demoMerchants ?? []), ...(env("NEXT_PUBLIC_DEMO_MERCHANTS") ?? "").split(",")]),

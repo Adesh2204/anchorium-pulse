@@ -238,7 +238,7 @@ function AcceptSheet({
             id="payout-note"
             rows={3}
             className={cx(inputClass, "resize-none")}
-            placeholder="e.g. Bank transfer to A/C ending 4821 (P. Sharma), reference = your order ID"
+            placeholder="How the buyer should pay you"
             value={note}
             maxLength={PAYOUT_NOTE_MAX}
             onChange={(e) => setNote(e.target.value)}

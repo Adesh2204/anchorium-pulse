@@ -1,13 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Coffee, FlaskConical } from "lucide-react";
+import { ArrowRight, Users } from "lucide-react";
 import Link from "next/link";
-import { useApp } from "./app-context";
 
-/** Hero actions under the landing headline: the one main "Try it" button, plus Split-a-chai and practice mode. */
+/** Hero actions under the landing headline: the one main "Try it" button, plus "Split a bill". */
 export function HeroActions() {
-  const { cfg } = useApp();
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
       <Link
@@ -17,20 +15,15 @@ export function HeroActions() {
       >
         Try it <ArrowRight className="size-4" aria-hidden />
       </Link>
-      <Link href="/?preset=chai#split" className="inline-flex items-center gap-2 text-sm text-mist-200 underline-offset-4 hover:text-mist-50 hover:underline">
-        <Coffee className="size-4 text-pulse-300" aria-hidden /> Split a chai (₹40 for 4)
+      <Link href="/dashboard?tab=split#split" className="inline-flex items-center gap-2 text-sm text-mist-200 underline-offset-4 hover:text-mist-50 hover:underline">
+        <Users className="size-4 text-pulse-300" aria-hidden /> Split a bill
       </Link>
-      {cfg.mode === "mainnet" && cfg.practiceUrl ? (
-        <a href={cfg.practiceUrl} className="inline-flex items-center gap-2 text-sm text-mist-400 underline-offset-4 hover:text-mist-100 hover:underline">
-          <FlaskConical className="size-4" aria-hidden /> Practice mode, no real money
-        </a>
-      ) : null}
     </div>
   );
 }
 
 const STEPS = [
-  { title: "Get your .ai name", body: "Claim a free Agent ID in the Binance App. It's your on-chain name, like priya.ai." },
+  { title: "Get your .ai name", body: "Claim your Agent ID in the Binance App (Wallet → Agent ID banner). It's your on-chain name, <your-name>.ai." },
   { title: "Turn on payments", body: "One opt-in so friends can pay you by name. You can turn it off any time." },
   { title: "Pay or split in ₹", body: "Type rupees, see the exact crypto amount, confirm. Share the receipt or the split link." },
 ];

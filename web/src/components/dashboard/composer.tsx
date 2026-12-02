@@ -21,7 +21,7 @@ export function Composer({ className }: { className?: string }) {
       <h2 id="composer-title" className="text-lg font-semibold text-mist-50">
         New payment
       </h2>
-      <p className="mt-0.5 text-[13px] text-mist-400">Amounts in ₹, $ or €. Settle in any of seven coins, from USDT to BTC.</p>
+      <p className="mt-0.5 text-[13px] text-mist-400">Amounts in ₹, $ or €. Settles in BNB or USDT.</p>
 
       <div role="tablist" aria-label="Payment type" className="mt-4 flex gap-5 border-b border-white/[0.08]">
         {TABS.map((id) => {

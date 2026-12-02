@@ -1,5 +1,5 @@
 import { defineChain, type Chain } from "viem";
-import { bsc, bscTestnet } from "viem/chains";
+import { bsc } from "viem/chains";
 import type { AppConfig } from "./config-types";
 
 /** viem chain for the configured mode. Mainnet keeps viem's BSC definition (incl. multicall3). */
@@ -8,8 +8,16 @@ export function chainFromConfig(cfg: Pick<AppConfig, "mode" | "rpcUrl"> & { rpcU
   if (cfg.mode === "mainnet") {
     return { ...bsc, rpcUrls: { default: { http } } };
   }
-  if (cfg.mode === "testnet") {
-    return { ...bscTestnet, rpcUrls: { default: { http } } };
+  // Staging only: the build-time check drops this branch (and its testnet strings) from a mainnet build.
+  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "testnet" && cfg.mode === "testnet") {
+    return defineChain({
+      id: 97,
+      name: "BNB Smart Chain Testnet",
+      nativeCurrency: { name: "tBNB", symbol: "tBNB", decimals: 18 },
+      rpcUrls: { default: { http } },
+      blockExplorers: { default: { name: "BscScan", url: "https://testnet.bscscan.com" } },
+      testnet: true,
+    });
   }
   return defineChain({
     id: 31337,

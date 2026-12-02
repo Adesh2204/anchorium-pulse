@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useUi } from "../providers";
 import { cx } from "../ui";
+import { GUEST_CHECKOUT_ENABLED } from "@/lib/build-flags";
 import { SectionHeader, useDashboard, type ComposerTab } from "./shared";
 
 type Rail = {
@@ -27,14 +28,18 @@ const RAILS: Rail[] = [
     go: { tab: "escrow" },
   },
   { id: "split", name: "Split Bill", line: "One link; 2 to 50 people each pay a share.", detail: "Closes when all have paid", icon: SplitIcon, go: { tab: "split" } },
-  {
-    id: "guest",
-    name: "Guest Checkout",
-    line: "The buyer has no wallet. A verified sponsor pays on-chain.",
-    detail: "Buyer settles off-chain",
-    icon: HeartHandshake,
-    go: { href: "/checkout", label: "Open the shop" },
-  },
+  ...(GUEST_CHECKOUT_ENABLED
+    ? [
+        {
+          id: "guest",
+          name: "Guest Checkout",
+          line: "The buyer has no wallet. A verified sponsor pays on-chain.",
+          detail: "Buyer settles off-chain",
+          icon: HeartHandshake,
+          go: { href: "/checkout", label: "Open the shop" },
+        } satisfies Rail,
+      ]
+    : []),
   {
     id: "agent",
     name: "AI Agent CLI",
@@ -69,7 +74,7 @@ export function PaymentRails() {
 
   return (
     <section aria-labelledby="rails-title" className="min-w-0 space-y-4">
-      <SectionHeader id="rails-title" title="Payment rails" caption="Every rail settles on AgentPayHub in any of seven coins." />
+      <SectionHeader id="rails-title" title="Payment rails" caption="Every rail settles on AgentPayHub in BNB or USDT." />
       <ul className="scrollbar-none -mx-4 flex snap-x snap-mandatory scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:scroll-px-6 sm:px-6 lg:mx-0 lg:grid lg:grid-cols-5 lg:overflow-visible lg:px-0 lg:pb-0">
         {RAILS.map((r) => {
           const active = "tab" in r.go && r.go.tab === tab;

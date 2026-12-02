@@ -134,7 +134,7 @@ export function EscrowForm() {
       <Field label="Deadline" hint="You can release any time before it's refunded. After the deadline, any Agent ID holder can trigger your refund.">
         <Segmented label="Escrow deadline" value={deadlineKey} onChange={setDeadlineKey} options={DEADLINES.map((d) => ({ value: d.value, label: d.label }))} />
       </Field>
-      <MemoField id="escrow-memo" value={memo} onChange={setMemo} placeholder="e.g. Logo design, 2 revisions" />
+      <MemoField id="escrow-memo" value={memo} onChange={setMemo} placeholder="What is the job?" />
       <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void lock()} disabled={!ready} loading={tx.busy}>

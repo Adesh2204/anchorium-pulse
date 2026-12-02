@@ -21,7 +21,18 @@ function allowedOrigin(origin: string, host: string | null): boolean {
   }
 }
 
+/**
+ * Guest Checkout (Demo Shop, orders, sponsor desk) is off on mainnet: its buyer settles with a sponsor in rupees
+ * off-chain, which is too close to converting rupees to crypto ourselves. Local and staging builds keep it.
+ */
+const GUEST_CHECKOUT_PATHS = /^\/(checkout|order|sponsor)(\/|$)|^\/api\/(checkout|orders)(\/|$)/;
+
 export function proxy(request: NextRequest) {
+  if (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet" && GUEST_CHECKOUT_PATHS.test(request.nextUrl.pathname)) {
+    return request.nextUrl.pathname.startsWith("/api/")
+      ? NextResponse.json({ ok: false, error: "Not available" }, { status: 404 })
+      : NextResponse.redirect(new URL("/dashboard", request.url), 307);
+  }
   const origin = request.headers.get("origin");
   if (!origin) return NextResponse.next();
   const ok = allowedOrigin(origin, request.headers.get("host"));
@@ -43,4 +54,4 @@ export function proxy(request: NextRequest) {
   return res;
 }
 
-export const config = { matcher: "/api/:path*" };
+export const config = { matcher: ["/api/:path*", "/checkout", "/order/:path*", "/sponsor"] };

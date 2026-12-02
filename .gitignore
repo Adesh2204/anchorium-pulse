@@ -28,3 +28,17 @@ npm-debug.log*
 
 # Launch tracker with real tester names stays local
 launch/testers.local.md
+
+# Cloudflare (OpenNext + wrangler) build output and local secrets
+.open-next/
+.wrangler/
+.dev.vars
+.dev.vars.*
+web/.dev.vars*
+
+# Credentials file without the leading dot, and any temporary secrets files
+dev.vars
+**/dev.vars
+*.secrets.json
+secrets*.json
+.env.production.local

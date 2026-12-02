@@ -27,9 +27,41 @@ export function mongoDbName(): string {
   return env("MONGODB_DB_NAME") ?? DEFAULT_DB_NAME;
 }
 
+/**
+ * Cloudflare Workers can't reuse a socket opened by another request, so a global pool breaks there. On Workers we
+ * open one client per request (keyed on the request's ExecutionContext) which the runtime cleans up when the request ends.
+ */
+const isWorkers = typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
+type RequestCtx = object;
+const perRequest = new WeakMap<object, Promise<MongoClient>>();
+
+async function workersClient(uri: string): Promise<MongoClient> {
+  const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+  const ctx = getCloudflareContext().ctx as unknown as RequestCtx;
+  const existing = perRequest.get(ctx);
+  if (existing) return existing;
+  const client = new MongoClient(uri, {
+    serverSelectionTimeoutMS: 5_000,
+    connectTimeoutMS: 10_000,
+    maxPoolSize: 1,
+    minPoolSize: 0,
+    ignoreUndefined: true,
+    appName: "anchorium-pulse-web",
+  });
+  const promise = client.connect().catch((error: unknown) => {
+    perRequest.delete(ctx);
+    throw new Error(`MongoDB connection failed: ${error instanceof Error ? error.message : "unknown error"}`);
+  });
+  perRequest.set(ctx, promise);
+  // No explicit close: the Workers runtime tears down a request's sockets when it ends. (Chaining close() onto the
+  // connect promise would close the client right after it opens, before any query runs.)
+  return promise;
+}
+
 function clientPromise(): Promise<MongoClient> {
   const uri = env("MONGODB_URI");
   if (!uri) throw new Error("MONGODB_URI is not set");
+  if (isWorkers) return workersClient(uri);
   if (g._mongoClientPromise?.uri === uri) return g._mongoClientPromise.promise;
   const client = new MongoClient(uri, {
     serverSelectionTimeoutMS: 5_000,
