@@ -9,7 +9,7 @@ hubDeployed   contract code found at NEXT_PUBLIC_HUB_ADDRESS
 db            MongoDB ping
 indexer       lastIndexedBlock / head / lagBlocks / error
 missingConfig names of env vars that are not set
-commit        the deployed git SHA (Vercel)
+commit        the deployed git SHA (stamped by npm run deploy)
 ```
 
 The team's read-only tool, run from `web/` with your own `.env.local`:
@@ -21,20 +21,20 @@ The team's read-only tool, run from `web/` with your own `.env.local`:
 **Symptoms:** `rpc.ok: false`, or the banner "Can't reach the network right now". Quotes fail with 503.
 
 1. The app already fails over. Browser and server both use a viem `fallback` transport, in this order: `NEXT_PUBLIC_RPC_URL`, then publicnode, then drpc, then the bnbchain dataseed. If every endpoint is down, it's a chain-wide or network problem, so wait and watch https://bscscan.com.
-2. If one provider is flaky, set `NEXT_PUBLIC_RPC_URL` in Vercel to a healthy one (for example a keyed endpoint restricted to our domain), then redeploy (`vercel --prod`). `NEXT_PUBLIC_*` values are baked into the browser bundle.
+2. If one provider is flaky, set `NEXT_PUBLIC_RPC_URL` in `web/wrangler.jsonc` to a healthy one (for example a keyed endpoint restricted to our domain), then redeploy (`cd web && npm run deploy`). `NEXT_PUBLIC_*` values are baked into the browser bundle.
 3. **Indexer stuck with `getLogs` errors:** the chunk size halves automatically, down to 100 blocks. If it stays stuck, the provider limits `eth_getLogs`. Put a provider that supports it first.
 
 ## The backend (API routes) crashes
 
 **Symptoms:** 500s, or `ok: false` with `db.error`.
 
-1. Open Vercel → Project → **Logs** and filter by `/api/`. Every route logs a short tag (`[api/quote]`, `[api/feedback]`). Connection strings are never logged.
+1. Run `cd web && npx wrangler tail` (or Cloudflare dashboard → Workers → anchorium-pulse → Logs) and filter by `/api/`. Every route logs a short tag (`[api/quote]`, `[api/feedback]`). Connection strings are never logged.
 2. If `db.ok` is false:
    - Atlas → Network Access must include `0.0.0.0/0`.
    - Check that the cluster isn't paused and the user's password hasn't changed.
    - Payments keep working without the DB, because they are wallet → chain. Only receipts, feedback, stats and the testers wall degrade.
-3. **Bad deploy:** in Vercel → Deployments, open the last good one → **Promote to Production** (instant rollback).
-4. **Cold starts:** the UptimeRobot ping every 5 minutes keeps functions warm. If the monitor shows gaps, re-enable it.
+3. **Bad deploy:** `npx wrangler deployments list`, then `npx wrangler rollback <version-id>` of the last good one (instant rollback).
+4. **Indexer lag:** the UptimeRobot ping on `/api/health` every 5 minutes advances the indexer. If the monitor shows gaps, re-enable it.
 
 ## A transaction is stuck or a user says "my payment didn't arrive"
 

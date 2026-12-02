@@ -47,6 +47,11 @@ if (!vars) {
 const buildEnv = { ...process.env };
 for (const [k, v] of Object.entries(vars)) if (k.startsWith("NEXT_PUBLIC_")) buildEnv[k] = String(v);
 if (envName) buildEnv.CLOUDFLARE_ENV = envName;
+try {
+  buildEnv.APP_COMMIT = execSync("git rev-parse --short=12 HEAD", { encoding: "utf8" }).trim();
+} catch {
+  /* not a git checkout: /api/health reports "local" */
+}
 const mode = buildEnv.NEXT_PUBLIC_CHAIN_MODE;
 console.log(`cf-deploy: building "${envName || "production"}" (NEXT_PUBLIC_CHAIN_MODE=${mode})`);
 

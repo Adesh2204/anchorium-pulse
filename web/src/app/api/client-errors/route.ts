@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   if (parsed.success) {
     const cfg = getAppConfig();
     console.error("[client-error]", parsed.data.path, parsed.data.message);
-    await insertDoc("client_errors", { ...parsed.data, chainId: cfg.chainId, commit: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 12), at: new Date() }).catch(() => null);
+    await insertDoc("client_errors", { ...parsed.data, chainId: cfg.chainId, commit: process.env.APP_COMMIT ?? "local", at: new Date() }).catch(() => null);
   }
   return new NextResponse(null, { status: 204 });
 }

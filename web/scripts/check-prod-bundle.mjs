@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fails (exit 1) if a MAINNET build contains sample names, mock contracts or testnet code.
+// Fails (exit 1) if a MAINNET build contains sample names, mock contracts, testnet code, Vercel URLs or credentials.
 // Scans our compiled output only: .next/static, .next/server (app + chunks) and .open-next/assets when present.
 // Third-party node_modules copied into .open-next are skipped (viem ships every chain's definition there).
 // Usage (after `NEXT_PUBLIC_CHAIN_MODE=mainnet next build`):  node scripts/check-prod-bundle.mjs
@@ -24,6 +24,11 @@ const FORBIDDEN = [
   ["testnet RPC", /bsc-testnet|prebsc|data-seed-prebsc/i],
   ["chain 97 config", /\b(chainId|id)\s*:\s*97\b/],
   ["viem bscTestnet", /bscTestnet/],
+  // Hosting is Cloudflare only; no retired Vercel URLs or env names.
+  ["Vercel URL", /\.vercel\.app/i],
+  ["Vercel env var", /\bVERCEL_(URL|ENV|GIT_[A-Z_]+|PROJECT_[A-Z_]+)\b/],
+  // No credentials in the shipped files.
+  ["database credentials", /mongodb(\+srv)?:\/\/[^\s"'@/]+:[^\s"'@/]+@/i],
 ];
 
 function* files(dir) {
