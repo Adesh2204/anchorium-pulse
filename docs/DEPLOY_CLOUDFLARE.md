@@ -101,8 +101,16 @@ Wallet sign-in (Brave Wallet, MetaMask, Binance Wallet, Trust, Rabby and any EIP
 
 ```bash
 cd web
-npm run deploy          # opennextjs-cloudflare build && deploy
+npm run deploy          # scripts/cf-deploy.mjs: mainnet build + bundle check + deploy
 ```
+
+`npm run deploy` copies the `NEXT_PUBLIC_*` vars from `wrangler.jsonc` into the build, because Next.js inlines them at
+build time. Without that the Worker would serve a *local* bundle (Demo Shop, sample names, guest checkout open) while its
+runtime says mainnet. It then runs `scripts/check-prod-bundle.mjs`, removes the `.env.local` values OpenNext copies into
+the Worker (the real values are Worker secrets), and deploys. `npm run deploy -- staging` does the same for the staging env.
+
+A mainnet build no longer needs the hub address: until `NEXT_PUBLIC_HUB_ADDRESS` and `NEXT_PUBLIC_DEPLOY_BLOCK` are set in
+`wrangler.jsonc`, the site shows "Payments open very soon" and every payment control stays off. Set both, then redeploy.
 
 Preview the production build locally on the Workers runtime first with `npm run cf:preview`. Local secrets come from
 `web/.dev.vars`, which is gitignored.

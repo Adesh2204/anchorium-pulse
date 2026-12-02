@@ -7,8 +7,15 @@ const appRoot = process.cwd();
 // Only names are printed, never values. /api/health reports the same list at runtime.
 const mode = process.env.NEXT_PUBLIC_CHAIN_MODE?.trim();
 if (mode === "testnet" || mode === "mainnet") {
-  const required = ["NEXT_PUBLIC_HUB_ADDRESS", "NEXT_PUBLIC_DEPLOY_BLOCK", "NEXT_PUBLIC_SITE_URL"];
-  if (mode === "testnet") required.push("NEXT_PUBLIC_AGENT_ID_ADDRESS", "NEXT_PUBLIC_USDT_ADDRESS");
+  // The hub address and deploy block are read at RUNTIME (config.server.ts), so on Cloudflare they can be set as Worker
+  // vars after the contract is deployed. A mainnet build without them is allowed: the dashboard shows "Payments open
+  // very soon" and every payment control stays off until they are set. Testnet still needs them at build time.
+  const required = ["NEXT_PUBLIC_SITE_URL"];
+  if (mode === "testnet") {
+    required.push("NEXT_PUBLIC_HUB_ADDRESS", "NEXT_PUBLIC_DEPLOY_BLOCK", "NEXT_PUBLIC_AGENT_ID_ADDRESS", "NEXT_PUBLIC_USDT_ADDRESS");
+  } else if (!process.env.NEXT_PUBLIC_HUB_ADDRESS?.trim() || !process.env.NEXT_PUBLIC_DEPLOY_BLOCK?.trim()) {
+    console.warn("[config] mainnet build without NEXT_PUBLIC_HUB_ADDRESS/NEXT_PUBLIC_DEPLOY_BLOCK: payments stay off until they are set at runtime.");
+  }
   // A mainnet build must never carry testnet addresses or a staging site URL.
   if (mode === "mainnet" && /staging|testnet/i.test(process.env.NEXT_PUBLIC_SITE_URL ?? "")) {
     throw new Error("[config] mainnet build has a staging/testnet NEXT_PUBLIC_SITE_URL");

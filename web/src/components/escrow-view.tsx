@@ -36,6 +36,7 @@ export function EscrowView({ id }: { id: bigint }) {
   });
   const timeline = useQuery({
     queryKey: ["activity", "escrow", id.toString(), escrow.data?.status],
+    enabled: !!cfg.hub,
     queryFn: async () => ((await (await fetch(`/api/activity?escrow=${id}`)).json()) as { events?: Row[] }).events ?? [],
     refetchInterval: 20_000,
   });

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import { IS_MAINNET_BUILD } from "@/lib/build-flags";
 import { HealthBanner } from "./health-banner";
 import { LogoMark } from "./logo";
 import { MetaChips, MobileTabBar, SideRail } from "./navbar";
@@ -48,7 +49,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <LogoMark className="mt-0.5 size-4 shrink-0" />
             <p>
               Anchorium Pulse · Payments are final once confirmed on-chain. Zero protocol fee, no yield, no custody of your keys. Fiat amounts are receipt
-              labels; you settle in USDT, Native, USDC, BTC, SOL, NEAR or ETH.
+              labels; you settle in {IS_MAINNET_BUILD ? "BNB or USDT" : "USDT, Native, USDC, BTC, SOL, NEAR or ETH"}.
             </p>
           </div>
         </footer>
