@@ -4,7 +4,9 @@ import { useMutation } from "@tanstack/react-query";
 import { HeartHandshake, IndianRupee, Loader2, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
+import { CoinPicker } from "@/components/form-parts";
 import { InstantPayForm } from "@/components/instant-pay-form";
+import { usePrefs } from "@/components/prefs";
 import { Message, PaymentsOpeningSoon } from "@/components/pages/shell-pages";
 import { useToast } from "@/components/toast";
 import { Button, Card, Field, inputClass, Pill, Segmented } from "@/components/ui";
@@ -100,6 +102,7 @@ export function LinkPage() {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("wallet");
   const [paid, setPaid] = useState(false);
+  const prefs = usePrefs();
 
   if (id === null || link.isPending) {
     return (
@@ -160,16 +163,19 @@ export function LinkPage() {
           ) : null}
           {tabs.length > 1 ? <Segmented label="How to pay" value={active} onChange={setTab} options={tabs} /> : null}
           {active === "wallet" ? (
-            <InstantPayForm
-              fixedRecipient={{ address: l.owner as `0x${string}`, handle: l.ownerHandle, trust: 0 }}
-              fixed={{ fiat: l.fiat, amountMinor: BigInt(l.amountMinor), memo: linkMemo(l.id, l.note) }}
-              onPaid={(hash) => {
-                setPaid(true);
-                apiJson(`/api/links/${l.id}/paid`, { body: { txHash: hash } })
-                  .then(() => void link.refetch())
-                  .catch(() => toast({ kind: "info", title: "Paid on-chain", body: "The link's counter updates in a moment." }));
-              }}
-            />
+            <div className="space-y-5">
+              <CoinPicker value={prefs.asset} onChange={prefs.setAsset} label="Pay with" />
+              <InstantPayForm
+                fixedRecipient={{ address: l.owner as `0x${string}`, handle: l.ownerHandle, trust: 0 }}
+                fixed={{ fiat: l.fiat, amountMinor: BigInt(l.amountMinor), memo: linkMemo(l.id, l.note) }}
+                onPaid={(hash) => {
+                  setPaid(true);
+                  apiJson(`/api/links/${l.id}/paid`, { body: { txHash: hash } })
+                    .then(() => void link.refetch())
+                    .catch(() => toast({ kind: "info", title: "Paid on-chain", body: "The link's counter updates in a moment." }));
+                }}
+              />
+            </div>
           ) : active === "upi" ? (
             <UpiTab link={l} />
           ) : (
