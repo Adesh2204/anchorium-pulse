@@ -6,7 +6,6 @@ import { getDb, isMongoConfigured } from "@/lib/mongodb";
 import pkg from "../../../../package.json";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
 
 /** Env vars a deployed (testnet/mainnet) build can't work without. Values are never returned, only names. */
 function missingConfig(mode: string): string[] {
@@ -62,8 +61,8 @@ export async function GET() {
     {
       ok,
       version: pkg.version,
-      commit: (process.env.VERCEL_GIT_COMMIT_SHA ?? "local").slice(0, 12),
-      env: process.env.VERCEL_ENV ?? "local",
+      commit: process.env.APP_COMMIT ?? "local",
+      env: process.env["APP_ENV"] ?? "local",
       mode: cfg.mode,
       chainId: cfg.chainId,
       hub: cfg.hub,

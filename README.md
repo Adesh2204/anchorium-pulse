@@ -7,7 +7,7 @@ BNB Smart Chain.
 
 | | |
 |---|---|
-| Live app on Cloudflare (landing, sign-in, dashboard) | <https://anchorium-pulse.anchorium-pulse-web.workers.dev> (contract address pending, so payments are off until the hub is deployed: see [docs/DEPLOY_CLOUDFLARE.md](docs/DEPLOY_CLOUDFLARE.md)) |
+| Live app on Cloudflare (landing, sign-in, dashboard) | <https://anchorium-pulse.anchorium-pulse-web.workers.dev> (contract address pending, so payments are off until the hub is deployed: see [docs/DEPLOY.md](docs/DEPLOY.md)) |
 | Contract on BscScan (verified) | `https://bscscan.com/address/<HUB_ADDRESS>#code` |
 | Health | <https://anchorium-pulse.anchorium-pulse-web.workers.dev/api/health> |
 
@@ -251,7 +251,7 @@ the order follows only after an on-chain check.
     proves it with a key in their private link, and the sponsor with a signed desk session.
   - A sponsor's handle is public only if their profile is active.
 - **Simple storage.** With `MONGODB_URI` set, orders live in MongoDB Atlas (collection `guest_orders`), which works on
-  Vercel and other serverless hosts. Without it they live in `web/.data/orders.json`, which is gitignored, so local dev
+  Cloudflare Workers and other serverless hosts. Without it they live in `web/.data/orders.json`, which is gitignored, so local dev
   and CI need no external service. Every order is tagged with its chain, so local Anvil orders never show up on a
   mainnet Sponsor Desk that shares the same database. `GET /api/config` reports `orderStorage: "mongodb" | "local-file"`.
 
@@ -301,7 +301,7 @@ Only do this when you're ready to spend real gas. Until then, everything above c
    NEXT_PUBLIC_DEMO_MERCHANT=yourhandle.ai   # the Guest Checkout merchant; must have an active profile
    # Optional: NEXT_PUBLIC_RPC_URL (defaults to a public BSC RPC)
    ```
-   For Guest Checkout orders on Vercel (or any serverless host), also set the order store:
+   For Guest Checkout orders on a serverless host such as Cloudflare Workers, also set the order store:
    ```bash
    MONGODB_URI=mongodb+srv://...        # MongoDB Atlas connection string (secret: host env settings only)
    MONGODB_DB_NAME=anchorium_pulse      # optional, this is the default

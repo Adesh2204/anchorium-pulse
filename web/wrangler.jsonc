@@ -23,11 +23,13 @@
     "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
     // Empty = the "Buy crypto with UPI" partner step is hidden. See docs/ONRAMP.md. Do not set without sign-off.
     "ONRAMP_PROVIDER": "",
-    "MONGODB_DB_NAME": "anchorium_pulse"
+    "MONGODB_DB_NAME": "anchorium_pulse",
+    // Reported by /api/health as "env".
+    "APP_ENV": "production"
   },
   "env": {
     // STAGING: separate Worker on BSC testnet, separate database, noindex, never linked from production.
-    // Deploy: CLOUDFLARE_ENV=staging npm run deploy (build with web/.env.staging, see docs/DEPLOY_CLOUDFLARE.md).
+    // Deploy: npm run deploy -- staging (see docs/DEPLOY.md).
     "staging": {
       "name": "anchorium-pulse-staging",
       "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse-staging" }],
@@ -41,7 +43,8 @@
         "NEXT_PUBLIC_USDT_ADDRESS": "",
         "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
         "ONRAMP_PROVIDER": "",
-        "MONGODB_DB_NAME": "anchorium_pulse_staging"
+        "MONGODB_DB_NAME": "anchorium_pulse_staging",
+        "APP_ENV": "staging"
       }
     }
   }

@@ -5,7 +5,6 @@ import { bad, rateLimit, tooMany } from "@/lib/guard.server";
 import { catchUp, queryEvents } from "@/lib/indexer.server";
 
 export const dynamic = "force-dynamic";
-export const maxDuration = 20;
 
 const NAMES = ["PaymentSent", "EscrowCreated", "EscrowReleased", "EscrowCancelled", "EscrowRefunded", "SplitCreated", "SplitSharePaid", "SplitClosed", "ProfileActivated", "ProfileDeactivated"];
 

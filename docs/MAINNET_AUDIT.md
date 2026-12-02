@@ -10,7 +10,7 @@ and gitignored; the CI grep check (step 4) runs on fresh `.next`/`.open-next` ou
 |---|---|---|
 | Agent ID (SPACE ID Agent ID, symbol `AI`, ERC-721 soulbound) | `0x60b9262456de011f7d15a54cdd8c48baaa8b022f` | [Binance hackathon announcement](https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf); on-chain `name()` = "SPACE ID Agent ID" |
 | USDT (BEP-20, "Tether USD", 18 decimals) | `0x55d398326f99059fF775485246999027B3197955` | [BNB Chain explorer, USDT-6D8 asset](https://explorer.bnbchain.org/asset/USDT-6D8); [BNB Chain docs](https://docs.bnbchain.org/bnb-smart-chain/benchmark/design-reference/); on-chain `decimals()` = 18 |
-| Chainlink BNB / USD (8 decimals, 0.1% deviation, 27 s heartbeat) | `0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE` | [Chainlink feed directory, bsc-mainnet, path `bnb-usd`](https://reference-data-directory.vercel.app/feeds-bsc-mainnet.json); [data.chain.link](https://data.chain.link/feeds/bsc/mainnet/bnb-usd); on-chain `description()` = "BNB / USD" |
+| Chainlink BNB / USD (8 decimals, 0.1% deviation, 27 s heartbeat) | `0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE` | [Chainlink feed addresses, BNB Chain mainnet, `BNB / USD`](https://docs.chain.link/data-feeds/price-feeds/addresses?network=bnb-chain&page=1&search=BNB%2FUSD); [data.chain.link](https://data.chain.link/feeds/bsc/mainnet/bnb-usd); on-chain `description()` = "BNB / USD" |
 | Fiat labels | `INR`, `USD`, `EUR` | set in the `AgentPayHub` constructor |
 
 **BscScan: verified by hand (2026-12-01).** All three show "Contract Source Code Verified":
@@ -62,7 +62,7 @@ README and `/start` currently say "You need AI Pro and an MPC Wallet": that's wr
 ## Docs and launch kit
 
 `README.md` (practice URL, "Split ₹40 for chai", MPC/AI Pro claim), `docs/DEPLOY.md`, `docs/DEPLOY_PLAN.md`,
-`docs/DEPLOY_CLOUDFLARE.md`, `docs/RUNBOOK.md`, `launch/outreach.md`, `launch/plan.md`, `launch/testers.md`,
+`docs/RUNBOOK.md`, `launch/outreach.md`, `launch/plan.md`, `launch/testers.md`,
 `skill/anchorium-pulse/SKILL.md` + `scripts/test-dry-run.mjs`, `scripts/test-full-architecture.mjs`: replace sample
 names and practice-mode copy; keep test scripts as tests.
 

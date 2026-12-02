@@ -10,8 +10,8 @@ import { isTerminal, OPEN_ORDER_TTL_MS, ORDER_STATUSES, type OrderStatus } from 
 
 /**
  * Guest Checkout order persistence, with two interchangeable backends:
- * - MongoDB Atlas (collection `guest_orders`) whenever MONGODB_URI is set: the Vercel / serverless setup, where many
- *   short-lived instances share one store and the disk is read-only;
+ * - MongoDB Atlas (collection `guest_orders`) whenever MONGODB_URI is set: the Cloudflare Workers setup, where many
+ *   short-lived isolates share one store and there is no writable disk;
  * - otherwise a local JSON file (default web/.data/orders.json, gitignored; override with ORDERS_FILE), written
  *   atomically through one in-process queue, with an in-memory fallback on read-only file systems. Offline dev and CI
  *   need no external service.

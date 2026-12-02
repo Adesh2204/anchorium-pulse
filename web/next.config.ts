@@ -20,13 +20,14 @@ if (mode === "testnet" || mode === "mainnet") {
   if (mode === "mainnet" && /staging|testnet/i.test(process.env.NEXT_PUBLIC_SITE_URL ?? "")) {
     throw new Error("[config] mainnet build has a staging/testnet NEXT_PUBLIC_SITE_URL");
   }
-  if (process.env.VERCEL) required.push("MONGODB_URI");
   const missing = required.filter((k) => !process.env[k]?.trim());
   if (missing.length) throw new Error(`[config] ${mode} build is missing: ${missing.join(", ")}. See web/.env.example.`);
 }
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // The deployed git SHA for /api/health and browser error reports. scripts/cf-deploy.mjs sets APP_COMMIT; CI has GITHUB_SHA.
+  env: { APP_COMMIT: (process.env.APP_COMMIT ?? process.env.GITHUB_SHA ?? "local").slice(0, 12) },
   turbopack: { root: appRoot },
   outputFileTracingRoot: appRoot,
   // The receipt image route reads the bundled Inter fonts from disk.

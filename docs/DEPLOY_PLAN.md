@@ -1,5 +1,8 @@
 # Deploy plan: Anchorium Pulse, live with real users
 
+> **Hosting update (2026-12-02):** the app runs on Cloudflare Workers only; the previous host is retired. Current steps
+> are in [DEPLOY.md](DEPLOY.md). This plan is kept as written on 1 Dec, with hosting references updated.
+
 Written 2026-11-30 (IST) after the Step 0 audit. The hackathon closes 2026-12-09 08:00 UTC.
 
 ## Status (1 Dec 2026, 00:10 IST)
@@ -9,7 +12,7 @@ Written 2026-11-30 (IST) after the Step 0 audit. The hackathon closes 2026-12-09
 | 1. Audit | ✅ This document |
 | 2. Env + config + secret scan | ✅ Testnet mode (97); fallback RPCs; build fails on missing config; complete `.env.example`; `.gitleaks.toml`; no leaks |
 | 3. Backend | ✅ `/api/health`, indexer (restart- and reorg-safe), resolve/reverse, activity, feedback, events, client errors, testers wall, rate limits, CORS; `npm run test:backend` 28/28 |
-| 4. Testnet + Vercel | ⏳ **Human:** `vercel login`, run the testnet deploy (docs/DEPLOY.md §1), set the Vercel env. Rehearsed on a local testnet fork: deploy, activate, pay, split, escrow, browser practice mint all pass |
+| 4. Testnet + hosting | ⏳ **Human:** run the testnet deploy (docs/DEPLOY.md §3), set the staging Worker vars. Rehearsed on a local testnet fork: deploy, activate, pay, split, escrow, browser practice mint all pass |
 | 5. Journey polish | ✅ Agent ID claim screen (official steps), practice mint, chain switch, `/start`, `/agents`, `/escrow/[id]`, plain-English errors, gas in native + ₹ |
 | 6. Growth features | ✅ First-party funnel, invite refs, feedback prompt, testers wall (team-approved), Split-a-chai, pay-link code + WhatsApp. Sentry: add when a DSN exists |
 | 7. Quality gate → mainnet | ⏳ **Ask first.** Rehearsed on a local mainnet fork with two real Agent ID holders: activate, ₹10 Native, ₹10 USDT, split, escrow → release, trust +1 |
@@ -65,7 +68,7 @@ Check for the human team: before we invite testers, someone with an Agent ID sho
 | AI skill / Developer Mode | `skill/anchorium-pulse` (offline calldata encoder for `baw contract-call`), a Dev Mode drawer and `contracts/docs/CONTRACT_INTERFACE.md`. |
 | Ops | No `/health`, rate limiting, CORS policy, error monitoring, funnel analytics or feedback route. `web/.env.example` exists but is incomplete. |
 | Secrets | `gitleaks` over all 10 commits: 2 hits, both false positives (Anvil's public test key #0 in `local-dev.sh`, and the USDT contract address in docs). `.env*` files are gitignored. Nothing leaked. |
-| Hosting access | `vercel` CLI installed, **not logged in**. `gh` **not logged in**. Remote is `github.com/Adesh2204/anchorium-pulse`, default branch `feat/anchorium-pulse`, no `main`. |
+| Hosting access | Cloudflare (`wrangler`), see docs/DEPLOY.md. `gh` **not logged in**. Remote is `github.com/Adesh2204/anchorium-pulse`, default branch `feat/anchorium-pulse`, no `main`. |
 
 ## Broken or missing for a stranger (fix list)
 
@@ -86,9 +89,9 @@ The repo already has a working stack, so we keep it (§5 allows this) instead of
 Phone / Binance Wallet in-app browser
         │  HTTPS
         ▼
-Vercel: Next.js app (pages + /api routes, serverless)
-  · pulse.vercel.app ............ mainnet 56   (production, deploys from main)
-  · pulse-practice.vercel.app ... testnet 97   (practice mode, same code, its own env)
+Cloudflare Workers: Next.js app (pages + /api routes) via OpenNext
+  · anchorium-pulse ............. mainnet 56   (production, `npm run deploy`)
+  · anchorium-pulse-staging ..... testnet 97   (staging, same code, its own vars)
         │                      │
         ▼                      ▼
 MongoDB Atlas (free M0)    BSC RPC: primary + fallbacks (viem fallback transport)
@@ -101,14 +104,14 @@ MongoDB Atlas (free M0)    BSC RPC: primary + fallbacks (viem fallback transport
   - **Where it reads:** `getLogs` in 5,000-block chunks from `deployBlock`.
   - **State:** the cursor lives in Mongo and survives restarts, and a lease lock stops runs overlapping.
   - **Reorgs:** it stays 15 blocks behind the head. Rows are upserted by `txHash:logIndex`, so a re-scan is idempotent.
-  - **Why not a separate process:** no paid worker is needed, because a serverless function can catch up in seconds at our volume.
+  - **Why not a separate process:** no paid worker is needed, because a request can catch up in seconds at our volume.
 - **No custody:** the server only reads, indexes, quotes and stores feedback. Every transaction is signed in the user's wallet, and no route takes or holds a key.
 - **Team wallets** (`TEAM_WALLETS` env) are excluded from the user counts in `/api/stats`.
 - **Monitoring:**
   - Error capture is first-party: `window.onerror` sends to `/api/client-errors`, stored in Mongo. Sentry is added when a DSN is provided (`NEXT_PUBLIC_SENTRY_DSN`).
   - Funnel events are first-party: `/api/events` stores wallet address + event only. PostHog is optional later.
 
-## Environment variables (per Vercel project)
+## Environment variables (per Worker: `wrangler.jsonc` vars + secrets)
 
 | Name | Mainnet | Practice | Notes |
 |---|---|---|---|
@@ -120,10 +123,10 @@ MongoDB Atlas (free M0)    BSC RPC: primary + fallbacks (viem fallback transport
 | `NEXT_PUBLIC_RPC_URL` | optional primary | optional primary | Public fallbacks are always added |
 | `NEXT_PUBLIC_SITE_URL` | `https://<prod domain>` | `https://<practice domain>` | Share links, CORS |
 | `NEXT_PUBLIC_PRACTICE_URL` / `NEXT_PUBLIC_LIVE_URL` | practice URL | live URL | Practice-mode toggle |
-| `MONGODB_URI` | Atlas | Atlas | Secret, set in Vercel only |
+| `MONGODB_URI` | Atlas | Atlas | Worker secret only (`wrangler secret put`) |
 | `MONGODB_DB_NAME` | `anchorium_pulse_mainnet` | `anchorium_pulse_testnet` | Keeps practice data out of the real stats |
 | `TEAM_WALLETS` | our addresses, comma-separated | same | Excluded from stats |
-| `CORS_ORIGINS` | extra allowed origins | same | `NEXT_PUBLIC_SITE_URL` and `*.vercel.app` previews are always allowed |
+| `CORS_ORIGINS` | extra allowed origins | same | `NEXT_PUBLIC_SITE_URL` is always allowed |
 | `NEXT_PUBLIC_SENTRY_DSN` | optional | optional | |
 
 ## Order of work
@@ -133,7 +136,7 @@ MongoDB Atlas (free M0)    BSC RPC: primary + fallbacks (viem fallback transport
 | 1 | This audit | No |
 | 2 | `.env.example`, config validation, gitleaks allowlist, testnet mode | No |
 | 3 | Backend: `/api/health`, indexer, resolve/reverse, feedback, events, rate limits, CORS | No |
-| 4 | Testnet deploy + Vercel | **Yes:** run `forge script` (keystore `deployer`), `vercel login`, add `MONGODB_URI` in Vercel |
+| 4 | Testnet deploy + hosting | **Yes:** run `forge script` (keystore `deployer`), `wrangler login`, `wrangler secret put MONGODB_URI` |
 | 5 | Journey polish: claim screen, chain switch, `/start`, `/agents`, `/escrow/[id]`, error copy, gas in native + ₹ | No |
 | 6 | Invite links, feedback prompt, testers wall, Split-a-chai, funnel events | No |
 | 7 | Quality gate on testnet → **ask** → mainnet deploy + smoke test (a human signs) → switch production to 56 | **Yes** |

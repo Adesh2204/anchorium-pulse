@@ -3,8 +3,8 @@ import { MongoClient, type Db } from "mongodb";
 /**
  * MongoDB Atlas connection for Guest Checkout orders.
  *
- * One MongoClient per server instance, cached on globalThis so `next dev` hot reloads and warm Vercel serverless
- * invocations reuse the same pool instead of opening new connections (Atlas M0 allows only a few hundred).
+ * One MongoClient per server instance, cached on globalThis so `next dev` hot reloads and requests on a warm
+ * Cloudflare Worker isolate reuse the same pool instead of opening new connections (Atlas M0 allows only a few hundred).
  * The connection string is read at request time and is never logged or returned by any route.
  */
 const DEFAULT_DB_NAME = "anchorium_pulse";

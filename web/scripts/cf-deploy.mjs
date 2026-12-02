@@ -47,14 +47,20 @@ if (!vars) {
 const buildEnv = { ...process.env };
 for (const [k, v] of Object.entries(vars)) if (k.startsWith("NEXT_PUBLIC_")) buildEnv[k] = String(v);
 if (envName) buildEnv.CLOUDFLARE_ENV = envName;
+try {
+  buildEnv.APP_COMMIT = execSync("git rev-parse --short=12 HEAD", { encoding: "utf8" }).trim();
+} catch {
+  /* not a git checkout: /api/health reports "local" */
+}
 const mode = buildEnv.NEXT_PUBLIC_CHAIN_MODE;
 console.log(`cf-deploy: building "${envName || "production"}" (NEXT_PUBLIC_CHAIN_MODE=${mode})`);
 
 const run = (cmd) => execSync(cmd, { stdio: "inherit", env: buildEnv });
 run("npx opennextjs-cloudflare build");
-if (mode === "mainnet") run("node scripts/check-prod-bundle.mjs");
-
+// Empty OpenNext's copy of .env.local right after the build, so it never sits on disk or gets uploaded, even if a
+// later step fails.
 const nextEnv = ".open-next/cloudflare/next-env.mjs";
 if (existsSync(nextEnv)) writeFileSync(nextEnv, "export const production = {};\nexport const development = {};\nexport const test = {};\n");
+if (mode === "mainnet") run("node scripts/check-prod-bundle.mjs");
 
 run(`npx opennextjs-cloudflare deploy --env=${JSON.stringify(envName)}`);

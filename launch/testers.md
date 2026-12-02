@@ -28,7 +28,7 @@ Keep this file private to the team if it holds real names. It's tracked in git a
 | 19 | | | | | | | | | |
 | 20 | | | | | | | | | |
 
-**Team wallets (excluded from every count; keep `TEAM_WALLETS` in Vercel in sync):**
+**Team wallets (excluded from every count; keep the `TEAM_WALLETS` Worker secret in sync):**
 
 | Who | Address | Used for |
 |---|---|---|

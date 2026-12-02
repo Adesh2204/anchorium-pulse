@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 /**
- * CORS for /api: browsers may call the API only from our own site (NEXT_PUBLIC_SITE_URL), its Vercel preview URLs and
- * any extra origins in CORS_ORIGINS. Same-origin requests and non-browser clients (curl, the agent skill) carry no
+ * CORS for /api: browsers may call the API only from our own site (NEXT_PUBLIC_SITE_URL) and any extra origins in
+ * CORS_ORIGINS (in development also localhost). Same-origin requests and non-browser clients (curl, the agent skill) carry no
  * Origin header and pass. A cross-site POST from any other origin is refused outright.
  */
 function allowedOrigin(origin: string, host: string | null): boolean {
@@ -13,8 +13,6 @@ function allowedOrigin(origin: string, host: string | null): boolean {
     if (site && new URL(site).origin === u.origin) return true;
     const extra = (process.env["CORS_ORIGINS"] ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     if (extra.includes(u.origin)) return true;
-    const project = process.env["VERCEL_PROJECT_NAME"] ?? "anchorium-pulse";
-    if (u.protocol === "https:" && u.hostname.endsWith(".vercel.app") && u.hostname.startsWith(project)) return true;
     return process.env.NODE_ENV !== "production" && (u.hostname === "localhost" || u.hostname === "127.0.0.1");
   } catch {
     return false;
