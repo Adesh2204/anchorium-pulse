@@ -26,16 +26,17 @@ function useOrigin(): string {
   return origin;
 }
 
-function CreateLinkForm({ onCreated }: { onCreated: (l: LinkView) => void }) {
+function CreateLinkForm({ onCreated, walletSignIn }: { onCreated: (l: LinkView) => void; walletSignIn: boolean }) {
   const { cfg } = useApp();
   const toast = useToast();
+  const [to, setTo] = useState("");
   const [fiat, setFiat] = useState<Fiat>("INR");
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [hours, setHours] = useState<number>(0);
   const minor = parseFiatMinor(amount);
   const create = useMutation({
-    mutationFn: () => apiJson<{ link: LinkView }>("/api/links", { body: { fiat, amountMinor: minor?.toString(), note, expiresInHours: hours } }),
+    mutationFn: () => apiJson<{ link: LinkView }>("/api/links", { body: { to, fiat, amountMinor: minor?.toString(), note, expiresInHours: hours } }),
     onSuccess: (r) => {
       setAmount("");
       setNote("");
@@ -50,6 +51,13 @@ function CreateLinkForm({ onCreated }: { onCreated: (l: LinkView) => void }) {
         <h2 className="text-base font-semibold text-mist-50">Request money</h2>
         <p className="mt-1 text-sm text-mist-400">A link for a fixed amount, paid to your .ai name. Share it on WhatsApp or as a QR code.</p>
       </div>
+      <Field
+        label="Paid to"
+        htmlFor="link-to"
+        hint={walletSignIn ? "Leave empty to use the wallet you signed in with." : "Your .ai name. It must have turned on payments (Profile page, or ask your agent)."}
+      >
+        <input id="link-to" className={inputClass} placeholder={walletSignIn ? "Your wallet (default)" : "yourname.ai"} value={to} onChange={(e) => setTo(e.target.value.trim())} />
+      </Field>
       <Segmented label="Currency" value={fiat} onChange={setFiat} options={FIATS.map((f) => ({ value: f, label: `${FIAT_META[f].symbol} ${f}` }))} />
       <Field label="Amount" htmlFor="link-amount">
         <input id="link-amount" inputMode="decimal" className={inputClass} placeholder={`${FIAT_META[fiat].symbol} 0`} value={amount} onChange={(e) => setAmount(e.target.value)} />
@@ -60,7 +68,7 @@ function CreateLinkForm({ onCreated }: { onCreated: (l: LinkView) => void }) {
       <Field label="Link expires">
         <Segmented label="Link expires" size="sm" value={String(hours)} onChange={(v) => setHours(Number(v))} options={LINK_EXPIRY_HOURS.map((h) => ({ value: String(h), label: EXPIRY_LABEL[h] }))} />
       </Field>
-      <Button size="lg" className="w-full" disabled={!cfg.hub || !minor || minor < 100n} loading={create.isPending} onClick={() => create.mutate()}>
+      <Button size="lg" className="w-full" disabled={!cfg.hub || !minor || minor < 100n || (!walletSignIn && !to)} loading={create.isPending} onClick={() => create.mutate()}>
         {cfg.hub ? (
           <>
             <Plus className="size-5" aria-hidden /> Create payment link
@@ -69,7 +77,7 @@ function CreateLinkForm({ onCreated }: { onCreated: (l: LinkView) => void }) {
           "Payments open very soon"
         )}
       </Button>
-      <p className="text-xs text-mist-500">Your profile must be turned on (Profile page): the link pays your .ai name. Nobody but you can create links for it.</p>
+      <p className="text-xs text-mist-500">Money from a link can only ever go to that .ai name, on-chain. Anyone paying sees exactly who they pay.</p>
     </Card>
   );
 }
@@ -139,10 +147,10 @@ export function OrdersPage() {
   const origin = useOrigin();
   const qc = useQueryClient();
   const toast = useToast();
-  const isWallet = user?.provider === "wallet";
+  const signedIn = !!user;
   const mine = useQuery({
     queryKey: ["links-mine"],
-    enabled: isWallet,
+    enabled: signedIn,
     queryFn: () => apiJson<{ links: LinkView[]; orders: OrderView[] }>("/api/links/mine"),
     refetchInterval: 15_000,
   });
@@ -170,13 +178,14 @@ export function OrdersPage() {
   ) : null;
 
   if (status === "loading") return <Skeleton className="mx-auto h-64 max-w-3xl" />;
-  if (!isWallet) {
+  if (!signedIn) {
     return (
       <div className="mx-auto max-w-3xl space-y-5">
         <WalletSignInCard
           title="Orders and payment links"
-          body="Sign in with the wallet behind your .ai name to request money with a payment link and see the orders paid through it."
+          body="Sign in (Google, GitHub or a wallet) to request money with a payment link and see the orders paid through it."
           callbackUrl="/orders"
+          button="Sign in"
         />
         {guestPlaced}
       </div>
@@ -219,7 +228,7 @@ export function OrdersPage() {
         {guestPlaced}
       </div>
       <div className="min-w-0">
-        <CreateLinkForm onCreated={() => void qc.invalidateQueries({ queryKey: ["links-mine"] })} />
+        <CreateLinkForm walletSignIn={user?.provider === "wallet"} onCreated={() => void qc.invalidateQueries({ queryKey: ["links-mine"] })} />
       </div>
     </div>
   );

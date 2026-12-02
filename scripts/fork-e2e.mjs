@@ -44,14 +44,17 @@ const rpc = async (method, params = []) => {
 };
 
 const results = [];
+// Step text goes into the public evidence: mask real holders' names and addresses (filled in after setup).
+const secretsToMask = [];
+const maskText = (t) => secretsToMask.reduce((acc, [needle, label]) => acc.split(needle).join(label), String(t));
 const step = async (name, fn) => {
   const t0 = Date.now();
   try {
     const detail = await fn();
-    results.push({ name, ok: true, detail: detail ?? "", ms: Date.now() - t0 });
+    results.push({ name, ok: true, detail: maskText(detail ?? ""), ms: Date.now() - t0 });
     console.log(`PASS  ${name}${detail ? `  (${detail})` : ""}`);
   } catch (e) {
-    results.push({ name, ok: false, detail: String(e.message).slice(0, 300), ms: Date.now() - t0 });
+    results.push({ name, ok: false, detail: maskText(String(e.message).slice(0, 300)), ms: Date.now() - t0 });
     console.log(`FAIL  ${name}  (${String(e.message).split("\n")[0].slice(0, 300)})`);
   }
 };
@@ -65,7 +68,9 @@ for (const [label, who] of [["holder-a", A], ["holder-b", B], ["holder-c", C]]) 
   await rpc("anvil_setBalance", [who, "0x8AC7230489E80000"]); // 10 BNB (fork only)
   const h = await client.readContract({ address: AGENT_ID, abi: handleAbi, functionName: "handleOf", args: [who] }).catch(() => "");
   if (h) handles[h.replace(/\.ai$/, "")] = label;
+  secretsToMask.push([who, label], [who.toLowerCase(), label]);
 }
+for (const [h, label] of Object.entries(handles)) secretsToMask.push([h, label]);
 // USDT from the largest holder we can find among well-known exchange wallets (fork only).
 const WHALES = ["0x8894E0a0c962CB723c1976a4421c95949bE2D4E3", "0xF977814e90dA44bFA03b6295A0616a897441aceC", "0x5a52E96BAcdaBb82fd05763E25335261B270Efcb"];
 let whale = null;
@@ -80,6 +85,7 @@ if (!whale) throw new Error("no USDT whale found on the fork");
 await rpc("anvil_impersonateAccount", [whale]);
 await rpc("anvil_setBalance", [whale, "0x8AC7230489E80000"]);
 const { encodeFunctionData } = require("viem");
+// (also used by the agent-path steps)
 for (const who of [A, B, C]) {
   await rpc("eth_sendTransaction", [{ from: whale, to: USDT, data: encodeFunctionData({ abi: usdtAbi, functionName: "transfer", args: [who, 200n * 10n ** 18n] }) }]);
 }
@@ -93,6 +99,12 @@ if (!secret) throw new Error("web/.dev.vars has no AUTH_SECRET");
 const enc = new TextEncoder();
 const b64url = (bytes) => Buffer.from(bytes).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const key = await crypto.subtle.importKey("raw", enc.encode(`anchorium-pulse/session/v1:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+async function googleSession() {
+  const now = Math.floor(Date.now() / 1000);
+  const body = b64url(enc.encode(JSON.stringify({ sub: "google:fork-test-user", provider: "google", address: null, name: "Fork Tester", iat: now, exp: now + 86_400 })));
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(body)));
+  return `${body}.${b64url(mac)}`;
+}
 async function sessionFor(address) {
   const now = Math.floor(Date.now() / 1000);
   const body = b64url(enc.encode(JSON.stringify({ sub: `wallet:${address}`, provider: "wallet", address, name: `${address.slice(0, 6)}…${address.slice(-4)}`, iat: now, exp: now + 86_400 })));
@@ -328,22 +340,25 @@ await step("payment link paid with a wallet (B)", async () => {
 const pg = await actor(null, "guest");
 let orderId = null;
 let orderUrl = null;
-await step("UPI IDs saved (A for direct UPI, C as sponsor)", async () => {
-  for (const [p, vpa, name] of [[pa, "holdera@okaxis", "Holder A"], [pc, "holderc@okicici", "Holder C"]]) {
+await step("UPI ID saved by A (direct UPI tab)", async () => {
+  for (const [p, vpa, name] of [[pa, "holdera@okaxis", "Holder A"]]) {
     await p.goto(`${APP}/profile`, { waitUntil: "networkidle" });
     const r = await p.evaluate(([v, n]) => fetch("/api/upi/me", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ vpa: v, name: n, consent: true }) }).then((x) => x.json()), [vpa, name]);
     if (!r.ok) throw new Error(r.error);
   }
   return "test UPI IDs on the local database only";
 });
-await step("sponsor opt-in (C accepts the terms)", async () => {
+await step("sponsor desk: C accepts the terms and saves wallet + UPI details", async () => {
   await pc.goto(`${APP}/sponsor`, { waitUntil: "networkidle" });
   await connect(pc);
-  const terms = pc.getByRole("button", { name: /Turn on sponsoring/ });
-  if (await terms.isVisible({ timeout: 10_000 }).catch(() => false)) {
+  const accept = pc.getByRole("button", { name: /I accept/ });
+  if (await accept.isVisible({ timeout: 10_000 }).catch(() => false)) {
     await pc.getByRole("checkbox").check();
-    await terms.click();
+    await accept.click();
   }
+  await pc.locator("#sp-wallet").fill(C);
+  await pc.locator("#sp-vpa").fill("holderc@okicici");
+  await pc.locator("#sp-name").fill("Holder C");
   await pc.getByText("Waiting for a sponsor").first().waitFor({ timeout: 30_000 });
   await shot(pc, "09-sponsor-desk");
 });
@@ -364,8 +379,9 @@ await step("sponsor accepts and locks USDT escrow (C)", async () => {
   if (!orderId) throw new Error("no order");
   await pc.goto(`${APP}/sponsor`, { waitUntil: "networkidle" });
   await connect(pc);
+  await pc.reload({ waitUntil: "networkidle" });
   const row = pc.locator("li", { hasText: orderId }).first();
-  await row.getByRole("button", { name: "Accept" }).click({ timeout: 30_000 });
+  await row.getByRole("button", { name: "Sponsor" }).click({ timeout: 30_000 });
   await pc.getByRole("button", { name: /Approve, then lock escrow|Lock escrow/ }).first().click({ timeout: 30_000 });
   const o = await until(async () => {
     const r = await (await fetch(`${APP}/api/orders/${orderId}`)).json();
@@ -395,7 +411,59 @@ await step("sponsor releases to the seller (C → A)", async () => {
   return `A escrowsCompleted ${before} → ${(await profile(A)).escrowsCompleted}`;
 });
 
-// 7. Pages render with real data: stats + timeline.
+// 7. The Agentic Wallet path: no website sign-in. A Google-signed-in user creates the link; the sponsor locks the
+//    escrow with a raw contract call (what `baw contract-call execute` sends) and reports it with no session.
+const { sponsorCommitment } = await import(path.join(root, "web", "src", "lib", "shop-shared.ts"));
+let link2 = null;
+await step("payment link created from a Google sign-in (to holder A)", async () => {
+  const r = await fetch(`${APP}/api/links`, {
+    method: "POST",
+    headers: { "content-type": "application/json", cookie: `ap_session=${await googleSession()}` },
+    body: JSON.stringify({ to: A, fiat: "INR", amountMinor: "1200", note: "Agent path", expiresInHours: 24 }),
+  }).then((x) => x.json());
+  if (!r.ok) throw new Error(r.error);
+  link2 = r.link.id;
+  return `/l/${link2}`;
+});
+let order2 = null;
+await step("guest order on that link (API, no wallet)", async () => {
+  const r = await fetch(`${APP}/api/orders`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ linkId: link2, buyerName: "Guest 2" }) }).then((x) => x.json());
+  if (!r.ok) throw new Error(r.error);
+  order2 = r.order.id;
+  return order2;
+});
+let lockTx = null;
+await step("agent sponsor (B) locks BNB escrow with a raw contract call, memo commits to its UPI ID", async () => {
+  const q = await fetch(`${APP}/api/quote?action=escrow&fiat=INR&amount=12&token=NATIVE&recipient=${A}&durationHours=24`).then((x) => x.json());
+  if (!q.ok) throw new Error(q.error);
+  const memo = `ORDER:${order2}:${await sponsorCommitment(order2, "holderb@okaxis")}`;
+  const block = await client.getBlock();
+  const data = encodeFunctionData({
+    abi: hubAbi,
+    functionName: "createEscrow",
+    args: [A, "0x0000000000000000000000000000000000000000", BigInt(q.tokenAmountWei), block.timestamp + 86_400n, q.fiatCurrencyHex, BigInt(q.fiatAmountMinor), memo],
+  });
+  lockTx = await rpc("eth_sendTransaction", [{ from: B, to: hubAddr, data, value: `0x${BigInt(q.tokenAmountWei).toString(16)}` }]);
+  await client.waitForTransactionReceipt({ hash: lockTx });
+  return lockTx;
+});
+await step("front-running refused: the same escrow reported with someone else's UPI ID", async () => {
+  const r = await fetch(`${APP}/api/orders/${order2}/bind-escrow`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txHash: lockTx, vpa: "attacker@okaxis", upiName: "Attacker" }) });
+  const j = await r.json();
+  if (r.status !== 403) throw new Error(`expected 403, got ${r.status} ${j.error}`);
+  return j.error;
+});
+await step("agent sponsor reports the escrow with no session; the guest sees B's UPI ID", async () => {
+  const j = await fetch(`${APP}/api/orders/${order2}/bind-escrow`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ txHash: lockTx, vpa: "holderb@okaxis", upiName: "Holder B" }) }).then((x) => x.json());
+  if (!j.ok) throw new Error(j.error);
+  if (j.order.status !== "ESCROW_LOCKED" || j.order.access !== "public" || j.order.sponsorUpi !== null || j.order.buyerName !== null) {
+    throw new Error(`unexpected ${JSON.stringify({ status: j.order.status, access: j.order.access })}`);
+  }
+  const guest = await fetch(`${APP}/api/orders/${order2}`).then((x) => x.json());
+  return `escrow #${j.order.escrowId}; reporter gets the public view only (status ${guest.order.status})`;
+});
+
+// 8. Pages render with real data: stats + timeline.
 await step("dashboard stats show real on-chain numbers", async () => {
   // wrangler dev --test-scheduled: run the cron (the event indexer) now.
   await fetch(`${APP}/cdn-cgi/handler/scheduled?cron=*+*+*+*+*`).catch(() => null);
