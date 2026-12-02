@@ -20,9 +20,6 @@ import { sameAddress, utf8Bytes } from "./format";
 import { bawPreviewCommand, bawScript, castSendCommand, hubCalldata, NATIVE_TOKEN, valueFor, withApproval, type TxStep } from "./hub-calls";
 import { getCoinPrices, getFxRates, RATE_CACHE_SECONDS, type CoinPrice } from "./pricing.server";
 
-// Build-time flag, declared here so the minifier drops local-only branches (and their strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 export const NOT_ACTIVATED_MESSAGE = "This Agent ID has not activated an Anchorium Pulse profile.";
 const ACTIONS = ["pay", "escrow", "split", "share"] as const;
 type Action = (typeof ACTIONS)[number];
@@ -50,7 +47,7 @@ async function chainNow(cfg: AppConfig): Promise<number> {
 }
 
 function notDeployed(cfg: AppConfig, coin: Coin): string {
-  return (!IS_MAINNET_BUILD && cfg.mode === "local")
+  return (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local")
     ? `${COIN_META[coin].label} isn't deployed on this local chain yet. Re-run ./contracts/script/local-dev.sh`
     : `${COIN_META[coin].label} isn't configured on this network`;
 }
@@ -62,7 +59,7 @@ function stepJson(step: TxStep, from: string | null, cfg: AppConfig) {
     value: step.value.toString(),
     data: step.data,
     cli: bawPreviewCommand(step, from),
-    ...(!IS_MAINNET_BUILD && cfg.mode === "local" ? { localCli: castSendCommand(step, from ?? "<ANVIL_ACCOUNT>", cfg.rpcUrl) } : {}),
+    ...(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local" ? { localCli: castSendCommand(step, from ?? "<ANVIL_ACCOUNT>", cfg.rpcUrl) } : {}),
   };
 }
 
@@ -75,10 +72,10 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
   // Without the contract a plain conversion still works (live prices need no hub); anything that builds a
   // transaction (a recipient, or paying a split share) needs the contract.
   const buildsTx = !!q.get("recipient") || q.get("action") === "share";
-  if (!cfg.hub && ((!IS_MAINNET_BUILD && cfg.mode === "local") || buildsTx)) {
+  if (!cfg.hub && ((!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") || buildsTx)) {
     return fail(
       503,
-      !IS_MAINNET_BUILD && cfg.mode === "local"
+      !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local"
         ? "Hub not deployed. Start `anvil` and run ./contracts/script/local-dev.sh"
         : "Payments open soon: the payment contract isn't live yet.",
     );
@@ -260,7 +257,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
   }
 
   // Mainnet never quotes on a made-up number: if the live FX rate or coin price is unavailable, say so instead.
-  if (IS_MAINNET_BUILD && (fx.fallback || price.fallback)) return fail(503, "Price unavailable, try again");
+  if ((process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && (fx.fallback || price.fallback)) return fail(503, "Price unavailable, try again");
 
   // The hub settles only allowlisted tokens. A coin the owner hasn't enabled yet still quotes, clearly marked.
   const allowed = !cfg.hub ? null : tokenAddress ? await isTokenAllowed(cfg, tokenAddress) : false;
@@ -321,7 +318,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       cli: call ? bawPreviewCommand(call, from) : null,
       cliScript: steps.length ? bawScript(steps, from) : null,
       steps: steps.map((s) => stepJson(s, from, cfg)),
-      ...((!IS_MAINNET_BUILD && cfg.mode === "local")
+      ...((!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local")
         ? { note: "Local Anvil mode: the baw command targets BSC mainnet (56); use localCli to run it on Anvil." }
         : {}),
       warnings: [

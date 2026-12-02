@@ -17,9 +17,6 @@ import {
 import { useApp } from "./app-context";
 import { Button, Pill, cx } from "./ui";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /** What the person is about to authorize, shown above the Touch ID and PIN controls. */
 export type PaymentSummary = {
   /** "Instant Pay", "Guest Checkout order", "Release escrow #12"… */
@@ -56,7 +53,7 @@ export function AuthGateProvider({ children }: { children: ReactNode }) {
     (summary: PaymentSummary) => {
       // Outside local demo mode the device check is opt-in: the wallet's own confirmation is the real gate, so a first-time
       // payer goes straight to their wallet. Anyone who turned on a PIN or Touch ID on /profile is still asked.
-      if ((IS_MAINNET_BUILD || cfg.mode !== "local")) {
+      if (((process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") || cfg.mode !== "local")) {
         const status = readAuthStatus();
         if (!status.pinSet && !status.passkeyEnrolled) return Promise.resolve(true);
       }
@@ -120,7 +117,7 @@ function AuthGateModal({ summary, onDone }: { summary: PaymentSummary; onDone: (
   const [lockedUntil, setLockedUntil] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [showDemoHint, setShowDemoHint] = useState(false);
-  const local = (!IS_MAINNET_BUILD && cfg.mode === "local");
+  const local = (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local");
 
   useEffect(() => setMounted(true), []);
 

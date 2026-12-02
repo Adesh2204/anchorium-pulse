@@ -1,16 +1,39 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // One Worker serves the landing page, the dashboard and every /api route (built by @opennextjs/cloudflare).
+  // Anchorium Pulse on Workers FREE: static pages (Next.js export in out/) + a small API Worker (worker/index.ts).
+  // Static files are served by Workers Static Assets without running the Worker (0 CPU). See docs/DEPLOY.md.
   "name": "anchorium-pulse",
-  "main": ".open-next/worker.js",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-11-20",
-  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
-  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse" }],
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "minify": true,
+  "assets": {
+    "directory": "out",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page",
+    // Only these paths run the Worker. Everything else is a static file.
+    "run_worker_first": ["/api/*", "/pay/*", "/split/*", "/escrow/*", "/order/*", "/l/*"]
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "anchorium-pulse", "database_id": "f55bd510-8cd5-4542-b468-8e7f746776ac", "migrations_dir": "migrations" }
+  ],
+  // Workers Rate Limiting (free): per IP-hash + route, counted at the edge. period must be 10 or 60 seconds.
+  "ratelimits": [
+    { "name": "RL_READ", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RL_WRITE", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_STRICT", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } }
+  ],
+  // The event indexer: a few getLogs ranges per minute (lib/indexer.server.ts). Does nothing until the hub is set.
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
-  // PRODUCTION: BSC mainnet (chain 56) only. Plain config; secrets (MONGODB_URI, AUTH_SECRET, AUTH_<PROVIDER>_ID/SECRET,
-  // TEAM_WALLETS) are set with `wrangler secret put`. NEXT_PUBLIC_* must ALSO be in web/.env.production at build time,
-  // because Next.js inlines them into the bundle. Fill HUB_ADDRESS and DEPLOY_BLOCK from contracts/deployments/56.json.
+  // Mainnet-only branches fold at build time, exactly like the Next.js build.
+  "define": { "process.env.NEXT_PUBLIC_CHAIN_MODE": "\"mainnet\"" },
+  // BSC mainnet (56) only. Secrets (AUTH_SECRET, AUTH_GOOGLE_ID/SECRET, AUTH_GITHUB_ID/SECRET, TEAM_WALLETS) are set
+  // with `wrangler secret put`. The NEXT_PUBLIC_* values are also baked into the static pages at build time:
+  // scripts/cf-deploy.mjs builds with exactly these values, so pages and API always agree.
+  // Launch: `node scripts/set-hub.mjs contracts/deployments/56.json` fills HUB_ADDRESS + DEPLOY_BLOCK and redeploys.
   "vars": {
     "NEXT_PUBLIC_CHAIN_MODE": "mainnet",
     "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse.anchorium-pulse-web.workers.dev",
@@ -21,31 +44,9 @@
     "NEXT_PUBLIC_RPC_URL": "https://bsc-rpc.publicnode.com",
     // Beta soft cap per payment, in INR. Above it the pay screen shows a warning (it never blocks).
     "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
-    // Empty = the "Buy crypto with UPI" partner step is hidden. See docs/ONRAMP.md. Do not set without sign-off.
-    "ONRAMP_PROVIDER": "",
-    "MONGODB_DB_NAME": "anchorium_pulse",
+    // Guest Checkout: the most a guest order can be, in INR (a sponsor fronts this much).
+    "NEXT_PUBLIC_GUEST_ORDER_CAP_INR": "2000",
     // Reported by /api/health as "env".
     "APP_ENV": "production"
-  },
-  "env": {
-    // STAGING: separate Worker on BSC testnet, separate database, noindex, never linked from production.
-    // Deploy: npm run deploy -- staging (see docs/DEPLOY.md).
-    "staging": {
-      "name": "anchorium-pulse-staging",
-      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "anchorium-pulse-staging" }],
-      "observability": { "enabled": true },
-      "vars": {
-        "NEXT_PUBLIC_CHAIN_MODE": "testnet",
-        "NEXT_PUBLIC_SITE_URL": "https://anchorium-pulse-staging.anchorium-pulse-web.workers.dev",
-        "NEXT_PUBLIC_HUB_ADDRESS": "",
-        "NEXT_PUBLIC_DEPLOY_BLOCK": "",
-        "NEXT_PUBLIC_AGENT_ID_ADDRESS": "",
-        "NEXT_PUBLIC_USDT_ADDRESS": "",
-        "NEXT_PUBLIC_SOFT_CAP_INR": "5000",
-        "ONRAMP_PROVIDER": "",
-        "MONGODB_DB_NAME": "anchorium_pulse_staging",
-        "APP_ENV": "staging"
-      }
-    }
   }
 }

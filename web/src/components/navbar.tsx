@@ -9,9 +9,6 @@ import { useUi } from "./providers";
 import { RoleSwitcher } from "./role-switcher";
 import { cx } from "./ui";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
 const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
 
@@ -19,7 +16,7 @@ const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
 export function NetworkBadge({ className }: { className?: string }) {
   const { cfg } = useApp();
   const test = cfg.mode !== "mainnet";
-  const label = IS_MAINNET_BUILD ? "BNB Smart Chain" : (!IS_MAINNET_BUILD && cfg.mode === "local") ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Staging · test network" : "BNB Smart Chain";
+  const label = (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? "BNB Smart Chain" : (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? "Local Anvil ₹0 Mode" : cfg.mode === "testnet" ? "Staging · test network" : "BNB Smart Chain";
   return (
     <span className={cx("inline-flex shrink-0 items-center gap-2 whitespace-nowrap text-[13px] text-mist-200", className)}>
       <span className={cx("size-1.5 rounded-full", test ? "bg-ember-400" : "bg-bronze-300")} aria-hidden />

@@ -1,66 +1,54 @@
-import { NextResponse } from "next/server";
-import { getDb, isMongoConfigured } from "./mongodb";
+import { bindings, type RateLimitBinding } from "./bindings.server";
 
 /**
- * Shared guards for public API routes: per-IP rate limits and a JSON-error helper.
+ * Shared guards for the public API: per-IP rate limits and JSON responses.
  *
- * Rate limits use a fixed window. With MongoDB the count is shared by every serverless instance (collection
- * `rate_limits`, TTL index cleans it up). Without MongoDB, a per-instance in-memory map is used. IPs are only hashed
- * into a short window key and never stored in clear text.
+ * Rate limits use the Workers Rate Limiting binding (counted at Cloudflare's edge, free, no database writes). Three
+ * tiers are configured in wrangler.jsonc: read (120/min), write (20/min) and strict (5/min). The key is a short hash of
+ * the IP and the route name, so IPs are never stored.
  */
-type Bucket = { count: number; resetAt: number };
-const memory = new Map<string, Bucket>();
-let ttlIndexReady: Promise<unknown> | null = null;
+
+export type Tier = "read" | "write" | "strict";
 
 export function clientIp(request: Request): string {
-  const fwd = request.headers.get("x-forwarded-for");
-  return (fwd?.split(",")[0] ?? request.headers.get("x-real-ip") ?? "local").trim().slice(0, 64);
+  return (request.headers.get("cf-connecting-ip") ?? request.headers.get("x-forwarded-for")?.split(",")[0] ?? "local").trim().slice(0, 64);
 }
 
 async function hashKey(value: string): Promise<string> {
-  const data = new TextEncoder().encode(`ap-rl:${value}`);
-  const digest = await crypto.subtle.digest("SHA-256", data);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`ap-rl:${value}`));
   return Array.from(new Uint8Array(digest).slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** True if the caller is within `limit` requests per `windowSec` for this route `name`. */
-export async function rateLimit(request: Request, name: string, limit: number, windowSec: number): Promise<boolean> {
-  const now = Date.now();
-  const windowStart = Math.floor(now / (windowSec * 1000)) * windowSec * 1000;
-  const key = `${name}:${await hashKey(clientIp(request))}:${windowStart}`;
-  if (isMongoConfigured()) {
-    try {
-      const db = await getDb();
-      const col = db.collection<{ _id: string; count: number; expiresAt: Date }>("rate_limits");
-      ttlIndexReady ??= col.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }).catch(() => null);
-      const doc = await col.findOneAndUpdate(
-        { _id: key },
-        { $inc: { count: 1 }, $setOnInsert: { expiresAt: new Date(windowStart + windowSec * 1000 * 2) } },
-        { upsert: true, returnDocument: "after" },
-      );
-      return (doc?.count ?? 1) <= limit;
-    } catch {
-      // Database hiccup: fall through to the in-memory limiter rather than failing open completely.
-    }
-  }
-  const bucket = memory.get(key);
-  if (!bucket || bucket.resetAt <= now) {
-    memory.set(key, { count: 1, resetAt: windowStart + windowSec * 1000 });
-    if (memory.size > 5_000) for (const [k, b] of memory) if (b.resetAt <= now) memory.delete(k);
+/** True if the caller is within the tier's limit for this route `name`. Fails open if the binding is missing. */
+export async function rateLimit(request: Request, name: string, tier: Tier = "read"): Promise<boolean> {
+  let binding: RateLimitBinding | undefined;
+  try {
+    const b = bindings();
+    binding = tier === "read" ? b.RL_READ : tier === "write" ? b.RL_WRITE : b.RL_STRICT;
+  } catch {
     return true;
   }
-  bucket.count += 1;
-  return bucket.count <= limit;
+  if (!binding) return true;
+  try {
+    const { success } = await binding.limit({ key: `${name}:${await hashKey(clientIp(request))}` });
+    return success;
+  } catch {
+    return true;
+  }
 }
 
 export const NO_STORE = { "Cache-Control": "no-store" } as const;
 
-export function tooMany(): NextResponse {
-  return NextResponse.json({ ok: false, error: "Too many requests. Please wait a minute and try again." }, { status: 429, headers: { ...NO_STORE, "Retry-After": "60" } });
+export function json(body: unknown, status = 200, headers: Record<string, string> = NO_STORE): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", ...headers } });
 }
 
-export function bad(error: string, status = 400): NextResponse {
-  return NextResponse.json({ ok: false, error }, { status, headers: NO_STORE });
+export function tooMany(): Response {
+  return json({ ok: false, error: "Too many requests. Please wait a minute and try again." }, 429, { ...NO_STORE, "Retry-After": "60" });
+}
+
+export function bad(error: string, status = 400): Response {
+  return json({ ok: false, error }, status);
 }
 
 /** Team wallets (lower-case) excluded from every user count we report. */
@@ -72,4 +60,18 @@ export function teamWallets(): Set<string> {
       .map((a) => a.trim().toLowerCase())
       .filter((a) => /^0x[0-9a-f]{40}$/.test(a)),
   );
+}
+
+const MAX_BODY_BYTES = 16_384;
+
+/** Small JSON request bodies only; anything unparsable becomes null (and fails validation as a 400). */
+export async function readJsonBody(request: Request): Promise<unknown> {
+  const length = Number(request.headers.get("content-length") ?? "0");
+  if (length > MAX_BODY_BYTES) return null;
+  try {
+    const text = await request.text();
+    return text.length > MAX_BODY_BYTES ? null : JSON.parse(text);
+  } catch {
+    return null;
+  }
 }

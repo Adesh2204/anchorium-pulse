@@ -50,3 +50,6 @@ contracts/.env
 web/.open-next/
 web/.next/
 web/.wrangler/
+
+# Static export (next build) output, deployed by web/scripts/cf-deploy.mjs
+web/out/

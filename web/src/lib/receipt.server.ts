@@ -5,12 +5,9 @@ import type { AppConfig } from "./config-types";
 import { formatFiatMinor, hexToFiat, isFiat, parseFiatMinor, type Fiat } from "./fiat";
 import { coinAmountText, coinForAddress, formatCoinAmount, type Coin } from "./coins";
 import { sameAddress, shortAddress } from "./format";
-import { findOrderByEscrow } from "./orderStore";
+import { queryEvents } from "./indexer.server";
 import { ORDER_MEMO_PREFIX } from "./orders-shared";
 import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
-
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
 
 export { MODE_HEADLINE, MODE_LABEL, receiptQuery, type ReceiptMode } from "./receipt-shared";
 
@@ -68,8 +65,14 @@ function modeParam(raw: string | null): ReceiptMode {
   return SHAREABLE_MODES.find((m) => m === raw) ?? "instant";
 }
 
-/** Memo of escrow `id` (from its EscrowCreated event, else a Guest Checkout order that bound it). */
+/** Memo of escrow `id` from its EscrowCreated event: the D1 event index first, then the chain. */
 async function escrowMemo(cfg: AppConfig, hub: Address, id: bigint, toBlock: bigint): Promise<string> {
+  try {
+    const [row] = await queryEvents(cfg, { names: ["EscrowCreated"], id: id.toString(), limit: 1 });
+    if (row && typeof row.args.memo === "string") return row.args.memo;
+  } catch {
+    /* index not available: read the chain */
+  }
   const client = getPublicClient(cfg);
   const fromDeploy = /^\d+$/.test(cfg.deployBlock) ? BigInt(cfg.deployBlock) : 0n;
   for (const fromBlock of [fromDeploy, toBlock > 49_999n ? toBlock - 49_999n : 0n]) {
@@ -80,18 +83,12 @@ async function escrowMemo(cfg: AppConfig, hub: Address, id: bigint, toBlock: big
       /* range-limited RPC: retry with the recent window */
     }
   }
-  try {
-    const o = await findOrderByEscrow(cfg.chainId, hub, id.toString());
-    if (o) return `${ORDER_MEMO_PREFIX}${o.id}`;
-  } catch {
-    /* no order store */
-  }
   return "";
 }
 
 /** Reads the hub event(s) of `tx` and returns verified receipt data, or an unverified preview from the params. */
 export async function loadReceipt(cfg: AppConfig, q: URLSearchParams): Promise<ReceiptData> {
-  const chainLabel = !IS_MAINNET_BUILD && cfg.mode === "local" ? "Local Anvil" : cfg.chainName;
+  const chainLabel = cfg.chainName;
   const txRaw = q.get("tx");
   const txHash = txRaw && /^0x[0-9a-fA-F]{64}$/.test(txRaw) ? (txRaw as Hex) : null;
 

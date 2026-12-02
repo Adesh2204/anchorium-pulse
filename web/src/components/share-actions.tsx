@@ -5,7 +5,7 @@ import { xIntentUrl } from "@/lib/receipt-shared";
 import { CopyButton } from "./ui";
 
 /** Buttons for the public /receipt share page. */
-export function ShareActions({ shareUrl, imageUrl, postText }: { shareUrl: string; imageUrl: string; postText: string }) {
+export function ShareActions({ shareUrl, imageUrl, postText }: { shareUrl: string; imageUrl: string | null; postText: string }) {
   return (
     <div className="space-y-2">
       <a
@@ -22,7 +22,8 @@ export function ShareActions({ shareUrl, imageUrl, postText }: { shareUrl: strin
       <div className="grid grid-cols-2 gap-2">
         <CopyButton text={shareUrl} label="Copy link" size="md" />
         <a
-          href={imageUrl}
+          href={imageUrl ?? undefined}
+          aria-disabled={!imageUrl}
           download="anchorium-pulse-receipt.png"
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] text-sm font-medium text-mist-50 transition-colors hover:border-white/20 hover:bg-white/[0.04]"
         >

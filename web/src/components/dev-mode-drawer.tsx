@@ -6,9 +6,6 @@ import { BAW_EXECUTE_COMMAND, BAW_SETTINGS_COMMAND } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
 import { CodeBlock, Sheet } from "./ui";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 const PREVIEW_TEMPLATE =
   "baw contract-call preview --binanceChainId 56 --from <WALLET> --to <HUB> --value <WEI> --inputData <CALLDATA> --json";
 
@@ -58,9 +55,9 @@ export function DevModeDrawer({ open, onClose }: { open: boolean; onClose: () =>
         </p>
         <p>Never share a seed phrase or private key. Anchorium Pulse never asks for one, and the CLI signs inside your wallet.</p>
         <p>
-          Hub ({!IS_MAINNET_BUILD && cfg.mode === "local" ? "local Anvil, for reference" : cfg.chainName}): <span className="break-all font-mono text-mist-100">{hub}</span>
+          Hub ({!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local" ? "local Anvil, for reference" : cfg.chainName}): <span className="break-all font-mono text-mist-100">{hub}</span>
         </p>
-        {(!IS_MAINNET_BUILD && cfg.mode === "local") ? (
+        {(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? (
           <p className="text-ember-200/90">
             Local ₹0 mode: baw only talks to BSC mainnet (56). Switch <code>NEXT_PUBLIC_CHAIN_MODE=mainnet</code> to get runnable commands.
           </p>

@@ -10,9 +10,6 @@ import { describeTxError } from "@/lib/errors";
 import { Sheet, cx } from "./ui";
 import { WalletPicker } from "./wallet-picker";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /** Wallet picker: browser wallets (EIP-6963) and, in local mode, the pre-funded Anvil test accounts. */
 export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { cfg } = useApp();
@@ -57,7 +54,7 @@ export function ConnectSheet({ open, onClose }: { open: boolean; onClose: () => 
   return (
     <Sheet open={open} onClose={onClose} title="Connect a wallet" description="Anchorium Pulse never asks for seed phrases or private keys.">
       <div className="space-y-5">
-        {(!IS_MAINNET_BUILD && cfg.mode === "local") && anvil.length ? (
+        {(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") && anvil.length ? (
           <div>
             <p className="mb-2 text-[13px] font-medium text-mist-300">Local Anvil test accounts · ₹0</p>
             <ul className="space-y-2">

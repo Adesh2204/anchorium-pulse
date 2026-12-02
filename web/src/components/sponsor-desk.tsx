@@ -43,9 +43,6 @@ import { TrustBadge, VerifiedAgentId } from "./trust-badge";
 import { Button, Card, Field, Pill, Sheet, Skeleton, cx, inputClass } from "./ui";
 import { SwitchChainButton } from "./wallet-button";
 
-// Build-time flag, declared in this module so the minifier drops local-only code (and its strings) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 function ago(ms: number): string {
   const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
   if (s < 60) return "just now";
@@ -98,7 +95,7 @@ function DeskGate({ children }: { children: ReactNode }) {
   const health = useChainHealth();
   const { openConnect } = useUi();
   const hint =
-    (!IS_MAINNET_BUILD && cfg.mode === "local") && cfg.demoSponsor ? (
+    (!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") && cfg.demoSponsor ? (
       <p className="rounded-xl border border-ember-300/30 bg-ember-300/[0.08] p-3 text-xs leading-relaxed text-ember-100">
         Local demo: use <b>Switch Local Anvil Role</b> → Sponsor {cfg.demoSponsor}.ai in the top bar. Anvil signs for its test accounts, so no key is
         involved.
@@ -107,9 +104,9 @@ function DeskGate({ children }: { children: ReactNode }) {
 
   if (!cfg.hub || (health.data && (!health.data.reachable || !health.data.hubDeployed))) {
     return (
-      <GateCard title={(!IS_MAINNET_BUILD && cfg.mode === "local") ? "Local chain not ready" : "Hub not configured"}>
+      <GateCard title={(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? "Local chain not ready" : "Hub not configured"}>
         <p className="text-sm text-mist-400">
-          {(!IS_MAINNET_BUILD && cfg.mode === "local") ? "Start anvil, then run ./contracts/script/local-dev.sh." : "This deployment has no AgentPayHub address yet."}
+          {(!(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local") ? "Start anvil, then run ./contracts/script/local-dev.sh." : "This deployment has no AgentPayHub address yet."}
         </p>
       </GateCard>
     );
@@ -171,7 +168,7 @@ function AcceptSheet({
   onClose: () => void;
   onSubmit: (note: string) => void;
 }) {
-  const { cfg, publicClient } = useApp();
+  const { publicClient } = useApp();
   const me = useMe();
   const [note, setNote] = useState("");
   const order = target?.order ?? null;

@@ -1,12 +1,11 @@
 #!/usr/bin/env node
-// Fails (exit 1) if a MAINNET build contains sample names, mock contracts, testnet code, Vercel URLs or credentials.
-// Scans our compiled output only: .next/static, .next/server (app + chunks) and .open-next/assets when present.
-// Third-party node_modules copied into .open-next are skipped (viem ships every chain's definition there).
-// Usage (after `NEXT_PUBLIC_CHAIN_MODE=mainnet next build`):  node scripts/check-prod-bundle.mjs
+// Fails (exit 1) if the production build contains sample names, mock contracts, testnet code, "coming soon" copy,
+// Vercel URLs or credentials. Scans the static pages (out/) and the bundled API Worker.
+// Usage: node scripts/check-prod-bundle.mjs [dir ...]   (default: out)   scripts/cf-deploy.mjs runs it on every deploy.
 import { readdirSync, readFileSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 
-const ROOTS = [".next/static", ".next/server/app", ".next/server/chunks", ".next/server/pages", ".open-next/assets"];
+const ROOTS = process.argv.slice(2).length ? process.argv.slice(2) : ["out"];
 const EXT = /\.(js|mjs|cjs|html|json|rsc|txt|css|body|meta)$/;
 
 /** [label, pattern]. Each is something a real-money mainnet build must never ship. */
@@ -26,6 +25,7 @@ const FORBIDDEN = [
   ["viem bscTestnet", /bscTestnet/],
   // Mainnet content rules (no sample people/orders, BNB + USDT only, no local chain, no demo shop).
   ["sample person Rohan", /\bRohan\b/],
+  ["sample person priya", /priya/i],
   ["sample order AP-4821", /AP-4821/],
   ["sample product Prompt Pack", /Prompt Pack/i],
   ["local Anvil chain", /\banvil/i],
@@ -38,6 +38,8 @@ const FORBIDDEN = [
   ["Vercel URL", /\.vercel\.app/i],
   // No credentials in the shipped files.
   ["database credentials", /mongodb(\+srv)?:\/\/[^\s"'@/]+:[^\s"'@/]+@/i],
+  ["MongoDB connection string", /mongodb\+srv/i],
+  ["Google OAuth client secret", /GOCSPX-/],
 ];
 
 function* files(dir) {
@@ -51,8 +53,8 @@ function* files(dir) {
 }
 
 const roots = ROOTS.filter((r) => existsSync(r));
-if (!roots.some((r) => r.startsWith(".next"))) {
-  console.error("check-prod-bundle: no .next build output found. Run a mainnet build first.");
+if (!roots.length) {
+  console.error(`check-prod-bundle: none of ${ROOTS.join(", ")} exists. Build first (npm run deploy -- --dry-run).`);
   process.exit(2);
 }
 

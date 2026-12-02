@@ -2,7 +2,7 @@
 
 import { ExternalLink, Minus, Plus, Split as SplitIcon, Terminal } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { parseEventLogs, type Address } from "viem";
 import { agentPayHubAbi } from "@/lib/abi";
 import { cliClipboardText } from "@/lib/cli-copy";
@@ -27,7 +27,7 @@ type ExpiryKey = (typeof EXPIRY)[number]["value"];
 
 export function SplitForm() {
   const { cfg, publicClient } = useApp();
-  const { fiat, asset, setFiat } = usePrefs();
+  const { fiat, asset } = usePrefs();
   const me = useMe();
   const self = useSelfAccount();
   const toast = useToast();

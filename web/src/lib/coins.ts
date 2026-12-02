@@ -1,8 +1,5 @@
 import { formatUnits, getAddress, isAddress, zeroAddress, type Address } from "viem";
 
-// Build-time flag, declared here so the minifier drops the local/staging-only coins (and their names) from mainnet.
-const IS_MAINNET_BUILD = process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet";
-
 /** Every coin the code knows about (local and staging test chains). */
 export type Coin = "USDT" | "NATIVE" | "USDC" | "BTC" | "SOL" | "NEAR" | "ETH";
 
@@ -12,7 +9,7 @@ export type Coin = "USDT" | "NATIVE" | "USDC" | "BTC" | "SOL" | "NEAR" | "ETH";
  * A mainnet build ships BNB and USDT only (the two coins the hub's constructor allowlists).
  * Shared by the server (quotes, orders) and the client (pickers, labels).
  */
-export const COINS: readonly Coin[] = IS_MAINNET_BUILD ? ["NATIVE", "USDT"] : ["USDT", "NATIVE", "USDC", "BTC", "SOL", "NEAR", "ETH"];
+export const COINS: readonly Coin[] = (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? ["NATIVE", "USDT"] : ["USDT", "NATIVE", "USDC", "BTC", "SOL", "NEAR", "ETH"];
 
 /** Token address per coin on the configured chain (NATIVE is always the zero address). */
 export type CoinAddresses = Partial<Record<Coin, Address>>;
@@ -33,7 +30,7 @@ export type CoinMeta = {
 
 const USDT_META: CoinMeta = { label: "USDT", short: "USDT", name: "Tether USD (BEP-20)", decimals: 2, stable: true, glyph: "₮" };
 
-export const COIN_META: Record<Coin, CoinMeta> = IS_MAINNET_BUILD
+export const COIN_META: Record<Coin, CoinMeta> = (process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet")
   ? ({
       USDT: USDT_META,
       NATIVE: { label: "BNB", short: "BNB", name: "BNB · the network's own coin", decimals: 4, stable: false, glyph: "⚡" },
