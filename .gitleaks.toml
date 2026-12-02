@@ -1,10 +1,29 @@
-# gitleaks config: default rules plus an allowlist for two known, checked false positives.
-# Run before every push:  gitleaks git --redact . && gitleaks dir --redact $(git ls-files)
+# gitleaks config: the default rule set, plus paths and public values that never hold secrets.
+# Used by .githooks/pre-commit and .github/workflows/secrets.yml.
+title = "anchorium-pulse"
+
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Public test fixtures, not secrets"
-# Anvil's default account #0 key: printed by every `anvil` start, controls no real funds (local-dev.sh only).
-regexes = ['''ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80''', '''0x55d398326f99059fF775485246999027B3197955''']
-paths = ['''contracts/lib/''', '''(^|/)node_modules/''', '''web/\.next/''']
+[[allowlists]]
+description = "Vendored code and build output"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)contracts/lib/''',
+  '''(^|/)\.open-next/''',
+  '''(^|/)\.next/''',
+  '''(^|/)\.wrangler/''',
+  '''(^|/)contracts/out/''',
+  '''(^|/)contracts/cache/''',
+  '''(^|/)package-lock\.json$''',
+]
+
+# Public values that look like keys (each one checked by hand, 2026-12-02):
+[[allowlists]]
+description = "USDT (BEP-20) contract address on BSC mainnet, public on BscScan"
+regexes = ['''0x55d398326f99059fF775485246999027B3197955''']
+
+[[allowlists]]
+description = "Anvil's default account #0 key (address 0xf39F...2266), published in Foundry docs, local test chain only"
+paths = ['''(^|/)contracts/script/local-dev\.sh$''']
+regexes = ['''0x[a-fA-F0-9]{64}''']

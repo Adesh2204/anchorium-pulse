@@ -42,3 +42,11 @@ dev.vars
 *.secrets.json
 secrets*.json
 .env.production.local
+
+# Keys and certificates never belong in git
+*.pem
+*.key
+contracts/.env
+web/.open-next/
+web/.next/
+web/.wrangler/
