@@ -2,11 +2,11 @@ import { getAddress, isAddress, parseEventLogs, zeroAddress, type Address, type 
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
 import { db } from "./bindings.server";
-import { getPublicClient } from "./chain.server";
+import { getPublicClient, resolveOptedIn } from "./chain.server";
 import { coinForAddress } from "./coins";
 import type { AppConfig } from "./config-types";
 import { fiatMinorToUsdE8, fiatToHex, isFiat, type Fiat } from "./fiat";
-import { sameAddress, shortAddress, shortHash } from "./format";
+import { sameAddress, shortHash } from "./format";
 import { getFxRates, getNativeUsdE8 } from "./pricing.server";
 import {
   ACCEPT_WINDOW_MS,
@@ -19,15 +19,15 @@ import {
   MAX_OPEN_LINKS,
   MIN_ESCROW_VALUE_RATIO,
   ORDER_OPEN_MS,
-  orderMemo,
+  parseOrderMemo,
   SPONSOR_ESCROW_HOURS,
-  SPONSOR_TERMS_VERSION,
+  sponsorCommitment,
   type LinkView,
   type OrderAccess,
   type OrderStatus,
   type OrderView,
 } from "./shop-shared";
-import { UPI_REF_RE } from "./upi";
+import { isValidUpiName, isValidVpa, normaliseVpa, UPI_REF_RE } from "./upi";
 import { getUpiPayee } from "./upi.server";
 
 /**
@@ -95,7 +95,15 @@ type LinkRow = {
   expires_at: number | null;
   created_at: number;
   paid_count: number;
+  creator_sub: string | null;
 };
+
+/** Who created a link: the signed-in account (wallet addresses lower-cased, so both spellings match). */
+export type Creator = { sub: string; wallet: Address | null };
+export function creatorOf(s: { provider: string; sub: string; address: string | null }): Creator {
+  const wallet = s.provider === "wallet" && s.address && isAddress(s.address) ? getAddress(s.address) : null;
+  return { sub: wallet ? `wallet:${wallet.toLowerCase()}` : s.sub, wallet };
+}
 
 function linkOpen(l: LinkRow, now = Date.now()): boolean {
   return l.status === "open" && (l.expires_at === null || l.expires_at > now);
@@ -134,8 +142,12 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
   };
 }
 
-/** POST /api/links {fiat, amount (minor units), note, expiresInHours} by a wallet with an activated profile. */
-export async function createLink(cfg: AppConfig, owner: Address, raw: Record<string, unknown>): Promise<ApiResult> {
+/**
+ * POST /api/links {to, fiat, amountMinor, note, expiresInHours} by any signed-in user (Google, GitHub or wallet).
+ * `to` is the .ai name (or address) that gets paid; it must have turned on payments. Money can only ever go to that
+ * name on-chain, like a UPI QR code anyone can make for a UPI ID. A wallet sign-in defaults `to` to itself.
+ */
+export async function createLink(cfg: AppConfig, creator: Creator, raw: Record<string, unknown>): Promise<ApiResult> {
   if (!cfg.hub) return fail(409, "Payments open very soon. Payment links work as soon as they do.");
   const fiat = raw.fiat;
   if (!isFiat(fiat)) return fail(400, "Pick ₹, $ or €.");
@@ -145,26 +157,29 @@ export async function createLink(cfg: AppConfig, owner: Address, raw: Record<str
   const note = cleanText(raw.note, LINK_NOTE_MAX);
   const hours = Number(raw.expiresInHours ?? 0);
   if (!(LINK_EXPIRY_HOURS as readonly number[]).includes(hours)) return fail(400, "Pick an expiry from the list.");
+  const to = typeof raw.to === "string" && raw.to.trim() ? raw.to.trim() : (creator.wallet ?? "");
+  if (!to) return fail(400, "Enter the .ai name that gets paid, like yourname.ai.");
 
   let profile;
   try {
-    profile = await getPublicClient(cfg).readContract({ address: cfg.hub, abi: agentPayHubAbi, functionName: "getProfile", args: [owner] });
+    profile = await resolveOptedIn(cfg, to);
   } catch {
     return chainDown();
   }
-  if (!profile.active) return fail(403, "Turn on payments on your Profile first: a link pays your .ai name.");
+  if (!profile) return fail(404, `${to} hasn't turned on payments. Activate the profile first (Profile page, or ask your agent).`);
   const open = await db()
-    .prepare("SELECT count(*) AS n FROM pay_links WHERE chain_id = ?1 AND owner = ?2 AND status = 'open'")
-    .bind(cfg.chainId, owner.toLowerCase())
+    .prepare("SELECT count(*) AS n FROM pay_links WHERE creator_sub = ?1 AND status = 'open'")
+    .bind(creator.sub)
     .first<{ n: number }>();
   if ((open?.n ?? 0) >= MAX_OPEN_LINKS) return fail(409, `You have ${MAX_OPEN_LINKS} open links. Close some first.`);
 
   const now = Date.now();
   const id = randomId(ALPHA_LOWER, 10);
-  const handle = await handleOf(cfg, owner);
   await db()
-    .prepare("INSERT INTO pay_links (id, chain_id, owner, owner_handle, fiat, amount_minor, note, status, expires_at, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'open', ?8, ?9)")
-    .bind(id, cfg.chainId, owner.toLowerCase(), handle, fiat, Number(minor), note, hours ? now + hours * 3_600_000 : null, now)
+    .prepare(
+      "INSERT INTO pay_links (id, chain_id, owner, owner_handle, fiat, amount_minor, note, status, expires_at, created_at, creator_sub) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, 'open', ?8, ?9, ?10)",
+    )
+    .bind(id, cfg.chainId, profile.address.toLowerCase(), profile.handle, fiat, Number(minor), note, hours ? now + hours * 3_600_000 : null, now, creator.sub)
     .run();
   const row = (await loadLink(id)) as LinkRow;
   return ok({ link: await linkView(cfg, row, false) });
@@ -177,8 +192,8 @@ export async function getLink(cfg: AppConfig, id: string): Promise<ApiResult> {
   return ok({ link: await linkView(cfg, l, true) });
 }
 
-export async function closeLink(cfg: AppConfig, owner: Address, id: string): Promise<ApiResult> {
-  const res = await db().prepare("UPDATE pay_links SET status = 'closed' WHERE id = ?1 AND owner = ?2").bind(id, owner.toLowerCase()).run();
+export async function closeLink(cfg: AppConfig, creator: Creator, id: string): Promise<ApiResult> {
+  const res = await db().prepare("UPDATE pay_links SET status = 'closed' WHERE id = ?1 AND creator_sub = ?2").bind(id, creator.sub).run();
   if (!res.meta.changes) return fail(404, "Not your link.");
   return getLink(cfg, id);
 }
@@ -282,6 +297,7 @@ function toView(o: OrderRow, access: OrderAccess): OrderView {
     escrowAmountWei: o.escrow_amount_wei,
     escrowDeadline: o.escrow_deadline,
     upiRef: party ? o.upi_ref : null,
+    upiRefLast4: o.upi_ref ? o.upi_ref.slice(-4) : null,
     releaseTx: o.release_tx,
     createdAt: o.created_at,
     updatedAt: o.updated_at,
@@ -384,150 +400,119 @@ export async function markPaid(cfg: AppConfig, id: string, key: string | null, r
 
 // ───────────────────────────── sponsor desk ─────────────────────────────
 
-export async function sponsorStatus(cfg: AppConfig, wallet: Address): Promise<ApiResult> {
-  const [row, upi] = await Promise.all([
-    db().prepare("SELECT terms_version FROM sponsors WHERE id = ?1").bind(`${cfg.chainId}:${wallet.toLowerCase()}`).first<{ terms_version: number }>(),
-    getUpiPayee(cfg.chainId, wallet),
-  ]);
-  let holder: boolean | null = null;
-  if (cfg.hub) holder = await isHolder(cfg, wallet).catch(() => null);
-  const done = await db()
-    .prepare("SELECT count(*) AS n FROM guest_orders WHERE sponsor = ?1 AND status = 'COMPLETED'")
-    .bind(wallet.toLowerCase())
-    .first<{ n: number }>();
-  return ok({
-    optedIn: row?.terms_version === SPONSOR_TERMS_VERSION,
-    termsVersion: SPONSOR_TERMS_VERSION,
-    holder,
-    upi: upi ? { vpa: upi.vpa, name: upi.name } : null,
-    completed: done?.n ?? 0,
-  });
-}
-
-export async function setSponsorTerms(cfg: AppConfig, wallet: Address, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (raw.accept === false) {
-    await db().prepare("DELETE FROM sponsors WHERE id = ?1").bind(`${cfg.chainId}:${wallet.toLowerCase()}`).run();
-    return sponsorStatus(cfg, wallet);
-  }
-  if (raw.accept !== true || raw.version !== SPONSOR_TERMS_VERSION) return fail(400, "Read and accept the current terms.");
-  if (!cfg.hub) return fail(409, "Payments open very soon. You can become a sponsor as soon as they do.");
-  const holder = await isHolder(cfg, wallet).catch(() => null);
-  if (holder === null) return chainDown();
-  if (!holder) return fail(403, "Only verified Agent ID holders can sponsor orders.");
-  if (!(await getUpiPayee(cfg.chainId, wallet))) return fail(409, "Add your UPI ID on your Profile first: guests pay you there.");
-  await db()
-    .prepare(
-      "INSERT INTO sponsors (id, chain_id, address, terms_version, accepted_at) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET terms_version = excluded.terms_version, accepted_at = excluded.accepted_at",
-    )
-    .bind(`${cfg.chainId}:${wallet.toLowerCase()}`, cfg.chainId, wallet.toLowerCase(), SPONSOR_TERMS_VERSION, Date.now())
-    .run();
-  return sponsorStatus(cfg, wallet);
-}
-
-/** GET /api/sponsor/desk → orders waiting for a sponsor, plus this sponsor's own active and recent orders. */
-export async function listDesk(cfg: AppConfig, wallet: Address): Promise<ApiResult> {
+/**
+ * GET /api/sponsor/desk[?sponsor=0x…] → orders waiting for a sponsor, plus that sponsor's own orders (public view:
+ * escrows are public on-chain anyway; the guest's UPI reference shows only its last 4 characters).
+ */
+export async function listDesk(cfg: AppConfig, sponsor: Address | null): Promise<ApiResult> {
   const now = Date.now();
-  const [open, mine] = await Promise.all([
-    db()
-      .prepare(
-        `SELECT * FROM guest_orders WHERE chain_id = ?1 AND ((status = 'OPEN' AND expires_at > ?2) OR (status = 'ACCEPTED' AND accepted_until < ?2 AND expires_at > ?2))
-         ORDER BY created_at ASC LIMIT 50`,
-      )
-      .bind(cfg.chainId, now)
-      .all<OrderRow>(),
-    db().prepare("SELECT * FROM guest_orders WHERE chain_id = ?1 AND sponsor = ?2 ORDER BY updated_at DESC LIMIT 50").bind(cfg.chainId, wallet.toLowerCase()).all<OrderRow>(),
-  ]);
-  const own = mine.results.filter((o) => effectiveStatus(o) !== "OPEN" && !sameAddress(o.seller, wallet));
+  const open = await db()
+    .prepare(
+      `SELECT * FROM guest_orders WHERE chain_id = ?1 AND ((status = 'OPEN' AND expires_at > ?2) OR (status = 'ACCEPTED' AND accepted_until < ?2 AND expires_at > ?2))
+       ORDER BY created_at ASC LIMIT 50`,
+    )
+    .bind(cfg.chainId, now)
+    .all<OrderRow>();
+  const mine = sponsor
+    ? (await db().prepare("SELECT * FROM guest_orders WHERE chain_id = ?1 AND sponsor = ?2 ORDER BY updated_at DESC LIMIT 50").bind(cfg.chainId, sponsor.toLowerCase()).all<OrderRow>()).results
+    : [];
+  const synced = await Promise.all(mine.map((o) => syncOrder(cfg, o)));
   return ok({
-    open: open.results.filter((o) => !sameAddress(o.seller, wallet)).map((o) => toView(o, "public")),
-    mine: own.map((o) => toView(o, "sponsor")),
+    open: open.results.filter((o) => !sponsor || !sameAddress(o.seller, sponsor)).map((o) => toView(o, "public")),
+    mine: synced.filter((o) => effectiveStatus(o) !== "OPEN").map((o) => toView(o, "public")),
   });
 }
 
-async function requireSponsor(cfg: AppConfig, wallet: Address): Promise<ApiResult | { vpa: string; name: string; handle: string | null }> {
+/**
+ * POST /api/orders/:id/accept (signed in with a browser wallet that holds an Agent ID) → reserves the order for 15
+ * minutes so two sponsors don't lock the same order. Optional: agents lock directly and report the escrow.
+ */
+export async function acceptOrder(cfg: AppConfig, id: string, wallet: Address): Promise<ApiResult> {
   if (!cfg.hub) return fail(409, "Payments open very soon.");
-  const row = await db().prepare("SELECT terms_version FROM sponsors WHERE id = ?1").bind(`${cfg.chainId}:${wallet.toLowerCase()}`).first<{ terms_version: number }>();
-  if (row?.terms_version !== SPONSOR_TERMS_VERSION) return fail(403, "Accept the Sponsor Desk terms first.");
   const holder = await isHolder(cfg, wallet).catch(() => null);
   if (holder === null) return chainDown();
   if (!holder) return fail(403, "Only verified Agent ID holders can sponsor orders.");
-  const upi = await getUpiPayee(cfg.chainId, wallet);
-  if (!upi) return fail(409, "Add your UPI ID on your Profile first: guests pay you there.");
-  return { vpa: upi.vpa, name: upi.name, handle: await handleOf(cfg, wallet) };
-}
-
-/** POST /api/orders/:id/accept (sponsor) → reserves the order for 15 minutes so this sponsor can lock the escrow. */
-export async function acceptOrder(cfg: AppConfig, id: string, wallet: Address): Promise<ApiResult> {
-  const s = await requireSponsor(cfg, wallet);
-  if ("status" in s) return s;
   const o = await loadOrder(id);
   if (!o) return fail(404, "Order not found.");
   if (sameAddress(o.seller, wallet)) return fail(409, "You can't sponsor an order that pays you.");
   const now = Date.now();
   const res = await db()
     .prepare(
-      `UPDATE guest_orders SET status = 'ACCEPTED', sponsor = ?2, sponsor_handle = ?3, sponsor_vpa = ?4, sponsor_upi_name = ?5, accepted_until = ?6, updated_at = ?7
-       WHERE id = ?1 AND expires_at > ?7 AND (status = 'OPEN' OR (status = 'ACCEPTED' AND (accepted_until < ?7 OR sponsor = ?2)))`,
+      `UPDATE guest_orders SET status = 'ACCEPTED', sponsor = ?2, sponsor_handle = ?3, accepted_until = ?4, updated_at = ?5
+       WHERE id = ?1 AND expires_at > ?5 AND (status = 'OPEN' OR (status = 'ACCEPTED' AND (accepted_until < ?5 OR sponsor = ?2)))`,
     )
-    .bind(id, wallet.toLowerCase(), s.handle, s.vpa, s.name, now + ACCEPT_WINDOW_MS, now)
+    .bind(id, wallet.toLowerCase(), await handleOf(cfg, wallet), now + ACCEPT_WINDOW_MS, now)
     .run();
   if (!res.meta.changes) return fail(409, "Another sponsor took this order, or it expired.");
   return getOrder(cfg, id, null, wallet);
 }
 
-/** POST /api/orders/:id/unaccept (sponsor) → back to the desk, before the escrow is locked. */
+/** POST /api/orders/:id/unaccept (the reserving wallet) → back to the desk, before the escrow is locked. */
 export async function unacceptOrder(cfg: AppConfig, id: string, wallet: Address): Promise<ApiResult> {
   await db()
-    .prepare("UPDATE guest_orders SET status = 'OPEN', sponsor = NULL, sponsor_handle = NULL, sponsor_vpa = NULL, sponsor_upi_name = NULL, accepted_until = NULL, updated_at = ?3 WHERE id = ?1 AND status = 'ACCEPTED' AND sponsor = ?2")
+    .prepare("UPDATE guest_orders SET status = 'OPEN', sponsor = NULL, sponsor_handle = NULL, accepted_until = NULL, updated_at = ?3 WHERE id = ?1 AND status = 'ACCEPTED' AND sponsor = ?2 AND escrow_id IS NULL")
     .bind(id, wallet.toLowerCase(), Date.now())
     .run();
   return getOrder(cfg, id, null, wallet);
 }
 
 /**
- * POST /api/orders/:id/bind-escrow {escrowId, txHash} (the accepting sponsor). Checks on-chain: the escrow is Open,
- * payer = this sponsor, payee = the seller, memo "ORDER:<id>", the order's fiat label, BNB or USDT worth at least 97 %
- * of the order today, and at least 1 hour left. Only then is the order ESCROW_LOCKED and the guest shown the UPI ID.
+ * POST /api/orders/:id/bind-escrow {txHash, vpa, upiName}. No sign-in: the escrow itself is the proof. Checks on-chain:
+ * the transaction created an escrow whose memo is "ORDER:<id>:<commitment>" and the commitment matches this UPI ID
+ * (only the escrow's creator could have written it), the escrow is Open, pays the seller, carries the order's fiat
+ * label, holds BNB or USDT worth at least 97 % of the order today, and has at least 1 hour left. The sponsor is the
+ * escrow's payer. Only then is the order ESCROW_LOCKED and the guest shown the UPI ID.
  */
-export async function bindEscrow(cfg: AppConfig, id: string, wallet: Address, raw: Record<string, unknown>): Promise<ApiResult> {
+export async function bindEscrow(cfg: AppConfig, id: string, raw: Record<string, unknown>): Promise<ApiResult> {
   if (!cfg.hub) return fail(409, "Payments open very soon.");
-  const escrowIdText = typeof raw.escrowId === "string" && /^\d{1,30}$/.test(raw.escrowId) ? raw.escrowId : null;
-  const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash) ? (raw.txHash as Hex) : null;
-  if (!escrowIdText || !txHash) return fail(400, "escrowId and txHash are required.");
+  const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash.trim()) ? (raw.txHash.trim() as Hex) : null;
+  const vpa = typeof raw.vpa === "string" && isValidVpa(raw.vpa) ? normaliseVpa(raw.vpa) : null;
+  const upiName = typeof raw.upiName === "string" && isValidUpiName(raw.upiName) ? raw.upiName.trim() : null;
+  if (!txHash) return fail(400, "txHash must be the createEscrow transaction hash.");
+  if (!vpa || !upiName) return fail(400, "Give the UPI ID and name the guest should pay (the same UPI ID used for the escrow memo).");
   const o = await loadOrder(id);
   if (!o) return fail(404, "Order not found.");
-  if (o.escrow_id) {
-    if (o.escrow_id === escrowIdText && sameAddress(o.sponsor ?? "", wallet)) return getOrder(cfg, id, null, wallet);
-    return fail(409, "This order already has an escrow.");
-  }
-  if (o.status !== "ACCEPTED" || !sameAddress(o.sponsor ?? "", wallet)) return fail(409, "Accept the order on the desk first.");
 
   const client = getPublicClient(cfg);
   const hub = cfg.hub;
-  const escrowId = BigInt(escrowIdText);
-  let e;
   let receipt;
   try {
-    [e, receipt] = await Promise.all([
-      client.readContract({ address: hub, abi: agentPayHubAbi, functionName: "getEscrow", args: [escrowId] }),
-      client.getTransactionReceipt({ hash: txHash }),
-    ]);
+    receipt = await client.getTransactionReceipt({ hash: txHash });
   } catch {
     return fail(404, `Transaction ${shortHash(txHash)} isn't on BNB Smart Chain yet. Try again in a few seconds.`);
   }
-  const tag = `Escrow #${escrowIdText}`;
+  const created = parseEventLogs({ abi: agentPayHubAbi, eventName: "EscrowCreated", logs: receipt.logs.filter((x) => sameAddress(x.address, hub)) }).find(
+    (x) => parseOrderMemo(x.args.memo)?.orderId === id,
+  );
+  if (receipt.status !== "success" || !created) return fail(400, `Transaction ${shortHash(txHash)} didn't create an escrow tagged "ORDER:${id}:…".`);
+  const escrowId = created.args.id;
+  const tag = `Escrow #${escrowId}`;
+  if (parseOrderMemo(created.args.memo)?.commitment !== (await sponsorCommitment(id, vpa))) {
+    return fail(403, `${tag} was locked for a different UPI ID. Use exactly the UPI ID you put in the escrow memo.`);
+  }
+  if (o.escrow_id) {
+    if (o.escrow_id === escrowId.toString()) return getOrder(cfg, id, null, null);
+    return fail(409, "Another sponsor locked this order first. Your escrow comes back to you after its deadline, or sooner if the seller cancels it.");
+  }
+  const now = Date.now();
+  if (o.status === "CANCELLED") return fail(409, "The guest cancelled this order. Your escrow comes back after its deadline, or sooner if the seller cancels it.");
+
+  let e;
+  try {
+    e = await client.readContract({ address: hub, abi: agentPayHubAbi, functionName: "getEscrow", args: [escrowId] });
+  } catch {
+    return chainDown();
+  }
+  const sponsor = getAddress(e.payer);
+  if (o.status === "ACCEPTED" && (o.accepted_until ?? 0) > now && o.sponsor && !sameAddress(o.sponsor, sponsor)) {
+    return fail(409, "Another sponsor reserved this order. Your escrow comes back to you after its deadline, or sooner if the seller cancels it.");
+  }
   if (e.status !== 1) return fail(400, `${tag} is not open on-chain.`);
-  if (!sameAddress(e.payer, wallet)) return fail(400, `${tag} was not locked by ${shortAddress(wallet)}.`);
   if (!sameAddress(e.payee, o.seller)) return fail(400, `${tag} doesn't pay this order's seller.`);
   if (e.fiatCurrency.toLowerCase() !== fiatToHex(o.fiat as Fiat).toLowerCase() || e.fiatAmountMinor !== BigInt(o.amount_minor)) {
     return fail(400, `${tag} carries a different amount label than this order.`);
   }
-  if (Number(e.deadline) * 1000 < Date.now() + 3_600_000) return fail(400, `${tag} ends in less than an hour.`);
-  const created = parseEventLogs({ abi: agentPayHubAbi, eventName: "EscrowCreated", logs: receipt.logs.filter((x) => sameAddress(x.address, hub)) }).find(
-    (x) => x.args.id === escrowId,
-  );
-  if (receipt.status !== "success" || !created) return fail(400, `Transaction ${shortHash(txHash)} didn't create ${tag}.`);
-  if (created.args.memo !== orderMemo(id)) return fail(400, `${tag} isn't tagged "${orderMemo(id)}".`);
+  if (Number(e.deadline) * 1000 < now + 3_600_000) return fail(400, `${tag} ends in less than an hour.`);
 
   // Value check: the seller must get (about) what they asked for.
   const coin = coinForAddress(cfg.tokens, e.token);
@@ -544,31 +529,32 @@ export async function bindEscrow(cfg: AppConfig, id: string, wallet: Address, ra
     return fail(503, "Can't read today's prices. Please try again in a moment.");
   }
 
-  const now = Date.now();
+  // A sponsor who locked within 10 minutes after the order's 30-minute window still counts.
   const res = await db()
     .prepare(
-      `UPDATE guest_orders SET status = 'ESCROW_LOCKED', escrow_id = ?3, escrow_tx = ?4, escrow_token = ?5, escrow_amount_wei = ?6, escrow_deadline = ?7,
-       synced_at = ?8, updated_at = ?8 WHERE id = ?1 AND status = 'ACCEPTED' AND sponsor = ?2`,
+      `UPDATE guest_orders SET status = 'ESCROW_LOCKED', sponsor = ?2, sponsor_handle = ?3, sponsor_vpa = ?4, sponsor_upi_name = ?5, escrow_id = ?6,
+       escrow_tx = ?7, escrow_token = ?8, escrow_amount_wei = ?9, escrow_deadline = ?10, synced_at = ?11, updated_at = ?11
+       WHERE id = ?1 AND escrow_id IS NULL AND status IN ('OPEN', 'ACCEPTED', 'EXPIRED') AND expires_at > ?12`,
     )
-    .bind(id, wallet.toLowerCase(), escrowIdText, txHash, e.token.toLowerCase(), e.amount.toString(), Number(e.deadline), now)
+    .bind(id, sponsor.toLowerCase(), await handleOf(cfg, sponsor), vpa, upiName, escrowId.toString(), txHash, e.token.toLowerCase(), e.amount.toString(), Number(e.deadline), now, now - 10 * 60_000)
     .run()
     .catch((err: unknown) => {
       if (/UNIQUE/i.test(String(err))) return null;
       throw err;
     });
   if (!res) return fail(409, `${tag} is already bound to another order.`);
-  if (!res.meta.changes) return fail(409, "Accept the order on the desk first.");
-  return getOrder(cfg, id, null, wallet);
+  if (!res.meta.changes) return fail(409, "This order expired or was taken before the escrow was reported. Your escrow comes back to you after its deadline.");
+  // The caller is not authenticated (the escrow is the proof), so it gets the public view.
+  return getOrder(cfg, id, null, null);
 }
 
-/** POST /api/orders/:id/confirm-release {txHash} (sponsor) → COMPLETED once EscrowReleased for this escrow is on-chain. */
-export async function confirmRelease(cfg: AppConfig, id: string, wallet: Address, raw: Record<string, unknown>): Promise<ApiResult> {
+/** POST /api/orders/:id/confirm-release {txHash}. No sign-in: completes the order once EscrowReleased is on-chain. */
+export async function confirmRelease(cfg: AppConfig, id: string, raw: Record<string, unknown>): Promise<ApiResult> {
   if (!cfg.hub) return fail(409, "Payments open very soon.");
-  const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash) ? (raw.txHash as Hex) : null;
+  const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash.trim()) ? (raw.txHash.trim() as Hex) : null;
   if (!txHash) return fail(400, "txHash must be the release transaction hash.");
   const o = await loadOrder(id);
   if (!o || !o.escrow_id) return fail(404, "Order not found.");
-  if (!sameAddress(o.sponsor ?? "", wallet)) return fail(403, "Only this order's sponsor can confirm the release.");
   let receipt;
   try {
     receipt = await getPublicClient(cfg).getTransactionReceipt({ hash: txHash });
@@ -582,7 +568,7 @@ export async function confirmRelease(cfg: AppConfig, id: string, wallet: Address
   if (receipt.status !== "success" || !released) return fail(400, `That transaction didn't release escrow #${o.escrow_id}.`);
   const now = Date.now();
   await db().prepare("UPDATE guest_orders SET status = 'COMPLETED', release_tx = ?2, synced_at = ?3, updated_at = ?3 WHERE id = ?1").bind(id, txHash, now).run();
-  return getOrder(cfg, id, null, wallet);
+  return getOrder(cfg, id, null, null);
 }
 
 /** POST /api/orders/:id/sync → re-reads the escrow on-chain now (after a refund or a cancel by the seller). */
@@ -595,12 +581,16 @@ export async function syncNow(cfg: AppConfig, id: string, key: string | null, wa
 
 // ───────────────────────────── "Orders" page ─────────────────────────────
 
-/** GET /api/links/mine → your payment links and the guest orders made through them. */
-export async function myLinks(cfg: AppConfig, owner: Address): Promise<ApiResult> {
-  const [links, orders] = await Promise.all([
-    db().prepare("SELECT * FROM pay_links WHERE chain_id = ?1 AND owner = ?2 ORDER BY created_at DESC LIMIT 100").bind(cfg.chainId, owner.toLowerCase()).all<LinkRow>(),
-    db().prepare("SELECT * FROM guest_orders WHERE chain_id = ?1 AND seller = ?2 ORDER BY created_at DESC LIMIT 100").bind(cfg.chainId, owner.toLowerCase()).all<OrderRow>(),
-  ]);
+/** GET /api/links/mine → the payment links you created and the guest orders made through them. */
+export async function myLinks(cfg: AppConfig, creator: Creator): Promise<ApiResult> {
+  const links = await db().prepare("SELECT * FROM pay_links WHERE chain_id = ?1 AND creator_sub = ?2 ORDER BY created_at DESC LIMIT 100").bind(cfg.chainId, creator.sub).all<LinkRow>();
+  const ids = links.results.map((l) => l.id);
+  const orders = ids.length
+    ? await db()
+        .prepare(`SELECT * FROM guest_orders WHERE link_id IN (${ids.map((_, i) => `?${i + 1}`).join(",")}) ORDER BY created_at DESC LIMIT 100`)
+        .bind(...ids)
+        .all<OrderRow>()
+    : { results: [] as OrderRow[] };
   return ok({
     links: await Promise.all(links.results.map((l) => linkView(cfg, l, false))),
     orders: orders.results.map((o) => toView(o, "seller")),

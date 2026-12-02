@@ -135,7 +135,7 @@ export function LinkPage() {
             {(l.ownerHandle ?? "#").slice(0, 1).toUpperCase()}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-medium text-mist-400">Payment request from</p>
+            <p className="text-[13px] font-medium text-mist-400">Payment request · pay</p>
             <h1 className="truncate text-xl font-semibold tracking-tight text-mist-50">{name}</h1>
             <div className="mt-1">
               <VerifiedAgentId />

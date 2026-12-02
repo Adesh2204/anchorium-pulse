@@ -31,8 +31,26 @@ export const MIN_ESCROW_VALUE_RATIO = 0.97;
 export const DEFAULT_GUEST_CAP_INR = 2_000;
 
 export const ORDER_MEMO_PREFIX = "ORDER:";
-export function orderMemo(orderId: string): string {
-  return `${ORDER_MEMO_PREFIX}${orderId}`;
+
+/**
+ * The sponsor's escrow memo: "ORDER:<order id>:<commitment>", where the commitment is the first 16 hex characters of
+ * SHA-256("anchorium-pulse/upi:<order id>:<upi id, lower case>"). Only the wallet that creates the escrow writes its
+ * memo, so the commitment proves which UPI ID that sponsor wants the guest to pay, without a website sign-in (the
+ * Agentic Wallet can't do one) and without putting the UPI ID itself on-chain. 31 bytes, under the 64-byte limit.
+ */
+export async function sponsorCommitment(orderId: string, vpa: string): Promise<string> {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`anchorium-pulse/upi:${orderId}:${vpa.trim().toLowerCase()}`));
+  return Array.from(new Uint8Array(d).slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function orderMemo(orderId: string, vpa: string): Promise<string> {
+  return `${ORDER_MEMO_PREFIX}${orderId}:${await sponsorCommitment(orderId, vpa)}`;
+}
+
+/** "ORDER:G4FHN4QP:1a2b…" → { orderId, commitment }, else null. */
+export function parseOrderMemo(memo: string): { orderId: string; commitment: string } | null {
+  const m = /^ORDER:(G[A-Z2-9]{7}):([0-9a-f]{16})$/.exec(memo);
+  return m ? { orderId: m[1], commitment: m[2] } : null;
 }
 /** Memo for a wallet payment through a link: "L:<id> <note>", cut to the hub's 64-byte limit. */
 export function linkMemo(linkId: string, note: string): string {
@@ -65,13 +83,13 @@ export function isClosed(s: OrderStatus): boolean {
 }
 
 /** Sponsor Desk terms. Bump the version when the text changes: sponsors accept again. */
-export const SPONSOR_TERMS_VERSION = 1;
+export const SPONSOR_TERMS_VERSION = 2;
 export const SPONSOR_TERMS: string[] = [
   "You front the seller from your own wallet: you lock the amount in AgentPayHub escrow. Anchorium Pulse never holds money and takes no fee.",
-  "The guest pays you directly by UPI, to the UPI ID on your profile. You check your bank and confirm, not Anchorium Pulse.",
+  "The guest pays you directly by UPI, to the UPI ID you give for this order. You check your bank and confirm, not Anchorium Pulse.",
   "Release the escrow only after the money is in your bank account and the UPI reference matches.",
   "If the guest doesn't pay, don't release. The seller can cancel the escrow to refund you, and after the deadline (24 hours) you can refund it yourself.",
-  "Each order is capped (₹2,000 by default). Accept only what you can cover, and only from people you are happy to deal with.",
+  "Each order is capped (₹2,000 by default). Lock only what you can cover. If another sponsor locks the same order first, your escrow comes back to you after its deadline (or sooner if the seller cancels it).",
   "Payments you receive may be taxable for you. You are responsible for your own tax and for following the law where you live.",
 ];
 
@@ -119,6 +137,8 @@ export type OrderView = {
   escrowDeadline: number | null;
   /** Buyer and sponsor only. */
   upiRef: string | null;
+  /** Last 4 characters of the guest's UPI reference: enough for the sponsor to find the payment, shown to everyone. */
+  upiRefLast4: string | null;
   releaseTx: string | null;
   createdAt: number;
   updatedAt: number;

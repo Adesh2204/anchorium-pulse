@@ -106,6 +106,34 @@ For USDT, go back to step 3 for the hub call after the approval is confirmed.
 
 Escrow ids and split ids start at 0.
 
+## Sponsor a guest order (help someone without a wallet pay a seller)
+
+A guest with no wallet pays a payment link by UPI through a sponsor. The sponsor (your user) locks the amount for the
+seller in escrow, the guest pays your user by UPI, and your user releases the escrow after checking their bank.
+
+1. **Show the terms and get a "yes"** before anything else: `<APP>/sponsor` lists them. Key points: your user fronts
+   the money; the guest pays your user's UPI ID; release only after the money is in the bank; if the guest never pays,
+   the escrow refunds to your user after 24 h (or sooner if the seller cancels it).
+2. **Pick an order:** `curl -s <APP>/api/sponsor/desk` → `open[]` (`id`, `seller`, `fiat`, `amountMinor`, `amountInrPaise`).
+3. **Ask the user for their UPI ID and the name on it.** Build the memo: `ORDER:<id>:<c>`, where `<c>` is the first 16
+   hex characters of SHA-256 of `anchorium-pulse/upi:<id>:<upi id in lower case>`
+   (`printf 'anchorium-pulse/upi:%s:%s' <id> <upi> | shasum -a 256 | cut -c1-16`). It proves which UPI ID the guest
+   should pay without putting the UPI ID on-chain.
+4. **Quote and lock:** `/api/quote?action=escrow&fiat=<fiat>&amount=<amountMinor/100>&recipient=<seller>&durationHours=24&token=USDT&memo=<memo>&from=<WALLET>`,
+   then preview → "yes" → execute each step as above.
+5. **Report it:** `curl -s -X POST <APP>/api/orders/<id>/bind-escrow -H 'content-type: application/json' -d '{"txHash":"<HASH>","vpa":"<upi id>","upiName":"<name>"}'`.
+   The guest now sees your user's UPI ID.
+6. **Watch:** `curl -s "<APP>/api/sponsor/desk?sponsor=<WALLET>"` → `mine[]`. When an order shows `PAYMENT_REPORTED`,
+   tell the user the amount and `upiRefLast4`, and ask them to check their bank. Only after they confirm the money
+   arrived: `encode.mjs releaseEscrow --id <escrowId>` → preview → "yes" → execute, then
+   `curl -s -X POST <APP>/api/orders/<id>/confirm-release -H 'content-type: application/json' -d '{"txHash":"<HASH>"}'`.
+
+## Request money (payment link)
+
+Your user signs in at `<APP>/orders` (Google, GitHub or a wallet), enters their `.ai` name, the amount and a note, and
+shares the link `<APP>/l/<id>`. Anyone can pay it with a wallet, by UPI (if your user added a UPI ID) or with no wallet
+through a sponsor.
+
 ## Testing without real money
 
 `baw` only signs on BNB Smart Chain mainnet. To rehearse every flow at zero cost, run the app against a local fork of mainnet

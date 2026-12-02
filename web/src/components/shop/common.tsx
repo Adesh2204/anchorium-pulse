@@ -22,7 +22,7 @@ export function StatusPill({ status }: { status: OrderStatus }) {
 }
 
 /** For pages that act for a wallet: a link to sign in with it, coming back here afterwards. */
-export function WalletSignInCard({ title, body, callbackUrl }: { title: string; body: string; callbackUrl: string }) {
+export function WalletSignInCard({ title, body, callbackUrl, button = "Sign in with your wallet" }: { title: string; body: string; callbackUrl: string; button?: string }) {
   return (
     <Card className="mx-auto max-w-xl text-center">
       <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-pulse-400/[0.12] text-pulse-200">
@@ -34,7 +34,7 @@ export function WalletSignInCard({ title, body, callbackUrl }: { title: string; 
         href={`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`}
         className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-pulse-400 px-5 text-sm font-semibold text-ink-950 transition-colors hover:bg-pulse-300"
       >
-        Sign in with your wallet
+        {button}
       </Link>
     </Card>
   );

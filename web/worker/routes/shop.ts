@@ -17,12 +17,12 @@ import {
   myLinks,
   openOrderCount,
   recordLinkPayment,
-  setSponsorTerms,
-  sponsorStatus,
   syncNow,
   unacceptOrder,
+  creatorOf,
   walletAddress,
   type ApiResult,
+  type Creator,
 } from "@/lib/shop.server";
 import { LINK_ID_RE, ORDER_ID_RE } from "@/lib/shop-shared";
 import { getSession } from "../auth";
@@ -34,6 +34,12 @@ export const shop = new Hono<Env>();
 async function wallet(request: Request): Promise<Address | null> {
   const s = await getSession(request);
   return s?.provider === "wallet" ? walletAddress(s.address) : null;
+}
+
+/** Any signed-in account (Google, GitHub or wallet). */
+async function creator(request: Request): Promise<Creator | null> {
+  const s = await getSession(request);
+  return s ? creatorOf(s) : null;
 }
 
 function send(r: ApiResult): Response {
@@ -58,7 +64,8 @@ function route(name: string, tier: Tier, run: (request: Request, params: Record<
   };
 }
 
-const NEED_WALLET = "Sign in with your wallet first.";
+const NEED_WALLET = "Sign in with a browser wallet that holds your Agent ID first.";
+const NEED_SIGNIN = "Sign in first (Google, GitHub or a wallet).";
 const orderKey = (r: Request) => r.headers.get("x-order-key");
 
 // ---------- payment links ----------
@@ -66,18 +73,18 @@ const orderKey = (r: Request) => r.headers.get("x-order-key");
 shop.post(
   "/api/links",
   route("links-create", "write", async (r) => {
-    const w = await wallet(r);
-    if (!w) return bad(NEED_WALLET, 401);
-    return send(await createLink(getAppConfig(), w, await body(r)));
+    const c = await creator(r);
+    if (!c) return bad(NEED_SIGNIN, 401);
+    return send(await createLink(getAppConfig(), c, await body(r)));
   }),
 );
 
 shop.get(
   "/api/links/mine",
   route("links-mine", "read", async (r) => {
-    const w = await wallet(r);
-    if (!w) return bad(NEED_WALLET, 401);
-    return send(await myLinks(getAppConfig(), w));
+    const c = await creator(r);
+    if (!c) return bad(NEED_SIGNIN, 401);
+    return send(await myLinks(getAppConfig(), c));
   }),
 );
 
@@ -93,9 +100,9 @@ shop.get(
 shop.post(
   "/api/links/:id/close",
   route("links-close", "write", async (r, p) => {
-    const w = await wallet(r);
-    if (!w) return bad(NEED_WALLET, 401);
-    return send(await closeLink(getAppConfig(), w, p.id));
+    const c = await creator(r);
+    if (!c) return bad(NEED_SIGNIN, 401);
+    return send(await closeLink(getAppConfig(), c, p.id));
   }),
 );
 
@@ -155,23 +162,20 @@ shop.get(
 );
 
 shop.get(
-  "/api/sponsor/me",
-  route("sponsor-me", "read", async (r) => {
-    const w = await wallet(r);
-    if (!w) return bad(NEED_WALLET, 401);
-    return send(await sponsorStatus(getAppConfig(), w));
-  }),
-);
-shop.get(
   "/api/sponsor/desk",
   route("sponsor-desk", "read", async (r) => {
-    const w = await wallet(r);
-    if (!w) return bad(NEED_WALLET, 401);
-    return send(await listDesk(getAppConfig(), w));
+    const q = new URL(r.url).searchParams.get("sponsor");
+    return send(await listDesk(getAppConfig(), walletAddress(q) ?? (await wallet(r))));
   }),
 );
-shop.post("/api/sponsor/terms", sponsorRoute("sponsor-terms", async (w, r) => setSponsorTerms(getAppConfig(), w, await body(r))));
 shop.post("/api/orders/:id/accept", sponsorRoute("orders-accept", (w, _r, p) => acceptOrder(getAppConfig(), p.id, w)));
 shop.post("/api/orders/:id/unaccept", sponsorRoute("orders-unaccept", (w, _r, p) => unacceptOrder(getAppConfig(), p.id, w)));
-shop.post("/api/orders/:id/bind-escrow", sponsorRoute("orders-bind", async (w, r, p) => bindEscrow(getAppConfig(), p.id, w, await body(r))));
-shop.post("/api/orders/:id/confirm-release", sponsorRoute("orders-release", async (w, r, p) => confirmRelease(getAppConfig(), p.id, w, await body(r))));
+// No sign-in: the escrow on-chain is the proof (see bindEscrow / confirmRelease). Strict rate limits.
+shop.post(
+  "/api/orders/:id/bind-escrow",
+  route("orders-bind", "strict", async (r, p) => send(await bindEscrow(getAppConfig(), p.id, await body(r)))),
+);
+shop.post(
+  "/api/orders/:id/confirm-release",
+  route("orders-release", "strict", async (r, p) => send(await confirmRelease(getAppConfig(), p.id, await body(r)))),
+);
