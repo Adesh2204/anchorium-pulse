@@ -1,0 +1,715 @@
+{
+ "at": "2026-12-02T12:01:01.182Z",
+ "hub": "0xEfc062d6393344322EB55611301c051F8628321c",
+ "deployBlock": 136992384,
+ "passed": 18,
+ "failed": 0,
+ "results": [
+  {
+   "name": "activate profile (A)",
+   "ok": true,
+   "detail": "already active",
+   "ms": 976
+  },
+  {
+   "name": "activate profile (B)",
+   "ok": true,
+   "detail": "already active",
+   "ms": 714
+  },
+  {
+   "name": "instant pay ₹10 in BNB (B → A)",
+   "ok": true,
+   "detail": "paymentsReceived 12 → 13",
+   "ms": 3933
+  },
+  {
+   "name": "instant pay ₹10 in USDT (B → A)",
+   "ok": true,
+   "detail": "paymentsReceived 13 → 14",
+   "ms": 4310
+  },
+  {
+   "name": "escrow create (B locks ₹10 for A)",
+   "ok": true,
+   "detail": "escrow #5",
+   "ms": 5228
+  },
+  {
+   "name": "escrow release (B → A)",
+   "ok": true,
+   "detail": "trust score of A: 2",
+   "ms": 4911
+  },
+  {
+   "name": "split create (A, ₹20 for 2 people)",
+   "ok": true,
+   "detail": "split #2",
+   "ms": 4703
+  },
+  {
+   "name": "split share paid (B)",
+   "ok": true,
+   "detail": "shares paid 1/2",
+   "ms": 4817
+  },
+  {
+   "name": "split share paid (C)",
+   "ok": true,
+   "detail": "shares paid 2/2, split closed itself",
+   "ms": 4780
+  },
+  {
+   "name": "payment link create (A, ₹15)",
+   "ok": true,
+   "detail": "/l/sh86p8x4qf",
+   "ms": 1803
+  },
+  {
+   "name": "payment link paid with a wallet (B)",
+   "ok": true,
+   "detail": "paidCount 1",
+   "ms": 4287
+  },
+  {
+   "name": "UPI IDs saved (A for direct UPI, C as sponsor)",
+   "ok": true,
+   "detail": "test UPI IDs on the local database only",
+   "ms": 1222
+  },
+  {
+   "name": "sponsor opt-in (C accepts the terms)",
+   "ok": true,
+   "detail": "",
+   "ms": 871
+  },
+  {
+   "name": "guest order placed without a wallet",
+   "ok": true,
+   "detail": "G4FHN4QP",
+   "ms": 836
+  },
+  {
+   "name": "sponsor accepts and locks USDT escrow (C)",
+   "ok": true,
+   "detail": "escrow #6",
+   "ms": 3820
+  },
+  {
+   "name": "guest pays the sponsor by UPI and sends the reference",
+   "ok": true,
+   "detail": "PAYMENT_REPORTED",
+   "ms": 1439
+  },
+  {
+   "name": "sponsor releases to the seller (C → A)",
+   "ok": true,
+   "detail": "A escrowsCompleted 6 → 7",
+   "ms": 5259
+  },
+  {
+   "name": "dashboard stats show real on-chain numbers",
+   "ok": true,
+   "detail": "on-chain actions 36, public actions 34, real users 3",
+   "ms": 7351
+  }
+ ],
+ "consoleErrors": [],
+ "events": [
+  {
+   "event": "OwnershipTransferred",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "previousOwner": "0x0000000000000000000000000000000000000000",
+    "newOwner": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266"
+   }
+  },
+  {
+   "event": "MaxStalenessUpdated",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "maxStaleness": "900"
+   }
+  },
+  {
+   "event": "TokenAllowed",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "token": "0x0000000000000000000000000000000000000000",
+    "allowed": true
+   }
+  },
+  {
+   "event": "TokenAllowed",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "allowed": true
+   }
+  },
+  {
+   "event": "FiatAllowed",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "code": "0x494e52",
+    "allowed": true
+   }
+  },
+  {
+   "event": "FiatAllowed",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "code": "0x555344",
+    "allowed": true
+   }
+  },
+  {
+   "event": "FiatAllowed",
+   "block": 136992384,
+   "tx": "0x2ba097a719f2752a744c88c426dc787aa22d436e48b9415c01acb9087ee62e50",
+   "args": {
+    "code": "0x455552",
+    "allowed": true
+   }
+  },
+  {
+   "event": "UserFirstSeen",
+   "block": 136992590,
+   "tx": "0x9626cba7578d4ce5f90afa6ab5e938c1427a77f3d8a5affd9ba90265ef4b6b0e",
+   "args": {
+    "user": "holder-a",
+    "uniqueUsersTotal": "1"
+   }
+  },
+  {
+   "event": "ProfileActivated",
+   "block": 136992590,
+   "tx": "0x9626cba7578d4ce5f90afa6ab5e938c1427a77f3d8a5affd9ba90265ef4b6b0e",
+   "args": {
+    "user": "holder-a",
+    "nameHash": "0x0f0325a61fb6f8605a8c1c168c47eeb8a1350a7a9e74802cf869374aaed6142e"
+   }
+  },
+  {
+   "event": "UserFirstSeen",
+   "block": 136992592,
+   "tx": "0x64263c18b35c3bdeb671ba528c63dd654bc21456c5f0d5122af43b46e1c076bf",
+   "args": {
+    "user": "holder-b",
+    "uniqueUsersTotal": "2"
+   }
+  },
+  {
+   "event": "ProfileActivated",
+   "block": 136992592,
+   "tx": "0x64263c18b35c3bdeb671ba528c63dd654bc21456c5f0d5122af43b46e1c076bf",
+   "args": {
+    "user": "holder-b",
+    "nameHash": "0xf84dc582f05ce3329ee79a3419dc5f5a530225ee6df36d2e959e1dadced116c1"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992594,
+   "tx": "0x52ece44d75a4572ceea6f3c5d709b975446c9d489579d9e35a4f7fe40d405335",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "191302023663701",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799925",
+    "memo": ""
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992599,
+   "tx": "0x7bf34a26ed4232460b13a7a7178ee806e51714f13860a83592f5f38fa21fcbc0",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799926",
+    "memo": ""
+   }
+  },
+  {
+   "event": "UserFirstSeen",
+   "block": 136992704,
+   "tx": "0x14414715d196665fa4b4c76d1ffea08c427098b6600d4f2eec2582b4cafe9d25",
+   "args": {
+    "user": "holder-c",
+    "uniqueUsersTotal": "3"
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136992704,
+   "tx": "0x14414715d196665fa4b4c76d1ffea08c427098b6600d4f2eec2582b4cafe9d25",
+   "args": {
+    "id": "0",
+    "payer": "holder-c",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "161998890000000000",
+    "deadline": "1796298688",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "memo": "ORDER:GGVRE5EE"
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136992706,
+   "tx": "0xd6a9b628f2215e35d6d843f47f537ab377f207ef18d4704adb6caa60bde63ddf",
+   "args": {
+    "id": "0",
+    "payee": "holder-a",
+    "newTrustScore": "1"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992805,
+   "tx": "0xd106b73cd84f0862be6240e9bc5ca1000c9a1eac99b3878c405640df8e5c6fee",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "191302023663701",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799925",
+    "memo": ""
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992811,
+   "tx": "0x90069a41b9d9e90cebeec4a74486d2ebbf4ad68c35ac2bd10214429cf73f805c",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799926",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136992816,
+   "tx": "0x1f21c40f036692eadcb9fde12639fccb4cf832e458c1eef3405687a50bbe912e",
+   "args": {
+    "id": "1",
+    "payer": "holder-b",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "deadline": "1796298801",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136992820,
+   "tx": "0xa46355523f0d5cac5362ca2b540de84d09a2a1dbccc4ca327284d0dabc3bb7d9",
+   "args": {
+    "id": "1",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  },
+  {
+   "event": "SplitCreated",
+   "block": 136992911,
+   "tx": "0x221e1a75884b230399f08df6f8c77515936c65dcb3d40bcb308d1535ca69465c",
+   "args": {
+    "id": "0",
+    "creator": "holder-a",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "shareAmount": "191302023663701",
+    "totalShares": 2,
+    "deadline": "1796471698",
+    "fiatCurrency": "0x494e52",
+    "fiatShareMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136992915,
+   "tx": "0x57d7bd8a868ed21dd78cda8a05f210a404147ce4ddcb4514b524fdccac05e041",
+   "args": {
+    "id": "0",
+    "payer": "holder-b",
+    "sharesPaid": 1,
+    "usdValueE8": "10799925"
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136992919,
+   "tx": "0x2380c03317fb1617f19ac7bcf71adb815de1aa99437724cdc73e714939ea814f",
+   "args": {
+    "id": "0",
+    "payer": "holder-c",
+    "sharesPaid": 2,
+    "usdValueE8": "10799925"
+   }
+  },
+  {
+   "event": "SplitClosed",
+   "block": 136992919,
+   "tx": "0x2380c03317fb1617f19ac7bcf71adb815de1aa99437724cdc73e714939ea814f",
+   "args": {
+    "id": "0"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992924,
+   "tx": "0xbeea7938688d70164b56a6fe48826ba05c469e99e2e288b1c740cd053de0e698",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "286953035495552",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "usdValueE8": "16199888",
+    "memo": "L:66rwrurhtv Fork rehearsal"
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136992932,
+   "tx": "0x0fda56f8097b9313bf967f2512b594c477c850b3a624bb4ab76e09136642706f",
+   "args": {
+    "id": "2",
+    "payer": "holder-c",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "161998890000000000",
+    "deadline": "1796298918",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "memo": "ORDER:G3RX4K9R"
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136992936,
+   "tx": "0x92de76f6a2dcb886ecd90b3420d847bb58c4916016dfef30a4720fe01fa9ecb1",
+   "args": {
+    "id": "2",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992968,
+   "tx": "0xf06c31d24a395f92b72ca512ef7d8f46ebd3798e7e378c2fe22a8bd50c965ddc",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "191302023663701",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799925",
+    "memo": ""
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136992973,
+   "tx": "0xf81d8390f6aa3db7397079a2d38a589b49a73a4e168f76bb7cfcf86917c5b3d4",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799926",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136992978,
+   "tx": "0x696dfae9ff4df1beeb8ea75d3344fab19f906e3dbbecf0acc149eb2f21d6752f",
+   "args": {
+    "id": "3",
+    "payer": "holder-b",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "deadline": "1796298964",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136992982,
+   "tx": "0xa0b17d040ae4fcb6aacd4a04980d795b9c2e6c9cbff1a2a9cbf26cfd7d3f5c46",
+   "args": {
+    "id": "3",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  },
+  {
+   "event": "SplitCreated",
+   "block": 136992986,
+   "tx": "0xac767017678b856d4dcc99a04782dabcda9e79f3ad3bbcb112ec44857df63007",
+   "args": {
+    "id": "1",
+    "creator": "holder-a",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "shareAmount": "191302023663701",
+    "totalShares": 2,
+    "deadline": "1796471772",
+    "fiatCurrency": "0x494e52",
+    "fiatShareMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136992989,
+   "tx": "0xa7f8f38903145744e24b3af3cd4a643c6d8a23634725c8a9db4f3d6170edf623",
+   "args": {
+    "id": "1",
+    "payer": "holder-b",
+    "sharesPaid": 1,
+    "usdValueE8": "10799925"
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136993080,
+   "tx": "0x7054eeb51dbb05d56b8139fecb4c1def20145a908dd634e5861afb701d3a5b27",
+   "args": {
+    "id": "1",
+    "payer": "holder-c",
+    "sharesPaid": 2,
+    "usdValueE8": "10799925"
+   }
+  },
+  {
+   "event": "SplitClosed",
+   "block": 136993080,
+   "tx": "0x7054eeb51dbb05d56b8139fecb4c1def20145a908dd634e5861afb701d3a5b27",
+   "args": {
+    "id": "1"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136993172,
+   "tx": "0x335096c665280f9bbf0d4a4560d35eb5fb0577aa79813190e94dd4a67d0f7a83",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "286953035495552",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "usdValueE8": "16199888",
+    "memo": "L:x6acx8nd76 Fork rehearsal"
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136993181,
+   "tx": "0x051e5c76823cd084ca345287ccd405db8ec4a21d1e50b689cddf0c78b162517c",
+   "args": {
+    "id": "4",
+    "payer": "holder-c",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "161998890000000000",
+    "deadline": "1796299166",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "memo": "ORDER:G8B3VBNQ"
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136993185,
+   "tx": "0x07d9fc1bb7e8b98aea3a6df935f029d94cf43a86bc9ade0cc0bbb1ebdd0e2fb8",
+   "args": {
+    "id": "4",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136993216,
+   "tx": "0xbb0f0aa20952478409aac00b42bc98f703b5e8978a0ef019c8fa8a76e6eaca10",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "191302023663701",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799925",
+    "memo": ""
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136993220,
+   "tx": "0xc31dce064722b494c9b411e8ad8acd0467c480d23178511b69a3ab1558a673f5",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "usdValueE8": "10799926",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136993225,
+   "tx": "0x092b99e584d4f71ffd6bb55c96539ac4bc34f15f48804115048415541ddc8204",
+   "args": {
+    "id": "5",
+    "payer": "holder-b",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "107999260000000000",
+    "deadline": "1796299211",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136993229,
+   "tx": "0x633c3dacb8d50ac5c16e208c3646b090a636448d73e5b7c7ada43a8273d3d9d9",
+   "args": {
+    "id": "5",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  },
+  {
+   "event": "SplitCreated",
+   "block": 136993234,
+   "tx": "0x3b5b57b3cb1e49f8d0bab79c3b49952085467d583926db266e08be3225ed503d",
+   "args": {
+    "id": "2",
+    "creator": "holder-a",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "shareAmount": "191302023663701",
+    "totalShares": 2,
+    "deadline": "1796472021",
+    "fiatCurrency": "0x494e52",
+    "fiatShareMinor": "1000",
+    "memo": ""
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136993238,
+   "tx": "0x21876c21ba355700694f33328bdc7ecfed8e21e4268191f624d3c3229f7895b9",
+   "args": {
+    "id": "2",
+    "payer": "holder-b",
+    "sharesPaid": 1,
+    "usdValueE8": "0"
+   }
+  },
+  {
+   "event": "SplitSharePaid",
+   "block": 136993243,
+   "tx": "0x6bc40c1d9ce98e44aadbddc2a9fa7bf27042dd1454c445e9f48046cb7783d4ff",
+   "args": {
+    "id": "2",
+    "payer": "holder-c",
+    "sharesPaid": 2,
+    "usdValueE8": "0"
+   }
+  },
+  {
+   "event": "SplitClosed",
+   "block": 136993243,
+   "tx": "0x6bc40c1d9ce98e44aadbddc2a9fa7bf27042dd1454c445e9f48046cb7783d4ff",
+   "args": {
+    "id": "2"
+   }
+  },
+  {
+   "event": "PaymentSent",
+   "block": 136993250,
+   "tx": "0x8eecb967548d1894d341f93e2bc72fcb77f886f8d52d7ededbc26ed89f81d92c",
+   "args": {
+    "payer": "holder-b",
+    "recipient": "holder-a",
+    "token": "0x0000000000000000000000000000000000000000",
+    "amount": "286953035495552",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "usdValueE8": "0",
+    "memo": "L:sh86p8x4qf Fork rehearsal"
+   }
+  },
+  {
+   "event": "EscrowCreated",
+   "block": 136993258,
+   "tx": "0x49255a94f0c8e4920af5688a09f1ae4e8b6abfbbda3052f24f37e93070362e0c",
+   "args": {
+    "id": "6",
+    "payer": "holder-c",
+    "payee": "holder-a",
+    "token": "0x55d398326f99059fF775485246999027B3197955",
+    "amount": "161998890000000000",
+    "deadline": "1796299243",
+    "fiatCurrency": "0x494e52",
+    "fiatAmountMinor": "1500",
+    "memo": "ORDER:G4FHN4QP"
+   }
+  },
+  {
+   "event": "EscrowReleased",
+   "block": 136993262,
+   "tx": "0x082b27bd2a278987e01f8dba5f9426aef2066ef8290a688e72261af656caf319",
+   "args": {
+    "id": "6",
+    "payee": "holder-a",
+    "newTrustScore": "2"
+   }
+  }
+ ]
+}
