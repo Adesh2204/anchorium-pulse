@@ -68,9 +68,29 @@ export async function getFxRates(): Promise<FxRates> {
   return fxCache;
 }
 
+/** Chainlink BNB / USD on BSC mainnet: the feed AgentPayHub is deployed with (contracts/script/Deploy.s.sol MAINNET_FEED). */
+const MAINNET_BNB_USD_FEED = "0x0567F2323251f0Aab15c8dFb1967E4e8A7D42aeE" as const;
+const FEED_MAX_AGE_SEC = 3_600;
+const aggregatorAbi = [
+  {
+    type: "function",
+    name: "latestRoundData",
+    stateMutability: "view",
+    inputs: [],
+    outputs: [
+      { name: "roundId", type: "uint80" },
+      { name: "answer", type: "int256" },
+      { name: "startedAt", type: "uint256" },
+      { name: "updatedAt", type: "uint256" },
+      { name: "answeredInRound", type: "uint80" },
+    ],
+  },
+] as const;
+
 /**
  * Native coin price in USD (8 decimals). Prefers the hub's own oracle read (`quoteUsdValueE8`, the same price the
- * contract records on receipts), then CoinGecko, then a fixed fallback.
+ * contract records on receipts); on mainnet before the hub exists, the same Chainlink feed read directly; then
+ * CoinGecko; then a fixed fallback (flagged, and never quoted on mainnet).
  */
 export async function getNativeUsdE8(cfg: AppConfig): Promise<NativePrice> {
   const key = `${cfg.chainId}:${cfg.hub}`;
@@ -93,6 +113,18 @@ export async function getNativeUsdE8(cfg: AppConfig): Promise<NativePrice> {
           fetchedAt: Date.now(),
           fallback: false,
         };
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+  if (!result && cfg.mode === "mainnet") {
+    try {
+      const [, answer, , updatedAt] = await getPublicClient(cfg).readContract({ address: MAINNET_BNB_USD_FEED, abi: aggregatorAbi, functionName: "latestRoundData" });
+      const age = Math.floor(Date.now() / 1000) - Number(updatedAt);
+      // The feed has 8 decimals, the same scale as usdE8. A stale or non-positive answer is not used.
+      if (answer > 0n && age >= 0 && age <= FEED_MAX_AGE_SEC) {
+        result = { usdE8: answer, source: "Chainlink BNB/USD", fetchedAt: Date.now(), fallback: false };
       }
     } catch {
       /* fall through */

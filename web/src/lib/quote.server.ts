@@ -276,7 +276,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       ok: true,
       mode: cfg.mode,
       chainId: cfg.chainId,
-      hub,
+      hub: cfg.hub,
       action,
       fiat,
       fiatSymbol: FIAT_META[fiat].symbol,
