@@ -38,7 +38,7 @@ These facts come from the official [Agentic Wallet docs](https://web3.binance.co
 
 - **Who holds the ID:** the claim flow "deposits BNB into your Agentic Wallet address" and "sends the claim transaction from that wallet". The `.ai` name "resolves to this wallet's address".
 - **What the wallet supports:** the Agentic Wallet (MPC, created in the Binance App) is used through AI Pro chat and the `baw` CLI. It signs arbitrary contract calls only in **Developer Mode**, via `baw contract-call preview` / `execute`. Personal-message signing and sign-in-with-Ethereum logins are not supported. The docs never describe connecting it to websites, WalletConnect or an injected provider.
-- **Claim rules:** Binance App 3.22.2 or later, AI Pro enabled, MPC Wallet created. Names are 3–15 lowercase letters or digits, one per user, non-transferable. Claiming is free apart from the network fee. Entry point: the home-screen campaign banner or `web3.binance.com/agent-id`.
+- **Claim rules (official announcement, re-checked 2026-12-02):** "Can only be claimed within the Binance App: Wallet > homepage banner > Agent ID"; one per user, non-transferable. The announcement names no AI Pro or MPC Wallet requirement (an earlier note here said so; that was wrong). Source: https://www.binance.com/en/support/announcement/detail/95f5dbe0ea674a48a739b59e046648bf
 
 **Consequence:** on mainnet, a real holder transacts **through their AI agent**, not with a website's "Connect wallet" button:
 1. Install the Binance Agentic Wallet skill and our `anchorium-pulse` skill: `npx skills add Adesh2204/anchorium-pulse/skill/anchorium-pulse` (the repo is public).

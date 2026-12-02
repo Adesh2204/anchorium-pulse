@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Address } from "viem";
 import { cliClipboardText } from "@/lib/cli-copy";
 import { describeTxError } from "@/lib/errors";
-import { formatFiatMinor, parseFiatMinor } from "@/lib/fiat";
+import { formatFiatMinor, minorToDecimalString, parseFiatMinor, type Fiat } from "@/lib/fiat";
 import { COIN_META, coinAddress } from "@/lib/coins";
 import { shortAddress, utf8Bytes } from "@/lib/format";
 import {
@@ -27,16 +27,31 @@ import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
 import { useToast } from "./toast";
 import { Button, useCopy } from "./ui";
 
-/** Instant Pay. With `fixedRecipient` (the /pay/[target] page) the recipient field is hidden. */
-export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address: Address; handle: string | null; trust: number } }) {
+/**
+ * Instant Pay. With `fixedRecipient` (the /pay/[target] page) the recipient field is hidden. With `fixed` (a payment
+ * link) the amount, currency and memo are set by the link; `onPaid` gets the confirmed transaction hash.
+ */
+export function InstantPayForm({
+  fixedRecipient,
+  fixed,
+  onPaid,
+}: {
+  fixedRecipient?: { address: Address; handle: string | null; trust: number };
+  fixed?: { fiat: Fiat; amountMinor: bigint; memo: string };
+  onPaid?: (hash: `0x${string}`) => void;
+}) {
   const { cfg, publicClient } = useApp();
-  const { fiat, asset } = usePrefs();
+  const prefs = usePrefs();
+  const asset = prefs.asset;
+  const fiat = fixed?.fiat ?? prefs.fiat;
   const me = useMe();
   const toast = useToast();
   const { copy } = useCopy();
   const [to, setTo] = useState("");
-  const [amount, setAmount] = useState("");
-  const [memo, setMemo] = useState("");
+  const [amountInput, setAmount] = useState("");
+  const [memoInput, setMemo] = useState("");
+  const amount = fixed ? minorToDecimalString(fixed.amountMinor) : amountInput;
+  const memo = fixed ? fixed.memo : memoInput;
   const [receipt, setReceipt] = useState<ReceiptInfo | null>(null);
   const looked = useRecipient(fixedRecipient ? "" : to);
   const recipient: RecipientState = fixedRecipient
@@ -93,6 +108,7 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
         memo,
         tokenText: built.q.tokenAmountFormatted,
       });
+      onPaid?.(result.hash);
       setAmount("");
       setMemo("");
     } catch (error) {
@@ -121,10 +137,16 @@ export function InstantPayForm({ fixedRecipient }: { fixedRecipient?: { address:
   return (
     <div className="space-y-5">
       {fixedRecipient ? null : <RecipientField id="pay-to" value={to} onChange={setTo} state={recipient} />}
-      <AmountField id="pay-amount" value={amount} onChange={setAmount} fiat={fiat}>
+      {fixed ? (
         <QuoteLine quote={minor ? quote.data : undefined} isFetching={quote.isFetching} error={minor ? quote.error : null} />
-      </AmountField>
-      <MemoField id="pay-memo" value={memo} onChange={setMemo} />
+      ) : (
+        <>
+          <AmountField id="pay-amount" value={amount} onChange={setAmount} fiat={fiat}>
+            <QuoteLine quote={minor ? quote.data : undefined} isFetching={quote.isFetching} error={minor ? quote.error : null} />
+          </AmountField>
+          <MemoField id="pay-memo" value={memo} onChange={setMemo} />
+        </>
+      )}
       <div className="grid gap-2 @md:grid-cols-[1fr_auto]">
         <ActionGate>
           <Button size="lg" className="w-full" onClick={() => void pay()} disabled={!ready} loading={tx.busy}>

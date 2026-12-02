@@ -593,3 +593,16 @@ export function useSplit(id: bigint | null) {
     },
   });
 }
+
+/** Unix seconds by the chain's clock (latest block time ahead of the wall clock counts), ticking every second. */
+export function useChainNow(): number {
+  const { publicClient } = useApp();
+  const now = useNow(1000);
+  const { data: offset } = useQuery({
+    queryKey: ["chain-offset"],
+    refetchInterval: 15_000,
+    retry: 0,
+    queryFn: async () => Number((await publicClient.getBlock({ blockTag: "latest" })).timestamp) - Math.floor(Date.now() / 1000),
+  });
+  return now + Math.max(0, offset ?? 0);
+}

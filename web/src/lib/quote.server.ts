@@ -77,7 +77,7 @@ export async function buildQuote(cfg: AppConfig, q: URLSearchParams): Promise<Qu
       503,
       !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local"
         ? "Hub not deployed. Start `anvil` and run ./contracts/script/local-dev.sh"
-        : "Payments open soon: the payment contract isn't live yet.",
+        : "Payments open very soon: the payment contract isn't live yet.",
     );
   }
   const hub = (cfg.hub ?? zeroAddress) as Address;

@@ -6,7 +6,7 @@ import { formatFiatMinor, hexToFiat, isFiat, parseFiatMinor, type Fiat } from ".
 import { coinAmountText, coinForAddress, formatCoinAmount, type Coin } from "./coins";
 import { sameAddress, shortAddress } from "./format";
 import { queryEvents } from "./indexer.server";
-import { ORDER_MEMO_PREFIX } from "./orders-shared";
+import { ORDER_MEMO_PREFIX } from "./shop-shared";
 import { SHAREABLE_MODES, type ReceiptMode } from "./receipt-shared";
 
 export { MODE_HEADLINE, MODE_LABEL, receiptQuery, type ReceiptMode } from "./receipt-shared";

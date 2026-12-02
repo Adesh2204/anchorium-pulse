@@ -311,7 +311,7 @@ export function ActionGate({ children }: { children: ReactNode }) {
     // Before the contract is set on a deployed build: nothing to send to yet.
     return (
       <Button size="lg" className="w-full" disabled>
-        Payments open soon
+        Payments open very soon
       </Button>
     );
   }

@@ -12,8 +12,6 @@ import { TrustBadge } from "../trust-badge";
 import { cx, useCopy } from "../ui";
 
 // Build-time flag, declared in this module so the minifier folds it and drops the dead branch (and its strings).
-const GUEST_CHECKOUT_ENABLED = process.env.NEXT_PUBLIC_CHAIN_MODE !== "mainnet";
-
 const rowAction = "inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-medium text-mist-200 transition-colors hover:bg-white/[0.05] hover:text-mist-50";
 
 function Row({ name, detail, action }: { name: string; detail: ReactNode; action: ReactNode }) {
@@ -46,7 +44,7 @@ export function PulseNotes({ className }: { className?: string }) {
       <ul className="mt-1 divide-y divide-white/[0.06]">
         <Row
           name="AgentPayHub"
-          detail={cfg.hub ? <span className="font-mono text-xs">{shortAddress(cfg.hub)}</span> : "Launching soon"}
+          detail={cfg.hub ? <span className="font-mono text-xs">{shortAddress(cfg.hub)}</span> : "Payments open very soon"}
           action={
             !cfg.hub ? null : (
               <span className="flex shrink-0 items-center">
@@ -81,17 +79,15 @@ export function PulseNotes({ className }: { className?: string }) {
             </button>
           }
         />
-        {GUEST_CHECKOUT_ENABLED ? (
-          <Row
-            name="Demo Shop"
-            detail="Guest Checkout with no wallet (staging only)"
-            action={
-              <Link href="/checkout" className={rowAction}>
-                Visit <ArrowRight className="size-3.5" aria-hidden />
-              </Link>
-            }
-          />
-        ) : null}
+        <Row
+          name="Payment links"
+          detail="Request money; guests can pay with no wallet"
+          action={
+            <Link href="/orders" className={rowAction}>
+              Open <ArrowRight className="size-3.5" aria-hidden />
+            </Link>
+          }
+        />
       </ul>
 
       <div className="-mx-4 mt-1 border-t border-white/[0.06] px-4 py-4 sm:-mx-5 sm:px-5">

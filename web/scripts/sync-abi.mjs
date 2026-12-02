@@ -37,3 +37,8 @@ writeIfChanged(
 if (existsSync(fileURLToPath(new URL("../../skill/anchorium-pulse", import.meta.url)))) {
   writeIfChanged(skillOut, `${pretty}\n`, "skill/anchorium-pulse/abi/AgentPayHub.json");
 }
+
+// The agent skill is published with the site (/SKILL.md, linked from /agents). Copied at build time so it never drifts.
+const skillDoc = fileURLToPath(new URL("../../skill/anchorium-pulse/SKILL.md", import.meta.url));
+const publicSkill = fileURLToPath(new URL("../public/SKILL.md", import.meta.url));
+if (existsSync(skillDoc)) writeIfChanged(publicSkill, readFileSync(skillDoc, "utf8"), "public/SKILL.md");

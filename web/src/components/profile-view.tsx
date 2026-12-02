@@ -23,7 +23,9 @@ import {
 } from "@/lib/payment-auth";
 import { xIntentUrl } from "@/lib/receipt-shared";
 import { isAnvilConnector } from "@/lib/wagmi";
+import { useSession } from "@/lib/session-client";
 import { useApp } from "./app-context";
+import { UpiSettings } from "./upi-settings";
 import { ActionGate } from "./form-parts";
 import { useUi } from "./providers";
 import { useToast } from "./toast";
@@ -271,6 +273,7 @@ function LocalTestHelper() {
 }
 
 export function ProfileView() {
+  const session = useSession();
   const { cfg } = useApp();
   const me = useMe();
   const self = useSelfAccount();
@@ -420,6 +423,8 @@ export function ProfileView() {
           </div>
         </Card>
       ) : null}
+
+      {active ? <UpiSettings walletSignIn={session.user?.provider === "wallet"} /> : null}
 
       <PaymentSecurityCard />
       {(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") ? null : <LocalTestHelper />}
