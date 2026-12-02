@@ -36,7 +36,8 @@ export async function getCoinStatus(
       name: COIN_META[coin].name,
       address: coinAddress(cfg.tokens, coin),
       allowed: allow?.[coin] ?? null,
-      usdPrice: price ? usdE8ToNumber(price.usdE8) : null,
+      // A fallback price is never shown as a number on mainnet.
+      usdPrice: price && !(cfg.mode === "mainnet" && price.fallback) ? usdE8ToNumber(price.usdE8) : null,
       priceSource: price?.source ?? null,
       fallback: price ? !priceUsable(price) : true,
     };
