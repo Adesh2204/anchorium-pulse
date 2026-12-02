@@ -1,0 +1,10 @@
+{
+  "$comment": "TEMPORARY: Vercel is retired. This only redirects to Cloudflare. Delete after the Vercel project is removed.",
+  "framework": null,
+  "installCommand": "echo skip-install",
+  "buildCommand": "mkdir -p vercel-redirect && echo retired > vercel-redirect/index.html",
+  "outputDirectory": "vercel-redirect",
+  "redirects": [
+    { "source": "/:path*", "destination": "https://anchorium-pulse.anchorium-pulse-web.workers.dev/:path*", "permanent": true }
+  ]
+}
