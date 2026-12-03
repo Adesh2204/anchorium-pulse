@@ -1,4 +1,4 @@
-import { getAddress, isAddress, parseEventLogs, zeroAddress, type Address, type Hex } from "viem";
+import { erc20Abi, getAddress, isAddress, parseEventLogs, zeroAddress, type Address, type Hex } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
 import { db } from "./bindings.server";
@@ -204,29 +204,59 @@ export async function closeLink(cfg: AppConfig, creator: Creator, id: string): P
  */
 export async function recordLinkPayment(cfg: AppConfig, id: string, raw: Record<string, unknown>): Promise<ApiResult> {
   const l = await loadLink(id);
-  if (!l || !cfg.hub) return fail(404, "This payment link doesn't exist.");
+  if (!l) return fail(404, "This payment link doesn't exist.");
   const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash) ? (raw.txHash as Hex) : null;
   if (!txHash) return fail(400, "txHash must be the payment's transaction hash.");
+  const client = getPublicClient(cfg);
   let receipt;
   try {
-    receipt = await getPublicClient(cfg).getTransactionReceipt({ hash: txHash });
+    receipt = await client.getTransactionReceipt({ hash: txHash });
   } catch {
     return fail(404, `Transaction ${shortHash(txHash)} isn't on BNB Smart Chain yet.`);
   }
+  if (receipt.status !== "success") return fail(400, "That transaction failed on-chain.");
   const hub = cfg.hub;
-  const sent = parseEventLogs({ abi: agentPayHubAbi, eventName: "PaymentSent", logs: receipt.logs.filter((x) => sameAddress(x.address, hub)) }).find(
-    (e) =>
-      sameAddress(e.args.recipient, l.owner) &&
-      e.args.fiatCurrency.toLowerCase() === fiatToHex(l.fiat as Fiat).toLowerCase() &&
-      e.args.fiatAmountMinor === BigInt(l.amount_minor),
-  );
-  if (receipt.status !== "success" || !sent) return fail(400, "That transaction isn't a payment of this link.");
+  const sent = hub
+    ? parseEventLogs({ abi: agentPayHubAbi, eventName: "PaymentSent", logs: receipt.logs.filter((x) => sameAddress(x.address, hub)) }).find(
+        (e) =>
+          sameAddress(e.args.recipient, l.owner) &&
+          e.args.fiatCurrency.toLowerCase() === fiatToHex(l.fiat as Fiat).toLowerCase() &&
+          e.args.fiatAmountMinor === BigInt(l.amount_minor),
+      )
+    : undefined;
+  let payer: string | null = sent ? sent.args.payer : null;
+  if (!payer) payer = await directTransferPayer(cfg, txHash, receipt, l.owner, l.created_at);
+  if (!payer) return fail(400, "That transaction isn't a payment of this link.");
   const ins = await db()
     .prepare("INSERT OR IGNORE INTO link_payments (tx_hash, link_id, payer, at) VALUES (?1, ?2, ?3, ?4)")
-    .bind(txHash.toLowerCase(), id, sent.args.payer.toLowerCase(), Date.now())
+    .bind(txHash.toLowerCase(), id, payer.toLowerCase(), Date.now())
     .run();
   if (ins.meta.changes) await db().prepare("UPDATE pay_links SET paid_count = paid_count + 1 WHERE id = ?1").bind(id).run();
   return getLink(cfg, id);
+}
+
+/**
+ * A direct wallet payment of a link (a wallet without an Agent ID can't use the hub): a plain BNB transfer to the link
+ * owner, or a USDT Transfer to them, mined after the link was created. Returns the payer, or null.
+ */
+async function directTransferPayer(
+  cfg: AppConfig,
+  txHash: Hex,
+  receipt: Awaited<ReturnType<ReturnType<typeof getPublicClient>["getTransactionReceipt"]>>,
+  owner: string,
+  createdAtMs: number,
+): Promise<string | null> {
+  const client = getPublicClient(cfg);
+  const block = await client.getBlock({ blockNumber: receipt.blockNumber });
+  if (Number(block.timestamp) * 1000 < createdAtMs - 60_000) return null;
+  const tx = await client.getTransaction({ hash: txHash });
+  if (tx.to && sameAddress(tx.to, owner) && tx.value > 0n) return tx.from;
+  const usdt = cfg.usdt;
+  if (!usdt) return null;
+  const t = parseEventLogs({ abi: erc20Abi, eventName: "Transfer", logs: receipt.logs.filter((x) => sameAddress(x.address, usdt)) }).find(
+    (e) => sameAddress(e.args.to, owner) && e.args.value > 0n,
+  );
+  return t ? t.args.from : null;
 }
 
 // ───────────────────────────── guest orders ─────────────────────────────
