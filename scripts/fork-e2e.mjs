@@ -336,6 +336,70 @@ await step("payment link paid with a wallet (B)", async () => {
   return `paidCount ${l.paidCount}`;
 });
 
+// 5b. Direct wallet payments: a plain browser wallet WITHOUT an Agent ID (like Brave Wallet) pays anyone.
+const D = getAddress("0x70997970C51812dc3A010C7d01b50e0d17dc79C8"); // anvil #1, no Agent ID on mainnet
+// A brand-new wallet (well-known test addresses carry EIP-7702 sweepers on mainnet that forward incoming BNB).
+const { generatePrivateKey, privateKeyToAccount } = require("viem/accounts");
+const E = privateKeyToAccount(generatePrivateKey()).address;
+const agentBal = parseAbi(["function balanceOf(address) view returns (uint256)"]);
+await rpc("anvil_impersonateAccount", [D]);
+await rpc("anvil_setBalance", [D, "0x8AC7230489E80000"]);
+await rpc("eth_sendTransaction", [{ from: whale, to: USDT, data: encodeFunctionData({ abi: usdtAbi, functionName: "transfer", args: [D, 50n * 10n ** 18n] }) }]);
+const pd = await actor(D, "D");
+await step("direct pay: wallet without Agent ID sends ₹10 BNB to a plain address (dashboard)", async () => {
+  if ((await client.readContract({ address: AGENT_ID, abi: agentBal, functionName: "balanceOf", args: [D] })) > 0n) throw new Error("D holds an Agent ID");
+  const before = await client.getBalance({ address: E });
+  await pd.goto(`${APP}/dashboard`, { waitUntil: "networkidle" });
+  await connect(pd);
+  await pd.getByTestId("direct-intro").waitFor({ timeout: 30_000 });
+  await pd.getByRole("radio", { name: /BNB/ }).first().click();
+  await pd.locator("#direct-to").fill(E);
+  await pd.getByText(/Sending to 0x/).waitFor({ timeout: 20_000 });
+  await pd.locator("#direct-amount").fill("10");
+  await pd.getByRole("button", { name: /^Send ₹10 in BNB/ }).click({ timeout: 30_000 });
+  await pd.getByTestId("direct-paid").waitFor({ timeout: 90_000 });
+  const after = await client.getBalance({ address: E });
+  if (after <= before) throw new Error("recipient balance did not grow");
+  await shot(pd, "08b-direct-pay-bnb");
+  return `E +${formatUnits(after - before, 18)} BNB`;
+});
+await step("direct pay: ₹10 USDT on /pay/<plain address>", async () => {
+  const before = await client.readContract({ address: USDT, abi: usdtAbi, functionName: "balanceOf", args: [E] });
+  await pd.goto(`${APP}/pay/${E}`, { waitUntil: "networkidle" });
+  await connect(pd);
+  await pd.getByRole("radio", { name: /USDT/ }).first().click();
+  await pd.getByText(/Sending to 0x/).waitFor({ timeout: 20_000 });
+  await pd.locator("#direct-amount").fill("10");
+  await pd.getByRole("button", { name: /^Send ₹10 in USDT/ }).click({ timeout: 30_000 });
+  await pd.getByTestId("direct-paid").waitFor({ timeout: 90_000 });
+  const after = await client.readContract({ address: USDT, abi: usdtAbi, functionName: "balanceOf", args: [E] });
+  if (after <= before) throw new Error("recipient USDT did not grow");
+  await shot(pd, "08c-direct-pay-usdt");
+  return `E +${formatUnits(after - before, 18)} USDT`;
+});
+await step("direct pay: contract address refused (would lose funds)", async () => {
+  await pd.goto(`${APP}/dashboard`, { waitUntil: "networkidle" });
+  await connect(pd);
+  await pd.locator("#direct-to").fill(USDT);
+  await pd.getByText(/contract address|smart contract/).first().waitFor({ timeout: 20_000 });
+  return "blocked";
+});
+await step("payment link paid directly by a wallet without Agent ID (D)", async () => {
+  if (!linkId) throw new Error("no link");
+  const before = (await (await fetch(`${APP}/api/links/${linkId}`)).json()).link.paidCount;
+  await pd.goto(`${APP}/l/${linkId}`, { waitUntil: "networkidle" });
+  await connect(pd);
+  await pd.getByRole("radio", { name: /BNB/ }).first().click();
+  await pd.getByRole("button", { name: /^Send ₹15 in BNB/ }).click({ timeout: 30_000 });
+  const l = await until(async () => {
+    const r = await (await fetch(`${APP}/api/links/${linkId}`)).json();
+    return r.link?.paidCount > before ? r.link : null;
+  }, 90_000);
+  await pd.waitForTimeout(1500);
+  await shot(pd, "08d-link-paid-direct");
+  return `paidCount ${before} → ${l.paidCount}`;
+});
+
 // 6. Guest Checkout: a guest with no wallet pays A's link through sponsor C.
 const pg = await actor(null, "guest");
 let orderId = null;

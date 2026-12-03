@@ -5,8 +5,11 @@ import { Clock, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { useApp } from "@/components/app-context";
+import { DirectPayForm } from "@/components/direct-pay-form";
 import { EscrowView } from "@/components/escrow-view";
+import { FiatAssetBar } from "@/components/form-parts";
 import { PayTargetView } from "@/components/pay-target-view";
+import { RiskNote } from "@/components/risk-note";
 import { SplitView } from "@/components/split-view";
 import { Card } from "@/components/ui";
 import { agentPayHubAbi } from "@/lib/abi";
@@ -134,9 +137,28 @@ export function PayShellPage() {
 
   if (raw === null) return <Loading label="Loading…" />;
   if (!target) return <Message title="Pay link not found" body="This link is missing the name to pay." />;
+  // A plain wallet address can always be paid directly, wallet to wallet (no profile or contract needed).
+  if (isAddress(target) && (!cfg.hub || q.data?.kind === "inactive")) return <DirectPayPage address={getAddress(target)} />;
   if (!cfg.hub) return <PaymentsOpeningSoon what={`${target}'s pay link`} />;
   if (q.isPending) return <Loading label={`Looking up ${target}…`} />;
   if (q.isError) return <Message title="Profile unavailable" body="Can't reach the chain right now. Please try again in a moment." />;
   if (q.data.kind === "inactive") return <Message title={NOT_ACTIVATED_MESSAGE} body="Profiles are opt-in. Ask them to activate theirs on the Profile page, then reload this link." />;
   return <PayTargetView target={q.data.target} upi={q.data.upi} />;
+}
+
+function DirectPayPage({ address }: { address: Address }) {
+  return (
+    <div className="mx-auto max-w-xl space-y-5">
+      <Card>
+        <p className="text-[13px] font-medium text-mist-400">Pay a wallet</p>
+        <h1 className="mt-1 break-all font-mono text-base font-semibold text-mist-50">{address}</h1>
+        <p className="mt-2 text-sm text-mist-400">This address has no Anchorium Pulse profile. You can still pay it directly from your wallet.</p>
+      </Card>
+      <Card className="@container space-y-5">
+        <FiatAssetBar />
+        <DirectPayForm initialTo={address} />
+        <RiskNote compact tax />
+      </Card>
+    </div>
+  );
 }

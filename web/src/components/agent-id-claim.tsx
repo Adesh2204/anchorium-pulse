@@ -58,7 +58,7 @@ function OfficialClaim() {
     <div className="space-y-4 rounded-xl border border-white/[0.08] bg-ink-950 p-4 text-sm text-mist-300" data-testid="get-agent-id">
       <div>
         <p className="text-[15px] font-semibold text-mist-50">Get your .ai Agent ID</p>
-        <p className="mt-1">This wallet doesn&apos;t hold an Agent ID yet. Every payment here is between two Agent ID holders, so you need one first.</p>
+        <p className="mt-1">This wallet doesn&apos;t hold an Agent ID yet. It can already send direct wallet payments from Instant Pay. Escrow, split bills, trust scores and a .ai name need an Agent ID.</p>
       </div>
       <ol className="space-y-2.5">
         {CLAIM_STEPS.map((step, i) => (

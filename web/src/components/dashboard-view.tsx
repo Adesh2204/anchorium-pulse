@@ -213,7 +213,7 @@ export function DashboardView({ session }: { session: Session | null }) {
         ) : self.isError ? (
           <Card className="text-sm text-mist-300">Couldn&apos;t read your account from the network. Check your connection; it retries automatically.</Card>
         ) : !holder ? (
-          <StepCard step={2} title="Get your .ai Agent ID" body="Every payer and payee holds a free, verified Agent ID. Once you have it, come back here.">
+          <StepCard step={2} title="Pay anyone from this wallet now" body="Instant Pay below sends BNB or USDT straight to any wallet address. A free .ai Agent ID adds escrow, split bills, a trust score and a name people can pay.">
             <GetAgentIdCard />
           </StepCard>
         ) : !active ? (

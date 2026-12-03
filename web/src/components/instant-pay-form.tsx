@@ -15,12 +15,14 @@ import {
   useMe,
   useQuote,
   useRecipient,
+  useSelfAccount,
   useTxRunner,
   type Quote,
   type RecipientState,
 } from "@/lib/hooks";
 import { hubCalldata, valueFor, withApproval, type TxStep } from "@/lib/hub-calls";
 import { useApp } from "./app-context";
+import { DirectPayForm } from "./direct-pay-form";
 import { ActionGate, AmountField, MemoField, QuoteLine, RecipientField, NetworkFeeLine } from "./form-parts";
 import { usePrefs } from "./prefs";
 import { ReceiptModal, type ReceiptInfo } from "./receipt-modal";
@@ -53,6 +55,10 @@ export function InstantPayForm({
   const amount = fixed ? minorToDecimalString(fixed.amountMinor) : amountInput;
   const memo = fixed ? fixed.memo : memoInput;
   const [receipt, setReceipt] = useState<ReceiptInfo | null>(null);
+  const self = useSelfAccount();
+  const [forceDirect, setForceDirect] = useState(false);
+  // A wallet without an Agent ID (Brave, MetaMask…) can't call the hub, so it pays wallet to wallet instead.
+  const nonHolder = me.isConnected && !me.wrongChain && (!cfg.hub || self.data?.holder === false);
   const looked = useRecipient(fixedRecipient ? "" : to);
   const recipient: RecipientState = fixedRecipient
     ? { status: "ok", address: fixedRecipient.address, handle: fixedRecipient.handle, active: true, trust: fixedRecipient.trust, escrowsCompleted: 0 }
@@ -131,12 +137,43 @@ export function InstantPayForm({
     }
   }
 
+  if (nonHolder || forceDirect) {
+    return (
+      <DirectPayForm
+        fixedRecipient={fixedRecipient ? { address: fixedRecipient.address, label: fixedRecipient.handle ? `${fixedRecipient.handle}.ai` : shortAddress(fixedRecipient.address) } : undefined}
+        fixed={fixed}
+        initialTo={to}
+        onPaid={onPaid}
+        intro={
+          nonHolder ? (
+            <p className="rounded-lg bg-white/[0.03] p-3 text-[13px] leading-relaxed text-mist-300" data-testid="direct-intro">
+              This wallet pays <b className="font-semibold text-mist-100">directly, wallet to wallet</b>. Wallets with an Agent ID also get escrow, split bills and
+              trust scores.{" "}
+              <a href="/start#agent" className="text-pulse-300 underline underline-offset-2">
+                Get an Agent ID
+              </a>
+            </p>
+          ) : (
+            <button type="button" className="text-[13px] text-pulse-300 underline underline-offset-2" onClick={() => setForceDirect(false)}>
+              Back to Agent ID payment
+            </button>
+          )
+        }
+      />
+    );
+  }
+
   // Token payments are two transactions (an exact-amount approval, then the payment); the button says so.
   const amountText = minor ? ` ${formatFiatMinor(minor, fiat)}` : "";
   const payLabel = asset === "NATIVE" ? `Pay${amountText}` : `Approve, then pay${amountText}`;
   return (
     <div className="space-y-5">
       {fixedRecipient ? null : <RecipientField id="pay-to" value={to} onChange={setTo} state={recipient} />}
+      {!fixedRecipient && recipient.status === "inactive" ? (
+        <button type="button" className="-mt-3 text-[13px] text-pulse-300 underline underline-offset-2" onClick={() => setForceDirect(true)} data-testid="pay-direct-instead">
+          Pay their wallet address directly instead
+        </button>
+      ) : null}
       {fixed ? (
         <QuoteLine quote={minor ? quote.data : undefined} isFetching={quote.isFetching} error={minor ? quote.error : null} />
       ) : (
