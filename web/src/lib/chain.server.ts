@@ -1,23 +1,34 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createPublicClient, fallback, getAddress, http, isAddress, type Address, type PublicClient } from "viem";
 import { agentPayHubAbi } from "./abi";
 import { agentIdAbi } from "./agent-id-abi";
 import { chainFromConfig } from "./chains";
 import type { AppConfig } from "./config-types";
 
-const clients = new Map<string, PublicClient>();
+// One client per request on the Worker: viem keeps promises inside a client (JSON-RPC batches, request de-duplication,
+// the block-number cache), and Workers drop a promise that outlives the request that created it. The Worker runs each
+// request inside runWithClientScope(); outside one (Node scripts, tests) the client is shared.
+const shared = new Map<string, PublicClient>();
+const scope = new AsyncLocalStorage<Map<string, PublicClient>>();
 
-/** Cached viem public client for the configured chain (JSON-RPC batching on). */
+/** Runs `fn` with its own set of RPC clients (one Worker request or cron run). */
+export function runWithClientScope<T>(fn: () => T): T {
+  return scope.run(new Map(), fn);
+}
+
+/** viem public client for the configured chain (JSON-RPC batching on). */
 export function getPublicClient(cfg: AppConfig): PublicClient {
   const urls = cfg.rpcUrls?.length ? cfg.rpcUrls : [cfg.rpcUrl];
   const key = `${cfg.chainId}:${urls.join(",")}`;
-  let client = clients.get(key);
+  const bucket = scope.getStore() ?? shared;
+  let client = bucket.get(key);
   if (!client) {
     client = createPublicClient({
       chain: chainFromConfig(cfg),
       // Primary first, then public fallbacks: one RPC timing out never fails a request on its own.
       transport: fallback(urls.map((url) => http(url, { batch: { batchSize: 50 }, timeout: 8_000, retryCount: 1 }))),
     }) as PublicClient;
-    clients.set(key, client);
+    bucket.set(key, client);
   }
   return client;
 }

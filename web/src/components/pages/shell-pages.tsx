@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Clock, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import Link from "next/link";
 import { getAddress, isAddress, zeroAddress, type Address } from "viem";
 import { useApp } from "@/components/app-context";
@@ -46,21 +46,23 @@ export function Message({ title, body }: { title: string; body: string }) {
   );
 }
 
+/** Before the AgentPayHub contract is on-chain: say so plainly and offer what works now (a direct wallet payment). */
 export function PaymentsOpeningSoon({ what }: { what: string }) {
   return (
-    <Card className="mx-auto max-w-xl text-center">
-      <span className="mx-auto grid size-11 place-items-center rounded-2xl bg-pulse-400/[0.12] text-pulse-200">
-        <Clock className="size-5" aria-hidden />
-      </span>
-      <h1 className="mt-3 text-lg font-semibold text-mist-50">Payments open very soon</h1>
-      <p className="mt-2 text-sm text-mist-400">{what} will work here as soon as payments open on BNB Smart Chain. You can sign in and set up your profile now.</p>
-      <Link
-        href="/login?callbackUrl=/dashboard"
-        className="mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-pulse-400 px-5 text-sm font-semibold text-ink-950 transition-colors hover:bg-pulse-300"
-      >
-        Sign in
-      </Link>
-    </Card>
+    <div className="mx-auto max-w-xl space-y-5">
+      <Card>
+        <h1 className="text-lg font-semibold text-mist-50">Pay with a wallet address</h1>
+        <p className="mt-2 text-sm text-mist-400">
+          {what} uses the AgentPayHub contract, which isn&apos;t deployed on BNB Smart Chain yet. You can still pay anyone right now, straight from your
+          wallet: enter their 0x wallet address below.
+        </p>
+      </Card>
+      <Card className="@container space-y-5">
+        <FiatAssetBar />
+        <DirectPayForm />
+        <RiskNote compact tax />
+      </Card>
+    </div>
   );
 }
 

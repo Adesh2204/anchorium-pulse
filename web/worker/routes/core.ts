@@ -125,7 +125,7 @@ async function funnelCounts(chainId: number, team: Set<string>): Promise<Record<
 core.get("/api/stats", async () => {
   const cfg = getAppConfig();
   const headers = { "Cache-Control": "public, max-age=5" };
-  if (!cfg.hub) return json({ ok: false, launched: false, error: "Payments open very soon" }, 200, headers);
+  if (!cfg.hub) return json({ ok: false, launched: false, error: "The AgentPayHub contract isn't deployed yet." }, 200, headers);
   try {
     const body = await cached(`stats:${cfg.hub}`, 5_000, async () => {
       const [onchainUsers, totalActions, totalUsdVolumeE8] = await getPublicClient(cfg).readContract({ address: cfg.hub!, abi: agentPayHubAbi, functionName: "stats" });
@@ -240,7 +240,7 @@ core.get("/api/resolve/:name", async (c) => {
   const handle = decodeURIComponent(c.req.param("name")).trim().replace(/^@/, "");
   if (!/^[a-z0-9-]{1,63}(\.ai)?$/i.test(handle)) return bad("Use an Agent ID name like <their-name>.ai");
   const cfg = getAppConfig();
-  if (!cfg.hub) return json({ ok: false, launched: false, error: "Payments open very soon" }, 404, NO_STORE);
+  if (!cfg.hub) return json({ ok: false, launched: false, error: "The AgentPayHub contract isn't deployed yet." }, 404, NO_STORE);
   try {
     const p = await cached(`resolve:${handle.toLowerCase()}`, 15_000, () => resolveOptedIn(cfg, handle));
     if (!p) return json({ ok: false, error: "Not found, or this Agent ID hasn't turned on payments." }, 404, { "Cache-Control": "public, max-age=15" });
@@ -256,7 +256,7 @@ core.get("/api/reverse/:address", async (c) => {
   const address = c.req.param("address");
   if (!isAddress(address)) return bad("Not a wallet address");
   const cfg = getAppConfig();
-  if (!cfg.hub) return json({ ok: false, launched: false, error: "Payments open very soon" }, 404, NO_STORE);
+  if (!cfg.hub) return json({ ok: false, launched: false, error: "The AgentPayHub contract isn't deployed yet." }, 404, NO_STORE);
   try {
     const p = await readPublicProfile(cfg, getAddress(address));
     if (!p.active || !p.handle) return json({ ok: false, error: "Not found" }, 404, { "Cache-Control": "public, max-age=15" });
@@ -367,7 +367,7 @@ core.post("/api/testers", async (c) => {
   const parsed = TesterBody.safeParse(await readJsonBody(c.req.raw));
   if (!parsed.success) return bad("Tick the consent box and enter your .ai name.");
   const cfg = getAppConfig();
-  if (!cfg.hub) return bad("Payments open very soon. You can join the wall after launch.", 409);
+  if (!cfg.hub) return bad("The wall needs the AgentPayHub contract, which isn't deployed yet.", 409);
   const handle = parsed.data.name.toLowerCase().replace(/\.ai$/, "");
   const profile = await resolveOptedIn(cfg, handle).catch(() => null);
   if (!profile) return bad("That name hasn't turned on payments yet. Activate your profile first.", 404);

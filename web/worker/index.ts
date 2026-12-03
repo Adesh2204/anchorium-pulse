@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { setBindings, type Bindings } from "@/lib/bindings.server";
 import { getAppConfig } from "@/lib/config.server";
 import { json } from "@/lib/guard.server";
+import { runWithClientScope } from "@/lib/chain.server";
 import { catchUp } from "@/lib/indexer.server";
 import { nonceRoute, oauthCallbackRoute, oauthStartRoute, sessionRoute, signoutRoute, walletRoute } from "./auth";
 import type { Env } from "./env";
@@ -97,14 +98,14 @@ app.get("*", async (c) => {
 });
 
 export default {
-  fetch: app.fetch,
+  fetch: (req: Request, env: Bindings, ctx: unknown) => runWithClientScope(() => app.fetch(req, env, ctx as never)),
   /** Cron Trigger (every minute): advances the event index a few block ranges at a time. */
   async scheduled(_event: unknown, env: Bindings, ctx: { waitUntil(p: Promise<unknown>): void }) {
     setBindings(env);
     const cfg = getAppConfig();
     if (!cfg.hub) return;
     ctx.waitUntil(
-      catchUp(cfg, 4).then(
+      runWithClientScope(() => catchUp(cfg, 4)).then(
         (s) => console.log(`[indexer] block ${s.lastIndexedBlock} lag ${s.lagBlocks ?? "?"}${s.error ? ` error ${s.error}` : ""}`),
         (e: unknown) => console.error("[indexer]", (e as Error).message),
       ),

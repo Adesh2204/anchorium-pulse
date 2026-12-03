@@ -44,7 +44,7 @@ export function PulseNotes({ className }: { className?: string }) {
       <ul className="mt-1 divide-y divide-white/[0.06]">
         <Row
           name="AgentPayHub"
-          detail={cfg.hub ? <span className="font-mono text-xs">{shortAddress(cfg.hub)}</span> : "Payments open very soon"}
+          detail={cfg.hub ? <span className="font-mono text-xs">{shortAddress(cfg.hub)}</span> : "Not deployed yet"}
           action={
             !cfg.hub ? null : (
               <span className="flex shrink-0 items-center">

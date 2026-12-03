@@ -68,7 +68,7 @@ buildEnv.APP_COMMIT = commit;
 
 const run = (cmd) => execSync(cmd, { stdio: "inherit", env: buildEnv });
 
-console.log(`cf-deploy: building pages (hub ${vars.NEXT_PUBLIC_HUB_ADDRESS || "not set: payments open very soon"}, commit ${commit})`);
+console.log(`cf-deploy: building pages (hub ${vars.NEXT_PUBLIC_HUB_ADDRESS || "not set: direct wallet payments only"}, commit ${commit})`);
 rmSync("out", { recursive: true, force: true });
 run("npx next build");
 

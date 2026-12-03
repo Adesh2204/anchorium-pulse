@@ -148,7 +148,7 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
  * name on-chain, like a UPI QR code anyone can make for a UPI ID. A wallet sign-in defaults `to` to itself.
  */
 export async function createLink(cfg: AppConfig, creator: Creator, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payments open very soon. Payment links work as soon as they do.");
+  if (!cfg.hub) return fail(409, "Payment links need the AgentPayHub contract, which isn't deployed yet. Pay a wallet address directly instead.");
   const fiat = raw.fiat;
   if (!isFiat(fiat)) return fail(400, "Pick ₹, $ or €.");
   const minor = typeof raw.amountMinor === "string" && /^\d{1,12}$/.test(raw.amountMinor) ? BigInt(raw.amountMinor) : null;
@@ -370,7 +370,7 @@ async function syncOrder(cfg: AppConfig, o: OrderRow, force = false): Promise<Or
 
 /** POST /api/orders {linkId, buyerName} → a new OPEN order and the buyer's private key (shown once). */
 export async function createOrder(cfg: AppConfig, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payments open very soon.");
+  if (!cfg.hub) return fail(409, "This needs the AgentPayHub contract, which isn't deployed yet.");
   const linkId = typeof raw.linkId === "string" ? raw.linkId : "";
   const l = await loadLink(linkId);
   if (!l || !linkOpen(l)) return fail(404, "This payment link is closed or doesn't exist.");
@@ -458,7 +458,7 @@ export async function listDesk(cfg: AppConfig, sponsor: Address | null): Promise
  * minutes so two sponsors don't lock the same order. Optional: agents lock directly and report the escrow.
  */
 export async function acceptOrder(cfg: AppConfig, id: string, wallet: Address): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payments open very soon.");
+  if (!cfg.hub) return fail(409, "This needs the AgentPayHub contract, which isn't deployed yet.");
   const holder = await isHolder(cfg, wallet).catch(() => null);
   if (holder === null) return chainDown();
   if (!holder) return fail(403, "Only verified Agent ID holders can sponsor orders.");
@@ -494,7 +494,7 @@ export async function unacceptOrder(cfg: AppConfig, id: string, wallet: Address)
  * escrow's payer. Only then is the order ESCROW_LOCKED and the guest shown the UPI ID.
  */
 export async function bindEscrow(cfg: AppConfig, id: string, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payments open very soon.");
+  if (!cfg.hub) return fail(409, "This needs the AgentPayHub contract, which isn't deployed yet.");
   const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash.trim()) ? (raw.txHash.trim() as Hex) : null;
   const vpa = typeof raw.vpa === "string" && isValidVpa(raw.vpa) ? normaliseVpa(raw.vpa) : null;
   const upiName = typeof raw.upiName === "string" && isValidUpiName(raw.upiName) ? raw.upiName.trim() : null;
@@ -580,7 +580,7 @@ export async function bindEscrow(cfg: AppConfig, id: string, raw: Record<string,
 
 /** POST /api/orders/:id/confirm-release {txHash}. No sign-in: completes the order once EscrowReleased is on-chain. */
 export async function confirmRelease(cfg: AppConfig, id: string, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payments open very soon.");
+  if (!cfg.hub) return fail(409, "This needs the AgentPayHub contract, which isn't deployed yet.");
   const txHash = typeof raw.txHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(raw.txHash.trim()) ? (raw.txHash.trim() as Hex) : null;
   if (!txHash) return fail(400, "txHash must be the release transaction hash.");
   const o = await loadOrder(id);

@@ -47,7 +47,7 @@ function isLocalRpc(url: string | undefined): boolean {
  *
  * - Pages read it at BUILD time (the static export bakes it into the HTML), the API Worker at request time. Both get
  *   the same values from web/wrangler.jsonc `vars` (scripts/cf-deploy.mjs builds with them).
- * - Without NEXT_PUBLIC_HUB_ADDRESS every on-chain button says "Payments open very soon".
+ * - Without NEXT_PUBLIC_HUB_ADDRESS hub buttons say the contract is needed and Instant Pay pays wallets directly.
  * - Pointing NEXT_PUBLIC_RPC_URL at 127.0.0.1 runs the same app against a local mainnet fork (docs/LAUNCH_DAY.md).
  */
 export function getAppConfig(): AppConfig {

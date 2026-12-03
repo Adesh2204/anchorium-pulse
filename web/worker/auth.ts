@@ -38,17 +38,18 @@ export function enabledOAuthProviders(): OAuthProviderId[] {
 // ---------- signing ----------
 
 const enc = new TextEncoder();
-let keyPromise: Promise<CryptoKey> | null = null;
+// The resolved key is cached, never the promise: Workers drop a promise that outlives the request that created it.
+let key: CryptoKey | null = null;
 let keyFor = "";
 
-function hmacKey(): Promise<CryptoKey> {
+async function hmacKey(): Promise<CryptoKey> {
   const secret = env("AUTH_SECRET");
   if (!secret) throw new Error("AUTH_SECRET is not set");
-  if (!keyPromise || keyFor !== secret) {
+  if (!key || keyFor !== secret) {
+    key = await crypto.subtle.importKey("raw", enc.encode(`anchorium-pulse/session/v1:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
     keyFor = secret;
-    keyPromise = crypto.subtle.importKey("raw", enc.encode(`anchorium-pulse/session/v1:${secret}`), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
   }
-  return keyPromise;
+  return key;
 }
 
 function b64url(bytes: Uint8Array): string {

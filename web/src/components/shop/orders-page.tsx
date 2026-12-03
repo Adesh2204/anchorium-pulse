@@ -74,7 +74,7 @@ function CreateLinkForm({ onCreated, walletSignIn }: { onCreated: (l: LinkView) 
             <Plus className="size-5" aria-hidden /> Create payment link
           </>
         ) : (
-          "Payments open very soon"
+          "Needs the AgentPayHub contract"
         )}
       </Button>
       <p className="text-xs text-mist-500">Money from a link can only ever go to that .ai name, on-chain. Anyone paying sees exactly who they pay.</p>
