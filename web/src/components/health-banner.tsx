@@ -13,7 +13,7 @@ export function HealthBanner() {
     message =
       !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local"
         ? "No local deployment found. Start `anvil`, then run ./contracts/script/local-dev.sh"
-        : "Payments open very soon. You can sign in and set up your profile now.";
+        : "Direct wallet payments are live: send BNB or USDT to any wallet. Escrow, split bills, payment links and Guest Checkout need the AgentPayHub contract, which isn't deployed yet.";
   } else if (health.data && !health.data.reachable) {
     message = !(process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") && cfg.mode === "local" ? `Local chain offline. Start it with \`anvil\` (${cfg.rpcUrl}).` : "Can't reach the network right now. We're retrying on a backup connection.";
   } else if (health.data && !health.data.hubDeployed) {

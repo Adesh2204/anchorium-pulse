@@ -310,9 +310,12 @@ export function ActionGate({ children }: { children: ReactNode }) {
   if (!cfg.hub && ((process.env.NEXT_PUBLIC_CHAIN_MODE === "mainnet") || cfg.mode !== "local")) {
     // Before the contract is set on a deployed build: nothing to send to yet.
     return (
-      <Button size="lg" className="w-full" disabled>
-        Payments open very soon
-      </Button>
+      <div className="space-y-1.5">
+        <Button size="lg" className="w-full" disabled>
+          Needs the AgentPayHub contract
+        </Button>
+        <p className="text-xs text-mist-500">The contract isn&apos;t deployed yet. Instant Pay works now: it pays any wallet directly.</p>
+      </div>
     );
   }
   if (!cfg.hub || (health.data && (!health.data.reachable || !health.data.hubDeployed))) {

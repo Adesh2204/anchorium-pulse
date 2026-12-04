@@ -155,12 +155,12 @@ const FALLBACK_USD: Partial<Record<Coin, number>> = (process.env.NEXT_PUBLIC_CHA
 
 type Spot = { usd: Partial<Record<Coin, number>>; source: Partial<Record<Coin, string>>; fetchedAt: number };
 let spotCache: Spot | null = null;
-let spotInFlight: Promise<Spot> | null = null;
 
 /** Live USD spot prices for all seven coins: CoinGecko, then Coinbase for anything missing. Cached 60 s. */
 export async function getSpotPrices(): Promise<Spot> {
   if (spotCache && Date.now() - spotCache.fetchedAt < TTL_MS) return spotCache;
-  spotInFlight ??= (async () => {
+  // No shared in-flight promise across requests (Workers drop those); each request loads on a cache miss.
+  {
     const usd: Spot["usd"] = {};
     const source: Spot["source"] = {};
     try {
@@ -195,10 +195,7 @@ export async function getSpotPrices(): Promise<Spot> {
     }
     spotCache = { usd, source, fetchedAt: Date.now() };
     return spotCache;
-  })().finally(() => {
-    spotInFlight = null;
-  });
-  return spotInFlight;
+  }
 }
 
 export type CoinPrice = {

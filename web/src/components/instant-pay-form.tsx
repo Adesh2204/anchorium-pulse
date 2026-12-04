@@ -137,7 +137,8 @@ export function InstantPayForm({
     }
   }
 
-  if (nonHolder || forceDirect) {
+  // Without the contract, every wallet pays directly (the form itself asks to connect).
+  if (!cfg.hub || nonHolder || forceDirect) {
     return (
       <DirectPayForm
         fixedRecipient={fixedRecipient ? { address: fixedRecipient.address, label: fixedRecipient.handle ? `${fixedRecipient.handle}.ai` : shortAddress(fixedRecipient.address) } : undefined}
@@ -145,7 +146,7 @@ export function InstantPayForm({
         initialTo={to}
         onPaid={onPaid}
         intro={
-          nonHolder ? (
+          !cfg.hub ? null : nonHolder ? (
             <p className="rounded-lg bg-white/[0.03] p-3 text-[13px] leading-relaxed text-mist-300" data-testid="direct-intro">
               This wallet pays <b className="font-semibold text-mist-100">directly, wallet to wallet</b>. Wallets with an Agent ID also get escrow, split bills and
               trust scores.{" "}
