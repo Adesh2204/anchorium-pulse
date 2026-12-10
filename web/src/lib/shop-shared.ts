@@ -110,6 +110,8 @@ export type LinkView = {
   guestCheckout: { amountInrPaise: string; capInr: number } | null;
   /** Card payments through Stripe Checkout are switched on for this deployment (any country, payer's own currency). */
   card: boolean;
+  /** "test" while the deployment uses Stripe test keys: the page shows the 4242 test card. */
+  cardMode: "test" | "live" | null;
 };
 
 /** A paid card payment of a link, as GET /api/links/:id/card-payments returns it. No names, only the country. */

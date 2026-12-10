@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { db } from "@/lib/bindings.server";
 import { bad, json, rateLimit, tooMany } from "@/lib/guard.server";
 import { LINK_ID_RE } from "@/lib/shop-shared";
-import { createCardCheckout, handleStripeEvent, stripeEnabled, verifyStripeSignature } from "@/lib/stripe.server";
+import { cardSessionStatus, createCardCheckout, handleStripeEvent, stripeEnabled, verifyStripeSignature } from "@/lib/stripe.server";
 import type { Env } from "../env";
 
 /** Card payments on payment links through Stripe Checkout, and the Stripe webhook. Logic in lib/stripe.server.ts. */
@@ -56,4 +56,14 @@ stripe.get("/api/links/:id/card-payments", async (c) => {
     .bind(id)
     .all();
   return json({ ok: true, enabled: stripeEnabled(), payments: r.results });
+});
+
+/** GET /api/stripe/session/:id → pending / paid / failed for the payer's return page (no personal data). */
+stripe.get("/api/stripe/session/:id", async (c) => {
+  if (!(await rateLimit(c.req.raw, "stripe-session", "read"))) return tooMany();
+  const id = c.req.param("id");
+  if (!/^cs_(test|live)_[A-Za-z0-9]{10,200}$/.test(id)) return bad("Unknown card payment.", 404);
+  const s = await cardSessionStatus(id);
+  if (!s) return bad("Unknown card payment.", 404);
+  return json({ ok: true, session: s });
 });

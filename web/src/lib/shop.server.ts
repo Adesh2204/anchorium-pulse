@@ -22,12 +22,13 @@ import {
   parseOrderMemo,
   SPONSOR_ESCROW_HOURS,
   sponsorCommitment,
+  type CardPaymentView,
   type LinkView,
   type OrderAccess,
   type OrderStatus,
   type OrderView,
 } from "./shop-shared";
-import { stripeEnabled } from "./stripe.server";
+import { stripeEnabled, stripeMode } from "./stripe.server";
 import { isValidUpiName, isValidVpa, normaliseVpa, UPI_REF_RE } from "./upi";
 import { getUpiPayee } from "./upi.server";
 
@@ -141,6 +142,7 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
     upi,
     guestCheckout,
     card: stripeEnabled(),
+    cardMode: stripeMode(),
   };
 }
 
@@ -150,7 +152,6 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
  * name on-chain, like a UPI QR code anyone can make for a UPI ID. A wallet sign-in defaults `to` to itself.
  */
 export async function createLink(cfg: AppConfig, creator: Creator, raw: Record<string, unknown>): Promise<ApiResult> {
-  if (!cfg.hub) return fail(409, "Payment links need the AgentPayHub contract, which isn't deployed yet. Pay a wallet address directly instead.");
   const fiat = raw.fiat;
   if (!isFiat(fiat)) return fail(400, "Pick ₹, $ or €.");
   const minor = typeof raw.amountMinor === "string" && /^\d{1,12}$/.test(raw.amountMinor) ? BigInt(raw.amountMinor) : null;
@@ -162,13 +163,21 @@ export async function createLink(cfg: AppConfig, creator: Creator, raw: Record<s
   const to = typeof raw.to === "string" && raw.to.trim() ? raw.to.trim() : (creator.wallet ?? "");
   if (!to) return fail(400, "Enter the .ai name that gets paid, like yourname.ai.");
 
-  let profile;
-  try {
-    profile = await resolveOptedIn(cfg, to);
-  } catch {
-    return chainDown();
+  let profile: { address: Address; handle: string | null } | null;
+  if (cfg.hub) {
+    try {
+      profile = await resolveOptedIn(cfg, to);
+    } catch {
+      return chainDown();
+    }
+    if (!profile) return fail(404, `${to} hasn't turned on payments. Activate the profile first (Profile page, or ask your agent).`);
+  } else {
+    // Before the hub is on-chain a link pays a wallet address directly (wallet transfer, card via Stripe, or UPI).
+    // The .ai name is shown when the address holds an Agent ID; it is never required.
+    if (!isAddress(to) || to.toLowerCase() === zeroAddress) return fail(400, "Enter the 0x wallet address that gets paid (.ai names work once the AgentPayHub contract is live).");
+    const address = getAddress(to);
+    profile = { address, handle: await handleOf(cfg, address) };
   }
-  if (!profile) return fail(404, `${to} hasn't turned on payments. Activate the profile first (Profile page, or ask your agent).`);
   const open = await db()
     .prepare("SELECT count(*) AS n FROM pay_links WHERE creator_sub = ?1 AND status = 'open'")
     .bind(creator.sub)
@@ -623,9 +632,18 @@ export async function myLinks(cfg: AppConfig, creator: Creator): Promise<ApiResu
         .bind(...ids)
         .all<OrderRow>()
     : { results: [] as OrderRow[] };
+  const cards = ids.length
+    ? await db()
+        .prepare(
+          `SELECT session_id, link_id, amount_minor, currency, presentment_minor, presentment_currency, payer_country, status, updated_at FROM card_payments WHERE status = 'paid' AND link_id IN (${ids.map((_, i) => `?${i + 1}`).join(",")}) ORDER BY updated_at DESC LIMIT 100`,
+        )
+        .bind(...ids)
+        .all<CardPaymentView & { link_id: string }>()
+    : { results: [] as (CardPaymentView & { link_id: string })[] };
   return ok({
     links: await Promise.all(links.results.map((l) => linkView(cfg, l, false))),
     orders: orders.results.map((o) => toView(o, "seller")),
+    cardPayments: cards.results,
   });
 }
 

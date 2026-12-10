@@ -292,6 +292,10 @@ export function LandingView() {
               </p>
               <div className="l-in mt-8 flex flex-wrap items-center gap-x-6 gap-y-4" style={{ "--d": "1s" } as CSSProperties}>
                 <PrimaryCta>Try now</PrimaryCta>
+                <a href="/l/demologo99" className="group inline-flex items-center gap-2 text-[15px] font-medium text-mist-100 transition-colors hover:text-mist-50">
+                  Pay a demo link by card
+                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
+                </a>
                 <a href="#how" className="group inline-flex items-center gap-2 text-[15px] font-medium text-mist-100 transition-colors hover:text-mist-50">
                   See how it works
                   <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
