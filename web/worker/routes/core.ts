@@ -12,6 +12,7 @@ import { indexState, publicActivity, queryEvents, uniqueUsers } from "@/lib/inde
 import { estimateActionGas, type GasAction } from "@/lib/pricing.server";
 import { buildQuote } from "@/lib/quote.server";
 import { loadReceipt } from "@/lib/receipt.server";
+import { stripeEnabled } from "@/lib/stripe.server";
 import { cached } from "../cache";
 import type { Env } from "../env";
 
@@ -95,6 +96,8 @@ core.get("/api/health", async () => {
       db: database,
       indexer,
       missingConfig,
+      // Optional: card payments on payment links. Reported, never part of `ok`.
+      stripe: { enabled: stripeEnabled(), mode: (process.env["STRIPE_SECRET_KEY"] ?? "").startsWith("sk_live_") ? "live" : "test" },
       tookMs: Date.now() - started,
       time: new Date().toISOString(),
     },

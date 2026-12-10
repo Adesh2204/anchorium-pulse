@@ -43,6 +43,52 @@ payment links between verified Agent IDs on BNB Smart Chain, even for people wit
 
 The same flows passed through the real UI on a mainnet fork: [docs/evidence/fork](docs/evidence/fork/README.md).
 
+## Demo in 3 minutes (Stripe test mode, no wallet needed)
+
+Card payments run on **Stripe test mode**: no real money moves. Use these
+[Stripe test cards](https://docs.stripe.com/testing) with any future expiry, any CVC and any postcode:
+
+| Card | Result |
+|---|---|
+| `4242 4242 4242 4242` | Succeeds |
+| `4000 0027 6000 3184` | Asks for 3D Secure, then succeeds |
+| `4000 0000 0000 9995` | Declined (insufficient funds) |
+
+**Walkthrough (judges can follow it alone):**
+
+1. **Open a seeded demo link:** [/l/demologo99](https://anchorium-pulse.anchorium-pulse-web.workers.dev/l/demologo99)
+   (₹499), [/l/demodinner](https://anchorium-pulse.anchorium-pulse-web.workers.dev/l/demodinner) ($12) or
+   [/l/democoach5](https://anchorium-pulse.anchorium-pulse-web.workers.dev/l/democoach5) (€25). The landing page's
+   "Pay a demo link by card" button opens the first one.
+2. **Pay by card:** *Pay ₹499 by card* → Stripe Checkout (hosted, PCI handled by Stripe) → card `4242 4242 4242 4242`,
+   any name and billing address. Stripe offers the payer's local currency (Adaptive Pricing).
+3. **Back on the link:** the page waits for the server to confirm ("Waiting for Stripe…" → **✓ Paid by card** with the
+   payer's country) and the link's counter goes up. The browser redirect proves nothing: only Stripe's signed webhook
+   (or a server-side read of the Checkout Session with our secret key) marks a payment paid.
+4. **Request money yourself:** sign in (Google, GitHub or wallet) → **Orders** → *Request money*: paid to your 0x wallet
+   address (or `.ai` name once the hub is live), amount in ₹/$/€ → *Create payment link* → copy, share or show the QR.
+5. **Watch it land:** pay your own link in a private window with a test card. **Orders → Card payments** lists it with the
+   amount, the currency the payer saw and their country. Try `4000 0000 0000 9995` to see a decline handled by Stripe.
+6. **Other rails on the same link:** *Wallet* pays the owner directly in BNB or USDT (verified on-chain before the
+   counter moves); *UPI* appears when the owner added a UPI ID on their Profile.
+7. **Agents:** `/agents` has copy-paste `baw` commands and the downloadable `SKILL.md`.
+
+### How the Stripe integration works
+
+| Piece | Where |
+|---|---|
+| `POST /api/links/:id/card` creates a Checkout Session (inline `price_data`, billing address + export description for an Indian Stripe account, Adaptive Pricing) and stores it as `pending` | `web/worker/routes/stripe.ts`, `web/src/lib/stripe-core.ts` |
+| `POST /api/stripe/webhook` verifies `Stripe-Signature` (HMAC-SHA256, 5 min tolerance, constant-time compare) and applies `checkout.session.completed / async_payment_succeeded / async_payment_failed / expired` idempotently (a replay can't count twice; a late failure can't undo a payment) | same |
+| `GET /api/stripe/session/:id` gives the return page `pending / paid / failed`; if the webhook is late it re-reads the session from Stripe server-side | `web/src/lib/stripe.server.ts` |
+| D1 table `card_payments` keeps the amount, currencies and billing country only: never names, emails or card data | `web/migrations/0004_stripe.sql` |
+| No Stripe SDK: plain `fetch` keeps the Worker small on Workers Free | |
+
+Setup for a new deployment: `wrangler secret put STRIPE_SECRET_KEY` (`sk_test_…`), add a webhook endpoint for
+`<SITE_URL>/api/stripe/webhook` with the four events above, `wrangler secret put STRIPE_WEBHOOK_SECRET` (`whsec_…`),
+then `npm run deploy` (applies migration 0004). Seed the demo links with
+`npx wrangler d1 execute anchorium-pulse --remote --file scripts/seed-demo.sql`. `/api/health` reports
+`stripe: {enabled, mode}`. Locally: `stripe listen --forward-to localhost:8787/api/stripe/webhook` prints the `whsec_`.
+
 ## What it does
 
 | | |
@@ -50,7 +96,7 @@ The same flows passed through the real UI on a mainnet fork: [docs/evidence/fork
 | **Instant Pay** | Pay a `.ai` name in ₹ / $ / €, settled in BNB or USDT. The fiat amount is stored on-chain as the receipt label; a shareable receipt image is drawn in your browser. |
 | **Smart Escrow** | Lock funds until you release them, the payee cancels, or the deadline passes (then anyone refunds you). Each new payer's first release adds +1 to the payee's soulbound **trust score**. |
 | **Split Bill** | One link; 2 to 50 people each pay a share from their own Agent ID. It closes itself when full. |
-| **Payment links** | "Request money" for a fixed amount. Payable with a wallet, by UPI (if you added a UPI ID), or with no wallet. |
+| **Payment links** | "Request money" for a fixed amount. Payable **by card through Stripe Checkout** (any country, payer's own currency), with a wallet, by UPI (if you added a UPI ID), or with no wallet via a sponsor. |
 | **Guest Checkout** | No wallet? A verified Agent ID **sponsor** locks the amount in escrow for the seller; you pay the sponsor by UPI; the sponsor releases. Capped at ₹2,000. |
 | **UPI direct** | Opt in with your UPI ID and your pay page gets a UPI tab (intent link + QR), marked "confirmed by payer" and never counted as on-chain. |
 | **AI agent CLI** | Every action is one `baw contract-call`. `/agents` has copy-paste commands and the downloadable `SKILL.md`. |
@@ -70,7 +116,8 @@ docs/        LAUNCH_DAY, DEPLOY, RUNBOOK, evidence/
 - **Pages are static files** served by Workers Static Assets: 0 Worker CPU per page view.
 - **The API Worker** (~150 KiB gzip) handles quotes, sign-in (Sign-In with Ethereum, Google, GitHub; HMAC session
   cookie), payment links, guest orders and the Sponsor Desk. Every money step is verified on-chain before the UI moves on.
-- **D1** stores sign-ins, funnel steps, feedback, UPI opt-ins, links and orders. A **Cron Trigger** indexes hub events
+- **Stripe Checkout** takes card payments on payment links; a signed webhook is the only thing that marks them paid.
+- **D1** stores sign-ins, funnel steps, feedback, UPI opt-ins, links, card payments and orders. A **Cron Trigger** indexes hub events
   for activity and team-excluded public stats.
 - Load test on Workers Free: 600 requests at 30 rps, **0 errors, CPU p99 3.5 ms**
   ([measurements](docs/evidence/2026-12-02/ws2/measurements.md)).

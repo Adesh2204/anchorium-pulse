@@ -12,7 +12,7 @@ import { FIAT_META, FIATS, parseFiatMinor, type Fiat } from "@/lib/fiat";
 import { formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session-client";
 import { apiJson, linkUrl, savedGuestOrders } from "@/lib/shop-client";
-import { LINK_EXPIRY_HOURS, LINK_NOTE_MAX, type LinkView, type OrderView } from "@/lib/shop-shared";
+import { LINK_EXPIRY_HOURS, LINK_NOTE_MAX, type CardPaymentView, type LinkView, type OrderView } from "@/lib/shop-shared";
 import { fiatText, inrText, StatusPill, WalletSignInCard } from "./common";
 
 const EXPIRY_LABEL: Record<number, string> = { 0: "Never", 24: "1 day", 72: "3 days", 168: "1 week", 720: "30 days" };
@@ -41,7 +41,7 @@ function CreateLinkForm({ onCreated, walletSignIn }: { onCreated: (l: LinkView) 
       setAmount("");
       setNote("");
       onCreated(r.link);
-      toast({ kind: "success", title: "Payment link ready", body: "Share it: anyone can pay it with a wallet, by UPI or with no wallet at all." });
+      toast({ kind: "success", title: "Payment link ready", body: "Share it: anyone can pay it by card, with a wallet or by UPI." });
     },
     onError: (e) => toast({ kind: "error", title: "Couldn't create the link", body: (e as Error).message }),
   });
@@ -54,9 +54,17 @@ function CreateLinkForm({ onCreated, walletSignIn }: { onCreated: (l: LinkView) 
       <Field
         label="Paid to"
         htmlFor="link-to"
-        hint={walletSignIn ? "Leave empty to use the wallet you signed in with." : "Your .ai name. It must have turned on payments (Profile page, or ask your agent)."}
+        hint={
+          cfg.hub
+            ? walletSignIn
+              ? "Leave empty to use the wallet you signed in with."
+              : "Your .ai name. It must have turned on payments (Profile page, or ask your agent)."
+            : walletSignIn
+              ? "Leave empty to use the wallet you signed in with, or enter another 0x address."
+              : "The 0x wallet address that receives wallet payments. Card payments go to this site's Stripe account."
+        }
       >
-        <input id="link-to" className={inputClass} placeholder={walletSignIn ? "Your wallet (default)" : "yourname.ai"} value={to} onChange={(e) => setTo(e.target.value.trim())} />
+        <input id="link-to" className={inputClass} placeholder={walletSignIn ? "Your wallet (default)" : cfg.hub ? "yourname.ai" : "0x…"} value={to} onChange={(e) => setTo(e.target.value.trim())} />
       </Field>
       <Segmented label="Currency" value={fiat} onChange={setFiat} options={FIATS.map((f) => ({ value: f, label: `${FIAT_META[f].symbol} ${f}` }))} />
       <Field label="Amount" htmlFor="link-amount">
@@ -68,16 +76,10 @@ function CreateLinkForm({ onCreated, walletSignIn }: { onCreated: (l: LinkView) 
       <Field label="Link expires">
         <Segmented label="Link expires" size="sm" value={String(hours)} onChange={(v) => setHours(Number(v))} options={LINK_EXPIRY_HOURS.map((h) => ({ value: String(h), label: EXPIRY_LABEL[h] }))} />
       </Field>
-      <Button size="lg" className="w-full" disabled={!cfg.hub || !minor || minor < 100n || (!walletSignIn && !to)} loading={create.isPending} onClick={() => create.mutate()}>
-        {cfg.hub ? (
-          <>
-            <Plus className="size-5" aria-hidden /> Create payment link
-          </>
-        ) : (
-          "Needs the AgentPayHub contract"
-        )}
+      <Button size="lg" className="w-full" disabled={!minor || minor < 100n || (!walletSignIn && !to)} loading={create.isPending} onClick={() => create.mutate()}>
+        <Plus className="size-5" aria-hidden /> Create payment link
       </Button>
-      <p className="text-xs text-mist-500">Money from a link can only ever go to that .ai name, on-chain. Anyone paying sees exactly who they pay.</p>
+      <p className="text-xs text-mist-500">Wallet payments from a link can only ever go to that address, on-chain. Anyone paying sees exactly who they pay.</p>
     </Card>
   );
 }
@@ -100,7 +102,7 @@ function LinkRow({ link, origin, onClose }: { link: LinkView; origin: string; on
         <Pill tone={link.status === "open" ? "pulse" : "neutral"}>{link.status === "open" ? "Open" : "Closed"}</Pill>
       </div>
       <p className="text-xs text-mist-500">
-        Paid {link.paidCount} time{link.paidCount === 1 ? "" : "s"} with a wallet · created {formatDateTime(link.createdAt / 1000)}
+        Paid {link.paidCount} time{link.paidCount === 1 ? "" : "s"} · created {formatDateTime(link.createdAt / 1000)}
         {link.expiresAt ? ` · expires ${formatDateTime(link.expiresAt / 1000)}` : ""}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -121,6 +123,23 @@ function LinkRow({ link, origin, onClose }: { link: LinkView; origin: string; on
         ) : null}
       </div>
       {qr ? <PayCode value={url} label={`QR code for the payment link ${url}`} size={176} /> : null}
+    </li>
+  );
+}
+
+function CardPaymentRow({ p, link }: { p: CardPaymentView & { link_id: string }; link?: LinkView }) {
+  return (
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-white/[0.06] py-3 first:border-t-0 first:pt-0">
+      <span className="tabular text-sm font-semibold text-mist-50">{fiatText(p.currency as LinkView["fiat"], String(p.amount_minor))}</span>
+      {p.presentment_currency && p.presentment_currency !== p.currency && p.presentment_minor ? (
+        <span className="text-xs text-mist-400">
+          paid as {(p.presentment_minor / 100).toFixed(2)} {p.presentment_currency}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1 truncate text-sm text-mist-400">{link?.note || p.link_id}</span>
+      {p.payer_country ? <Pill tone="sky">{p.payer_country}</Pill> : null}
+      <Pill tone="pulse">Card · paid</Pill>
+      <span className="text-xs text-mist-500">{formatDateTime(p.updated_at / 1000)}</span>
     </li>
   );
 }
@@ -151,7 +170,7 @@ export function OrdersPage() {
   const mine = useQuery({
     queryKey: ["links-mine"],
     enabled: signedIn,
-    queryFn: () => apiJson<{ links: LinkView[]; orders: OrderView[] }>("/api/links/mine"),
+    queryFn: () => apiJson<{ links: LinkView[]; orders: OrderView[]; cardPayments?: (CardPaymentView & { link_id: string })[] }>("/api/links/mine"),
     refetchInterval: 15_000,
   });
   const [placed, setPlaced] = useState<{ id: string; key: string }[]>([]);
@@ -210,6 +229,19 @@ export function OrdersPage() {
             </ul>
           ) : (
             <p className="text-sm text-mist-400">No links yet. Create one on the right and share it.</p>
+          )}
+        </Card>
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold text-mist-50">Card payments</h2>
+          <p className="text-sm text-mist-400">Paid through Stripe Checkout, confirmed by Stripe&apos;s signed webhook. We keep only the amount and the payer&apos;s country.</p>
+          {mine.data?.cardPayments?.length ? (
+            <ul>
+              {mine.data.cardPayments.map((p) => (
+                <CardPaymentRow key={p.session_id} p={p} link={mine.data?.links.find((l) => l.id === p.link_id)} />
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-mist-500">No card payments yet. Open one of your links and pay it with a test card to see one here.</p>
           )}
         </Card>
         <Card className="space-y-3">

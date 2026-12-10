@@ -108,6 +108,22 @@ export type LinkView = {
   upi: { vpa: string; name: string } | null;
   /** Guest Checkout is available for this link (INR value within the cap, payments open). */
   guestCheckout: { amountInrPaise: string; capInr: number } | null;
+  /** Card payments through Stripe Checkout are switched on for this deployment (any country, payer's own currency). */
+  card: boolean;
+  /** "test" while the deployment uses Stripe test keys: the page shows the 4242 test card. */
+  cardMode: "test" | "live" | null;
+};
+
+/** A paid card payment of a link, as GET /api/links/:id/card-payments returns it. No names, only the country. */
+export type CardPaymentView = {
+  session_id: string;
+  amount_minor: number;
+  currency: string;
+  presentment_minor: number | null;
+  presentment_currency: string | null;
+  payer_country: string | null;
+  status: string;
+  updated_at: number;
 };
 
 export type OrderAccess = "buyer" | "sponsor" | "seller" | "public";

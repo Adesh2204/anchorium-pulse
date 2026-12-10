@@ -1,15 +1,16 @@
 "use client";
 
-import { useMutation } from "@tanstack/react-query";
-import { HeartHandshake, IndianRupee, Loader2, Wallet } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { CreditCard, HeartHandshake, IndianRupee, Loader2, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/components/app-context";
 import { CoinPicker } from "@/components/form-parts";
+import { DirectPayForm } from "@/components/direct-pay-form";
 import { InstantPayForm } from "@/components/instant-pay-form";
 import { usePrefs } from "@/components/prefs";
-import { Message, PaymentsOpeningSoon } from "@/components/pages/shell-pages";
+import { Message } from "@/components/pages/shell-pages";
 import { useToast } from "@/components/toast";
-import { Button, Card, Field, inputClass, Pill, Segmented } from "@/components/ui";
+import { Button, Card, CopyButton, Field, inputClass, Pill, Segmented } from "@/components/ui";
 import { VerifiedAgentId } from "@/components/trust-badge";
 import { formatDateTime, shortAddress } from "@/lib/format";
 import { usePathSegment } from "@/lib/session-client";
@@ -18,7 +19,79 @@ import { BUYER_NAME_MAX, linkMemo, type LinkView, type OrderView } from "@/lib/s
 import { UPI_REF_RE } from "@/lib/upi";
 import { fiatText, inrText, UpiPayBlock } from "./common";
 
-type Tab = "wallet" | "upi" | "guest";
+type Tab = "card" | "wallet" | "upi" | "guest";
+
+/** Stripe's public test cards (test mode only: no real money moves). https://docs.stripe.com/testing */
+export const TEST_CARDS = [
+  { number: "4242 4242 4242 4242", what: "Succeeds" },
+  { number: "4000 0027 6000 3184", what: "Asks for 3D Secure, then succeeds" },
+  { number: "4000 0000 0000 9995", what: "Declined (insufficient funds)" },
+];
+
+function TestCardHint() {
+  return (
+    <div className="space-y-2 rounded-xl border border-amber-300/30 bg-amber-300/[0.07] p-3 text-sm text-amber-100">
+      <p>
+        <Pill tone="amber">Test mode</Pill> <span className="ml-1">No real money moves. Use any future expiry, any CVC and any postcode.</span>
+      </p>
+      <ul className="space-y-1">
+        {TEST_CARDS.map((c) => (
+          <li key={c.number} className="flex flex-wrap items-center gap-2">
+            <span className="tabular font-mono text-mist-50">{c.number}</span>
+            <span className="text-xs text-mist-400">{c.what}</span>
+            <CopyButton text={c.number.replace(/ /g, "")} label="Copy" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function CardTab({ link }: { link: LinkView }) {
+  const toast = useToast();
+  const start = useMutation({
+    mutationFn: () => apiJson<{ url: string }>(`/api/links/${link.id}/card`, { body: {} }),
+    onSuccess: (r) => window.location.assign(r.url),
+    onError: (e) => toast({ kind: "error", title: "Couldn't start the card payment", body: (e as Error).message }),
+  });
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-mist-300">
+        Pay by card, Apple Pay or Google Pay on Stripe&apos;s secure checkout, from any country. Stripe shows the price in your own currency where it can.
+      </p>
+      {link.cardMode === "test" ? <TestCardHint /> : null}
+      <Button size="lg" className="w-full" loading={start.isPending} onClick={() => start.mutate()}>
+        <CreditCard className="size-5" aria-hidden /> Pay {fiatText(link.fiat, link.amountMinor)} by card
+      </Button>
+      <p className="text-xs text-mist-500">Anchorium Pulse never sees your card number. The payment counts only when Stripe confirms it to our server.</p>
+    </div>
+  );
+}
+
+type CardSession = { status: "pending" | "paid" | "failed"; amountMinor: number; currency: string; payerCountry: string | null };
+
+/** After Stripe Checkout sends the payer back (?paid=card&session=cs_…): wait for the server to confirm the payment. */
+function useCardReturn(onPaid: () => void) {
+  const [session, setSession] = useState<string | null>(null);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("session");
+    if (q.get("paid") === "card" && id && /^cs_(test|live)_/.test(id)) setSession(id);
+  }, []);
+  const q = useQuery({
+    queryKey: ["card-session", session],
+    enabled: !!session,
+    queryFn: () => apiJson<{ session: CardSession }>(`/api/stripe/session/${session}`).then((r) => r.session),
+    refetchInterval: (query) => (query.state.data?.status === "pending" && query.state.dataUpdateCount < 30 ? 2000 : false),
+  });
+  const status = q.data?.status;
+  useEffect(() => {
+    if (status === "paid") onPaid();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status]);
+  if (!session) return null;
+  return { status: q.isError ? ("unknown" as const) : (status ?? "pending"), data: q.data };
+}
 
 function UpiTab({ link }: { link: LinkView }) {
   const toast = useToast();
@@ -100,9 +173,10 @@ export function LinkPage() {
   const id = usePathSegment(1);
   const link = useLink(id);
   const toast = useToast();
-  const [tab, setTab] = useState<Tab>("wallet");
+  const [tab, setTab] = useState<Tab>("card");
   const [paid, setPaid] = useState(false);
   const prefs = usePrefs();
+  const cardReturn = useCardReturn(() => void link.refetch());
 
   if (id === null || link.isPending) {
     return (
@@ -119,13 +193,16 @@ export function LinkPage() {
     );
   }
   const l = link.data;
-  const name = l.ownerHandle ? `${l.ownerHandle}.ai` : shortAddress(l.owner);
-  if (!cfg.hub) return <PaymentsOpeningSoon what={`${name}'s payment link`} />;
+  const name = l.ownerHandle ? `${l.ownerHandle}.ai` : /^0x0{40}$/i.test(l.owner) ? "Anchorium Pulse demo" : shortAddress(l.owner);
 
-  const tabs: { value: Tab; label: React.ReactNode }[] = [{ value: "wallet", label: (<><Wallet className="size-4" aria-hidden /> Wallet</>) }];
+  const tabs: { value: Tab; label: React.ReactNode }[] = [];
+  if (l.card) tabs.push({ value: "card", label: (<><CreditCard className="size-4" aria-hidden /> Card</>) });
+  // A card-only link (the seeded demo links) has no wallet owner: nothing on-chain can be sent to it.
+  if (!/^0x0{40}$/i.test(l.owner)) tabs.push({ value: "wallet", label: (<><Wallet className="size-4" aria-hidden /> Wallet</>) });
   if (l.upi && l.fiat === "INR") tabs.push({ value: "upi", label: (<><IndianRupee className="size-4" aria-hidden /> UPI</>) });
   if (l.guestCheckout) tabs.push({ value: "guest", label: (<><HeartHandshake className="size-4" aria-hidden /> No wallet</>) });
-  const active = tabs.some((t) => t.value === tab) ? tab : "wallet";
+  if (!tabs.length) return <Message title="Card payments are switched off" body="This demo link can only be paid by card, which isn't set up on this deployment." />;
+  const active = tabs.some((t) => t.value === tab) ? tab : tabs[0].value;
 
   return (
     <div className="mx-auto max-w-xl space-y-5">
@@ -137,9 +214,11 @@ export function LinkPage() {
           <div className="min-w-0 flex-1">
             <p className="text-[13px] font-medium text-mist-400">Payment request · pay</p>
             <h1 className="truncate text-xl font-semibold tracking-tight text-mist-50">{name}</h1>
-            <div className="mt-1">
-              <VerifiedAgentId />
-            </div>
+            {l.ownerHandle ? (
+              <div className="mt-1">
+                <VerifiedAgentId />
+              </div>
+            ) : null}
           </div>
         </div>
         <div className="mt-5 rounded-2xl border border-white/[0.08] bg-ink-950 p-4">
@@ -152,6 +231,26 @@ export function LinkPage() {
         </div>
       </Card>
 
+      {cardReturn ? (
+        <Card>
+          {cardReturn.status === "paid" ? (
+            <div className="text-sm text-pulse-100">
+              <Pill tone="pulse">✓ Paid by card</Pill>
+              <span className="ml-2">
+                Stripe confirmed your payment of {fiatText(l.fiat, l.amountMinor)} to {name}
+                {cardReturn.data?.payerCountry ? ` from ${cardReturn.data.payerCountry}` : ""}. A receipt is on its way to your email.
+              </span>
+            </div>
+          ) : cardReturn.status === "failed" ? (
+            <p className="text-sm text-rose-200">The card payment didn&apos;t go through. Nothing was charged. You can try again below.</p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-mist-300">
+              <Loader2 className="size-4 animate-spin text-pulse-300" aria-hidden /> Waiting for Stripe to confirm your card payment…
+            </p>
+          )}
+        </Card>
+      ) : null}
+
       {l.status !== "open" ? (
         <Message title="This link is closed" body="Ask the person who sent it for a new one." />
       ) : (
@@ -162,7 +261,23 @@ export function LinkPage() {
             </div>
           ) : null}
           {tabs.length > 1 ? <Segmented label="How to pay" value={active} onChange={setTab} options={tabs} /> : null}
-          {active === "wallet" ? (
+          {active === "card" ? (
+            <CardTab link={l} />
+          ) : active === "wallet" && !cfg.hub ? (
+            <div className="space-y-5">
+              <CoinPicker value={prefs.asset} onChange={prefs.setAsset} label="Pay with" />
+              <DirectPayForm
+                fixedRecipient={{ address: l.owner as `0x${string}`, label: name }}
+                fixed={{ fiat: l.fiat, amountMinor: BigInt(l.amountMinor), memo: linkMemo(l.id, l.note) }}
+                onPaid={(hash) => {
+                  setPaid(true);
+                  apiJson(`/api/links/${l.id}/paid`, { body: { txHash: hash } })
+                    .then(() => void link.refetch())
+                    .catch(() => toast({ kind: "info", title: "Paid on-chain", body: "The link's counter updates in a moment." }));
+                }}
+              />
+            </div>
+          ) : active === "wallet" ? (
             <div className="space-y-5">
               <CoinPicker value={prefs.asset} onChange={prefs.setAsset} label="Pay with" />
               <InstantPayForm
