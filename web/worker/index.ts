@@ -9,6 +9,7 @@ import type { Env } from "./env";
 import { core } from "./routes/core";
 import { upi } from "./routes/upi";
 import { shop } from "./routes/shop";
+import { stripe } from "./routes/stripe";
 
 /**
  * The Anchorium Pulse Worker (Workers Free plan).
@@ -70,6 +71,7 @@ app.get("/api/auth/callback/:provider", (c) => oauthCallbackRoute(c.req.raw, c.r
 app.route("/", core);
 app.route("/", upi);
 app.route("/", shop);
+app.route("/", stripe);
 
 app.all("/api/*", () => json({ ok: false, error: "Not found" }, 404));
 

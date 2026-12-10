@@ -27,6 +27,7 @@ import {
   type OrderStatus,
   type OrderView,
 } from "./shop-shared";
+import { stripeEnabled } from "./stripe.server";
 import { isValidUpiName, isValidVpa, normaliseVpa, UPI_REF_RE } from "./upi";
 import { getUpiPayee } from "./upi.server";
 
@@ -139,6 +140,7 @@ async function linkView(cfg: AppConfig, l: LinkRow, withExtras: boolean): Promis
     paidCount: l.paid_count,
     upi,
     guestCheckout,
+    card: stripeEnabled(),
   };
 }
 
